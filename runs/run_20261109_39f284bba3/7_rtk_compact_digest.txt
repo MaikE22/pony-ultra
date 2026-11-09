@@ -1,0 +1,30 @@
+=== [RTK COMPACT DIGEST | PONY-ULTRA 3.1] run_id=run_20261109_39f284bba3 | fixture=fix_fc_köln_vs_rb_leipzig_2026-11-09 ===
+SIMS=5000 | INVARIANTS_OK=True | LAMBDA_SHRUNK=(1.415, 1.7375) | DC_RHO=-0.07
+K2_CERT: eligibles=44/44 | pareto_opt=3 | frontier=19 | pairs=171 | BT_CR=0.0 | unresolved=0 | VERIFIED=True
+RECEIPT_SHA256=35b221ba2ed1244c6b95f6fc304a59e7615920526812e20f776357efcd273b40
+--- GOD NODES (Top Centrality + Flow Bridge) ---
+  * N_PLAYER_EL_MALA [PLAYER|EXTRACTED] deg=5 exc=4.44 flow_bridge=5.76 :: Saïd El Mala (FC Köln #10 - Atacante flotante: 4.00 tiros/p en 26/27, 88% hit rate 2+ tiros, 25% SOT/Tiro)
+  * N_PLAYER_NUSA [PLAYER|EXTRACTED] deg=4 exc=3.64 flow_bridge=4.5543 :: Antonio Nusa (RB Leipzig #7 - Extremo Izquierdo 1v1: 2.31 tiros/p, 1.08 SOT/p, 2.08 KP/p)
+  * N_TACTIC_WIDE_FUNNEL_CORNERS [TACTICAL_MECHANISM|EXTRACTED] deg=4 exc=3.6 flow_bridge=4.5331 :: Embudo exterior 5-3-2 de Wagner vs proyección de Raum (3.25 KP/p)/Baku y respuesta de Sosa (12.3 córners/p en juegos de Köln)
+  * N_COACH_DEMICHELIS [COACH|EXTRACTED] deg=3 exc=2.34 flow_bridge=1.42 :: Martín Demichelis (DT RB Leipzig - 4-3-3 vertical: 16.2-16.9 tiros/p y 6.3-6.9 SOT/p)
+--- SHEAF CONTRADICTIONS (Recall H^1 Frustrated Cycles) ---
+  * mkt_24_player_sot_elmala_over_0.5 [CRITICAL_CONFLICT] frust=0.4898 (+0.75/-0.72) | inhib: Willi Orbán y Castello Lukeba cierran el embudo frontal, bloqueando los disparos diagonales de El Mala antes del arco (concentración excesiva si ya se lleva su volumen de remates).
+  * mkt_01_1x2_away [CRITICAL_CONFLICT] frust=0.4699 (+0.78/-0.88) | inhib: RB Leipzig acumula 1V-0E-5D como visitante en todas las competiciones (19 GC en 6 salidas) y viene de jugar 6 partidos en 17 días incluyendo Real Madrid y Man City (inst_04_multicomp_rest).
+  * mkt_17_player_shots_baumgartner_over_2.5 [CRITICAL_CONFLICT] frust=0.414 (+0.65/-0.92) | inhib: Baumgartner solo suma 2 apariciones como suplente en la Bundesliga 2026/27 tras su lesión; Gruda, Nkunku y Banzuzi ocupan los puestos interiores.
+--- PARETO FRONTIER & BRADLEY-TERRY TOP 8 ---
+  #1 mkt_07_corners_over_9.5 (Cat 07) | BT=0.3372 | Score=0.7520 | P=77.0% [CI95_low=66.0%] | Pareto=True | Frust=0.0
+  #2 mkt_16_shots_total_alt_over_24.5 (Cat 16) | BT=0.3149 | Score=0.7494 | P=76.6% [CI95_low=65.5%] | Pareto=True | Frust=0.0
+  #3 mkt_23_sot_total_alt_over_8.5 (Cat 23) | BT=0.0925 | Score=0.7291 | P=74.5% [CI95_low=63.5%] | Pareto=False | Frust=0.0
+  #4 mkt_17_player_shots_elmala_over_2.5 (Cat 17) | BT=0.0894 | Score=0.7273 | P=74.1% [CI95_low=63.0%] | Pareto=False | Frust=0.0
+  #5 mkt_08_corners_home_over_4.5 (Cat 08) | BT=0.0595 | Score=0.7281 | P=75.4% [CI95_low=64.3%] | Pareto=False | Frust=0.0
+  #6 mkt_24_player_sot_nusa_over_0.5 (Cat 24) | BT=0.0485 | Score=0.7171 | P=72.8% [CI95_low=61.7%] | Pareto=False | Frust=0.0
+  #7 mkt_40_passes_total_over_915.5 (Cat 40) | BT=0.0261 | Score=0.7282 | P=77.6% [CI95_low=66.5%] | Pareto=True | Frust=0.0
+  #8 mkt_14_shots_home_alt_over_11.5 (Cat 14) | BT=0.0149 | Score=0.6998 | P=71.0% [CI95_low=59.9%] | Pareto=False | Frust=0.0
+--- SELECTED TOP 3 (COMPLETE_TOP_3) ---
+  [PICK 1] mkt_07_corners_over_9.5 | Cat=07 | Title='Córners Totales - Más de 9.5' | OddsID=1.8 | P=77.02% | E[stat]=12.452 | CI95=[66.0% - 88.1%] | BT=0.3372 | n=9 | Rule=Opta / Betano Standard
+  [PICK 2] mkt_16_shots_total_alt_over_24.5 | Cat=16 | Title='Remates Alternativos Totales - Más de 24.5' | OddsID=1.55 | P=76.56% | E[stat]=31.441 | CI95=[65.5% - 87.6%] | BT=0.3149 | n=9 | Rule=Opta / Betano Standard
+  [PICK 3] mkt_23_sot_total_alt_over_8.5 | Cat=23 | Title='Tiros al Arco Alternativos Totales - Más de 8.5' | OddsID=1.55 | P=74.54% | E[stat]=11.498 | CI95=[63.5% - 85.6%] | BT=0.0925 | n=9 | Rule=Opta / Betano Standard
+--- JOINT DEPENDENCY MATRIX P(A ^ B) ---
+  * mkt_07_corners_over_9.5 ^ mkt_16_shots_total_alt_over_24.5: P(A)=77.02%, P(B)=76.56% -> P(A^B)=63.34% | P(B|A)=82.24% | Indep=58.97% | Lift=1.074x | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).
+  * mkt_07_corners_over_9.5 ^ mkt_23_sot_total_alt_over_8.5: P(A)=77.02%, P(B)=74.54% -> P(A^B)=59.12% | P(B|A)=76.76% | Indep=57.41% | Lift=1.03x | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).
+  * mkt_16_shots_total_alt_over_24.5 ^ mkt_23_sot_total_alt_over_8.5: P(A)=76.56%, P(B)=74.54% -> P(A^B)=66.90% | P(B|A)=87.38% | Indep=57.07% | Lift=1.172x | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).

@@ -1,0 +1,962 @@
+[
+  {
+    "id_a": "cat_15_shots_alt_away_over_11.5",
+    "id_b": "cat_08_corners_away_over_4.5",
+    "preference": "cat_15_shots_alt_away_over_11.5",
+    "supporting_evidence": "P_A=0.764 (CI_low=0.692, tac=0.94) vs P_B=0.751 (CI_low=0.678, tac=0.92)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_15_shots_alt_away_over_11.5",
+    "id_b": "cat_17_shots_yamal_over_2.5",
+    "preference": "cat_15_shots_alt_away_over_11.5",
+    "supporting_evidence": "P_A=0.764 (CI_low=0.692, tac=0.94) vs P_B=0.717 (CI_low=0.644, tac=0.93)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_15_shots_alt_away_over_11.5",
+    "id_b": "cat_24_sot_raphinha_over_0.5",
+    "preference": "cat_15_shots_alt_away_over_11.5",
+    "supporting_evidence": "P_A=0.764 (CI_low=0.692, tac=0.94) vs P_B=0.728 (CI_low=0.654, tac=0.89)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_15_shots_alt_away_over_11.5",
+    "id_b": "cat_39_passes_away_over_530.5",
+    "preference": "cat_15_shots_alt_away_over_11.5",
+    "supporting_evidence": "P_A=0.764 (CI_low=0.692, tac=0.94) vs P_B=0.743 (CI_low=0.670, tac=0.84)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_15_shots_alt_away_over_11.5",
+    "id_b": "cat_22_sot_alt_away_over_4.5",
+    "preference": "cat_15_shots_alt_away_over_11.5",
+    "supporting_evidence": "P_A=0.764 (CI_low=0.692, tac=0.94) vs P_B=0.716 (CI_low=0.643, tac=0.90)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_15_shots_alt_away_over_11.5",
+    "id_b": "cat_17_shots_julian_alvarez_over_1.5",
+    "preference": "cat_15_shots_alt_away_over_11.5",
+    "supporting_evidence": "P_A=0.764 (CI_low=0.692, tac=0.94) vs P_B=0.722 (CI_low=0.649, tac=0.85)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_15_shots_alt_away_over_11.5",
+    "id_b": "cat_23_sot_alt_total_over_8.5",
+    "preference": "cat_15_shots_alt_away_over_11.5",
+    "supporting_evidence": "P_A=0.764 (CI_low=0.692, tac=0.94) vs P_B=0.707 (CI_low=0.633, tac=0.89)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_15_shots_alt_away_over_11.5",
+    "id_b": "cat_24_sot_julian_alvarez_over_0.5",
+    "preference": "cat_15_shots_alt_away_over_11.5",
+    "supporting_evidence": "P_A=0.764 (CI_low=0.692, tac=0.94) vs P_B=0.703 (CI_low=0.629, tac=0.88)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_15_shots_alt_away_over_11.5",
+    "id_b": "cat_02_double_chance_x2",
+    "preference": "cat_15_shots_alt_away_over_11.5",
+    "supporting_evidence": "P_A=0.764 (CI_low=0.692, tac=0.94) vs P_B=0.691 (CI_low=0.617, tac=0.86)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_15_shots_alt_away_over_11.5",
+    "id_b": "cat_05_goals_over_2.5",
+    "preference": "cat_15_shots_alt_away_over_11.5",
+    "supporting_evidence": "P_A=0.764 (CI_low=0.692, tac=0.94) vs P_B=0.669 (CI_low=0.595, tac=0.89)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_15_shots_alt_away_over_11.5",
+    "id_b": "cat_40_passes_total_over_895.5",
+    "preference": "cat_15_shots_alt_away_over_11.5",
+    "supporting_evidence": "P_A=0.764 (CI_low=0.692, tac=0.94) vs P_B=0.688 (CI_low=0.614, tac=0.81)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_15_shots_alt_away_over_11.5",
+    "id_b": "cat_12_shots_away_over_13.5",
+    "preference": "cat_15_shots_alt_away_over_11.5",
+    "supporting_evidence": "P_A=0.764 (CI_low=0.692, tac=0.94) vs P_B=0.655 (CI_low=0.580, tac=0.91)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_15_shots_alt_away_over_11.5",
+    "id_b": "cat_16_shots_alt_total_over_23.5",
+    "preference": "cat_15_shots_alt_away_over_11.5",
+    "supporting_evidence": "P_A=0.764 (CI_low=0.692, tac=0.94) vs P_B=0.645 (CI_low=0.571, tac=0.87)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_15_shots_alt_away_over_11.5",
+    "id_b": "cat_04_btts_yes",
+    "preference": "cat_15_shots_alt_away_over_11.5",
+    "supporting_evidence": "P_A=0.764 (CI_low=0.692, tac=0.94) vs P_B=0.634 (CI_low=0.560, tac=0.90)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_15_shots_alt_away_over_11.5",
+    "id_b": "cat_07_corners_over_9.5",
+    "preference": "cat_15_shots_alt_away_over_11.5",
+    "supporting_evidence": "P_A=0.764 (CI_low=0.692, tac=0.94) vs P_B=0.643 (CI_low=0.569, tac=0.86)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_08_corners_away_over_4.5",
+    "id_b": "cat_17_shots_yamal_over_2.5",
+    "preference": "cat_08_corners_away_over_4.5",
+    "supporting_evidence": "P_A=0.751 (CI_low=0.678, tac=0.92) vs P_B=0.717 (CI_low=0.644, tac=0.93)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_08_corners_away_over_4.5",
+    "id_b": "cat_24_sot_raphinha_over_0.5",
+    "preference": "cat_08_corners_away_over_4.5",
+    "supporting_evidence": "P_A=0.751 (CI_low=0.678, tac=0.92) vs P_B=0.728 (CI_low=0.654, tac=0.89)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_08_corners_away_over_4.5",
+    "id_b": "cat_39_passes_away_over_530.5",
+    "preference": "cat_08_corners_away_over_4.5",
+    "supporting_evidence": "P_A=0.751 (CI_low=0.678, tac=0.92) vs P_B=0.743 (CI_low=0.670, tac=0.84)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_08_corners_away_over_4.5",
+    "id_b": "cat_22_sot_alt_away_over_4.5",
+    "preference": "cat_08_corners_away_over_4.5",
+    "supporting_evidence": "P_A=0.751 (CI_low=0.678, tac=0.92) vs P_B=0.716 (CI_low=0.643, tac=0.90)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_08_corners_away_over_4.5",
+    "id_b": "cat_17_shots_julian_alvarez_over_1.5",
+    "preference": "cat_08_corners_away_over_4.5",
+    "supporting_evidence": "P_A=0.751 (CI_low=0.678, tac=0.92) vs P_B=0.722 (CI_low=0.649, tac=0.85)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_08_corners_away_over_4.5",
+    "id_b": "cat_23_sot_alt_total_over_8.5",
+    "preference": "cat_08_corners_away_over_4.5",
+    "supporting_evidence": "P_A=0.751 (CI_low=0.678, tac=0.92) vs P_B=0.707 (CI_low=0.633, tac=0.89)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_08_corners_away_over_4.5",
+    "id_b": "cat_24_sot_julian_alvarez_over_0.5",
+    "preference": "cat_08_corners_away_over_4.5",
+    "supporting_evidence": "P_A=0.751 (CI_low=0.678, tac=0.92) vs P_B=0.703 (CI_low=0.629, tac=0.88)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_08_corners_away_over_4.5",
+    "id_b": "cat_02_double_chance_x2",
+    "preference": "cat_08_corners_away_over_4.5",
+    "supporting_evidence": "P_A=0.751 (CI_low=0.678, tac=0.92) vs P_B=0.691 (CI_low=0.617, tac=0.86)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_08_corners_away_over_4.5",
+    "id_b": "cat_05_goals_over_2.5",
+    "preference": "cat_08_corners_away_over_4.5",
+    "supporting_evidence": "P_A=0.751 (CI_low=0.678, tac=0.92) vs P_B=0.669 (CI_low=0.595, tac=0.89)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_08_corners_away_over_4.5",
+    "id_b": "cat_40_passes_total_over_895.5",
+    "preference": "cat_08_corners_away_over_4.5",
+    "supporting_evidence": "P_A=0.751 (CI_low=0.678, tac=0.92) vs P_B=0.688 (CI_low=0.614, tac=0.81)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_08_corners_away_over_4.5",
+    "id_b": "cat_12_shots_away_over_13.5",
+    "preference": "cat_08_corners_away_over_4.5",
+    "supporting_evidence": "P_A=0.751 (CI_low=0.678, tac=0.92) vs P_B=0.655 (CI_low=0.580, tac=0.91)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_08_corners_away_over_4.5",
+    "id_b": "cat_16_shots_alt_total_over_23.5",
+    "preference": "cat_08_corners_away_over_4.5",
+    "supporting_evidence": "P_A=0.751 (CI_low=0.678, tac=0.92) vs P_B=0.645 (CI_low=0.571, tac=0.87)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_08_corners_away_over_4.5",
+    "id_b": "cat_04_btts_yes",
+    "preference": "cat_08_corners_away_over_4.5",
+    "supporting_evidence": "P_A=0.751 (CI_low=0.678, tac=0.92) vs P_B=0.634 (CI_low=0.560, tac=0.90)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_08_corners_away_over_4.5",
+    "id_b": "cat_07_corners_over_9.5",
+    "preference": "cat_08_corners_away_over_4.5",
+    "supporting_evidence": "P_A=0.751 (CI_low=0.678, tac=0.92) vs P_B=0.643 (CI_low=0.569, tac=0.86)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_17_shots_yamal_over_2.5",
+    "id_b": "cat_24_sot_raphinha_over_0.5",
+    "preference": "cat_17_shots_yamal_over_2.5",
+    "supporting_evidence": "P_A=0.717 (CI_low=0.644, tac=0.93) vs P_B=0.728 (CI_low=0.654, tac=0.89)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_17_shots_yamal_over_2.5",
+    "id_b": "cat_39_passes_away_over_530.5",
+    "preference": "cat_17_shots_yamal_over_2.5",
+    "supporting_evidence": "P_A=0.717 (CI_low=0.644, tac=0.93) vs P_B=0.743 (CI_low=0.670, tac=0.84)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_17_shots_yamal_over_2.5",
+    "id_b": "cat_22_sot_alt_away_over_4.5",
+    "preference": "cat_17_shots_yamal_over_2.5",
+    "supporting_evidence": "P_A=0.717 (CI_low=0.644, tac=0.93) vs P_B=0.716 (CI_low=0.643, tac=0.90)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_17_shots_yamal_over_2.5",
+    "id_b": "cat_17_shots_julian_alvarez_over_1.5",
+    "preference": "cat_17_shots_yamal_over_2.5",
+    "supporting_evidence": "P_A=0.717 (CI_low=0.644, tac=0.93) vs P_B=0.722 (CI_low=0.649, tac=0.85)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_17_shots_yamal_over_2.5",
+    "id_b": "cat_23_sot_alt_total_over_8.5",
+    "preference": "cat_17_shots_yamal_over_2.5",
+    "supporting_evidence": "P_A=0.717 (CI_low=0.644, tac=0.93) vs P_B=0.707 (CI_low=0.633, tac=0.89)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_17_shots_yamal_over_2.5",
+    "id_b": "cat_24_sot_julian_alvarez_over_0.5",
+    "preference": "cat_17_shots_yamal_over_2.5",
+    "supporting_evidence": "P_A=0.717 (CI_low=0.644, tac=0.93) vs P_B=0.703 (CI_low=0.629, tac=0.88)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_17_shots_yamal_over_2.5",
+    "id_b": "cat_02_double_chance_x2",
+    "preference": "cat_17_shots_yamal_over_2.5",
+    "supporting_evidence": "P_A=0.717 (CI_low=0.644, tac=0.93) vs P_B=0.691 (CI_low=0.617, tac=0.86)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_17_shots_yamal_over_2.5",
+    "id_b": "cat_05_goals_over_2.5",
+    "preference": "cat_17_shots_yamal_over_2.5",
+    "supporting_evidence": "P_A=0.717 (CI_low=0.644, tac=0.93) vs P_B=0.669 (CI_low=0.595, tac=0.89)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_17_shots_yamal_over_2.5",
+    "id_b": "cat_40_passes_total_over_895.5",
+    "preference": "cat_17_shots_yamal_over_2.5",
+    "supporting_evidence": "P_A=0.717 (CI_low=0.644, tac=0.93) vs P_B=0.688 (CI_low=0.614, tac=0.81)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_17_shots_yamal_over_2.5",
+    "id_b": "cat_12_shots_away_over_13.5",
+    "preference": "cat_17_shots_yamal_over_2.5",
+    "supporting_evidence": "P_A=0.717 (CI_low=0.644, tac=0.93) vs P_B=0.655 (CI_low=0.580, tac=0.91)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_17_shots_yamal_over_2.5",
+    "id_b": "cat_16_shots_alt_total_over_23.5",
+    "preference": "cat_17_shots_yamal_over_2.5",
+    "supporting_evidence": "P_A=0.717 (CI_low=0.644, tac=0.93) vs P_B=0.645 (CI_low=0.571, tac=0.87)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_17_shots_yamal_over_2.5",
+    "id_b": "cat_04_btts_yes",
+    "preference": "cat_17_shots_yamal_over_2.5",
+    "supporting_evidence": "P_A=0.717 (CI_low=0.644, tac=0.93) vs P_B=0.634 (CI_low=0.560, tac=0.90)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_17_shots_yamal_over_2.5",
+    "id_b": "cat_07_corners_over_9.5",
+    "preference": "cat_17_shots_yamal_over_2.5",
+    "supporting_evidence": "P_A=0.717 (CI_low=0.644, tac=0.93) vs P_B=0.643 (CI_low=0.569, tac=0.86)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_24_sot_raphinha_over_0.5",
+    "id_b": "cat_39_passes_away_over_530.5",
+    "preference": "cat_24_sot_raphinha_over_0.5",
+    "supporting_evidence": "P_A=0.728 (CI_low=0.654, tac=0.89) vs P_B=0.743 (CI_low=0.670, tac=0.84)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_24_sot_raphinha_over_0.5",
+    "id_b": "cat_22_sot_alt_away_over_4.5",
+    "preference": "cat_24_sot_raphinha_over_0.5",
+    "supporting_evidence": "P_A=0.728 (CI_low=0.654, tac=0.89) vs P_B=0.716 (CI_low=0.643, tac=0.90)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_24_sot_raphinha_over_0.5",
+    "id_b": "cat_17_shots_julian_alvarez_over_1.5",
+    "preference": "cat_24_sot_raphinha_over_0.5",
+    "supporting_evidence": "P_A=0.728 (CI_low=0.654, tac=0.89) vs P_B=0.722 (CI_low=0.649, tac=0.85)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_24_sot_raphinha_over_0.5",
+    "id_b": "cat_23_sot_alt_total_over_8.5",
+    "preference": "cat_24_sot_raphinha_over_0.5",
+    "supporting_evidence": "P_A=0.728 (CI_low=0.654, tac=0.89) vs P_B=0.707 (CI_low=0.633, tac=0.89)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_24_sot_raphinha_over_0.5",
+    "id_b": "cat_24_sot_julian_alvarez_over_0.5",
+    "preference": "cat_24_sot_raphinha_over_0.5",
+    "supporting_evidence": "P_A=0.728 (CI_low=0.654, tac=0.89) vs P_B=0.703 (CI_low=0.629, tac=0.88)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_24_sot_raphinha_over_0.5",
+    "id_b": "cat_02_double_chance_x2",
+    "preference": "cat_24_sot_raphinha_over_0.5",
+    "supporting_evidence": "P_A=0.728 (CI_low=0.654, tac=0.89) vs P_B=0.691 (CI_low=0.617, tac=0.86)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_24_sot_raphinha_over_0.5",
+    "id_b": "cat_05_goals_over_2.5",
+    "preference": "cat_24_sot_raphinha_over_0.5",
+    "supporting_evidence": "P_A=0.728 (CI_low=0.654, tac=0.89) vs P_B=0.669 (CI_low=0.595, tac=0.89)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_24_sot_raphinha_over_0.5",
+    "id_b": "cat_40_passes_total_over_895.5",
+    "preference": "cat_24_sot_raphinha_over_0.5",
+    "supporting_evidence": "P_A=0.728 (CI_low=0.654, tac=0.89) vs P_B=0.688 (CI_low=0.614, tac=0.81)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_24_sot_raphinha_over_0.5",
+    "id_b": "cat_12_shots_away_over_13.5",
+    "preference": "cat_24_sot_raphinha_over_0.5",
+    "supporting_evidence": "P_A=0.728 (CI_low=0.654, tac=0.89) vs P_B=0.655 (CI_low=0.580, tac=0.91)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_24_sot_raphinha_over_0.5",
+    "id_b": "cat_16_shots_alt_total_over_23.5",
+    "preference": "cat_24_sot_raphinha_over_0.5",
+    "supporting_evidence": "P_A=0.728 (CI_low=0.654, tac=0.89) vs P_B=0.645 (CI_low=0.571, tac=0.87)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_24_sot_raphinha_over_0.5",
+    "id_b": "cat_04_btts_yes",
+    "preference": "cat_24_sot_raphinha_over_0.5",
+    "supporting_evidence": "P_A=0.728 (CI_low=0.654, tac=0.89) vs P_B=0.634 (CI_low=0.560, tac=0.90)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_24_sot_raphinha_over_0.5",
+    "id_b": "cat_07_corners_over_9.5",
+    "preference": "cat_24_sot_raphinha_over_0.5",
+    "supporting_evidence": "P_A=0.728 (CI_low=0.654, tac=0.89) vs P_B=0.643 (CI_low=0.569, tac=0.86)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_39_passes_away_over_530.5",
+    "id_b": "cat_22_sot_alt_away_over_4.5",
+    "preference": "cat_39_passes_away_over_530.5",
+    "supporting_evidence": "P_A=0.743 (CI_low=0.670, tac=0.84) vs P_B=0.716 (CI_low=0.643, tac=0.90)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_39_passes_away_over_530.5",
+    "id_b": "cat_17_shots_julian_alvarez_over_1.5",
+    "preference": "cat_39_passes_away_over_530.5",
+    "supporting_evidence": "P_A=0.743 (CI_low=0.670, tac=0.84) vs P_B=0.722 (CI_low=0.649, tac=0.85)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_39_passes_away_over_530.5",
+    "id_b": "cat_23_sot_alt_total_over_8.5",
+    "preference": "cat_39_passes_away_over_530.5",
+    "supporting_evidence": "P_A=0.743 (CI_low=0.670, tac=0.84) vs P_B=0.707 (CI_low=0.633, tac=0.89)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_39_passes_away_over_530.5",
+    "id_b": "cat_24_sot_julian_alvarez_over_0.5",
+    "preference": "cat_39_passes_away_over_530.5",
+    "supporting_evidence": "P_A=0.743 (CI_low=0.670, tac=0.84) vs P_B=0.703 (CI_low=0.629, tac=0.88)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_39_passes_away_over_530.5",
+    "id_b": "cat_02_double_chance_x2",
+    "preference": "cat_39_passes_away_over_530.5",
+    "supporting_evidence": "P_A=0.743 (CI_low=0.670, tac=0.84) vs P_B=0.691 (CI_low=0.617, tac=0.86)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_39_passes_away_over_530.5",
+    "id_b": "cat_05_goals_over_2.5",
+    "preference": "cat_39_passes_away_over_530.5",
+    "supporting_evidence": "P_A=0.743 (CI_low=0.670, tac=0.84) vs P_B=0.669 (CI_low=0.595, tac=0.89)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_39_passes_away_over_530.5",
+    "id_b": "cat_40_passes_total_over_895.5",
+    "preference": "cat_39_passes_away_over_530.5",
+    "supporting_evidence": "P_A=0.743 (CI_low=0.670, tac=0.84) vs P_B=0.688 (CI_low=0.614, tac=0.81)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_39_passes_away_over_530.5",
+    "id_b": "cat_12_shots_away_over_13.5",
+    "preference": "cat_39_passes_away_over_530.5",
+    "supporting_evidence": "P_A=0.743 (CI_low=0.670, tac=0.84) vs P_B=0.655 (CI_low=0.580, tac=0.91)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_39_passes_away_over_530.5",
+    "id_b": "cat_16_shots_alt_total_over_23.5",
+    "preference": "cat_39_passes_away_over_530.5",
+    "supporting_evidence": "P_A=0.743 (CI_low=0.670, tac=0.84) vs P_B=0.645 (CI_low=0.571, tac=0.87)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_39_passes_away_over_530.5",
+    "id_b": "cat_04_btts_yes",
+    "preference": "cat_39_passes_away_over_530.5",
+    "supporting_evidence": "P_A=0.743 (CI_low=0.670, tac=0.84) vs P_B=0.634 (CI_low=0.560, tac=0.90)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_39_passes_away_over_530.5",
+    "id_b": "cat_07_corners_over_9.5",
+    "preference": "cat_39_passes_away_over_530.5",
+    "supporting_evidence": "P_A=0.743 (CI_low=0.670, tac=0.84) vs P_B=0.643 (CI_low=0.569, tac=0.86)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_22_sot_alt_away_over_4.5",
+    "id_b": "cat_17_shots_julian_alvarez_over_1.5",
+    "preference": "cat_22_sot_alt_away_over_4.5",
+    "supporting_evidence": "P_A=0.716 (CI_low=0.643, tac=0.90) vs P_B=0.722 (CI_low=0.649, tac=0.85)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_22_sot_alt_away_over_4.5",
+    "id_b": "cat_23_sot_alt_total_over_8.5",
+    "preference": "cat_22_sot_alt_away_over_4.5",
+    "supporting_evidence": "P_A=0.716 (CI_low=0.643, tac=0.90) vs P_B=0.707 (CI_low=0.633, tac=0.89)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_22_sot_alt_away_over_4.5",
+    "id_b": "cat_24_sot_julian_alvarez_over_0.5",
+    "preference": "cat_22_sot_alt_away_over_4.5",
+    "supporting_evidence": "P_A=0.716 (CI_low=0.643, tac=0.90) vs P_B=0.703 (CI_low=0.629, tac=0.88)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_22_sot_alt_away_over_4.5",
+    "id_b": "cat_02_double_chance_x2",
+    "preference": "cat_22_sot_alt_away_over_4.5",
+    "supporting_evidence": "P_A=0.716 (CI_low=0.643, tac=0.90) vs P_B=0.691 (CI_low=0.617, tac=0.86)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_22_sot_alt_away_over_4.5",
+    "id_b": "cat_05_goals_over_2.5",
+    "preference": "cat_22_sot_alt_away_over_4.5",
+    "supporting_evidence": "P_A=0.716 (CI_low=0.643, tac=0.90) vs P_B=0.669 (CI_low=0.595, tac=0.89)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_22_sot_alt_away_over_4.5",
+    "id_b": "cat_40_passes_total_over_895.5",
+    "preference": "cat_22_sot_alt_away_over_4.5",
+    "supporting_evidence": "P_A=0.716 (CI_low=0.643, tac=0.90) vs P_B=0.688 (CI_low=0.614, tac=0.81)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_22_sot_alt_away_over_4.5",
+    "id_b": "cat_12_shots_away_over_13.5",
+    "preference": "cat_22_sot_alt_away_over_4.5",
+    "supporting_evidence": "P_A=0.716 (CI_low=0.643, tac=0.90) vs P_B=0.655 (CI_low=0.580, tac=0.91)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_22_sot_alt_away_over_4.5",
+    "id_b": "cat_16_shots_alt_total_over_23.5",
+    "preference": "cat_22_sot_alt_away_over_4.5",
+    "supporting_evidence": "P_A=0.716 (CI_low=0.643, tac=0.90) vs P_B=0.645 (CI_low=0.571, tac=0.87)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_22_sot_alt_away_over_4.5",
+    "id_b": "cat_04_btts_yes",
+    "preference": "cat_22_sot_alt_away_over_4.5",
+    "supporting_evidence": "P_A=0.716 (CI_low=0.643, tac=0.90) vs P_B=0.634 (CI_low=0.560, tac=0.90)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_22_sot_alt_away_over_4.5",
+    "id_b": "cat_07_corners_over_9.5",
+    "preference": "cat_22_sot_alt_away_over_4.5",
+    "supporting_evidence": "P_A=0.716 (CI_low=0.643, tac=0.90) vs P_B=0.643 (CI_low=0.569, tac=0.86)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_17_shots_julian_alvarez_over_1.5",
+    "id_b": "cat_23_sot_alt_total_over_8.5",
+    "preference": "cat_17_shots_julian_alvarez_over_1.5",
+    "supporting_evidence": "P_A=0.722 (CI_low=0.649, tac=0.85) vs P_B=0.707 (CI_low=0.633, tac=0.89)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_17_shots_julian_alvarez_over_1.5",
+    "id_b": "cat_24_sot_julian_alvarez_over_0.5",
+    "preference": "cat_17_shots_julian_alvarez_over_1.5",
+    "supporting_evidence": "P_A=0.722 (CI_low=0.649, tac=0.85) vs P_B=0.703 (CI_low=0.629, tac=0.88)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_17_shots_julian_alvarez_over_1.5",
+    "id_b": "cat_02_double_chance_x2",
+    "preference": "cat_17_shots_julian_alvarez_over_1.5",
+    "supporting_evidence": "P_A=0.722 (CI_low=0.649, tac=0.85) vs P_B=0.691 (CI_low=0.617, tac=0.86)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_17_shots_julian_alvarez_over_1.5",
+    "id_b": "cat_05_goals_over_2.5",
+    "preference": "cat_17_shots_julian_alvarez_over_1.5",
+    "supporting_evidence": "P_A=0.722 (CI_low=0.649, tac=0.85) vs P_B=0.669 (CI_low=0.595, tac=0.89)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_17_shots_julian_alvarez_over_1.5",
+    "id_b": "cat_40_passes_total_over_895.5",
+    "preference": "cat_17_shots_julian_alvarez_over_1.5",
+    "supporting_evidence": "P_A=0.722 (CI_low=0.649, tac=0.85) vs P_B=0.688 (CI_low=0.614, tac=0.81)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_17_shots_julian_alvarez_over_1.5",
+    "id_b": "cat_12_shots_away_over_13.5",
+    "preference": "cat_17_shots_julian_alvarez_over_1.5",
+    "supporting_evidence": "P_A=0.722 (CI_low=0.649, tac=0.85) vs P_B=0.655 (CI_low=0.580, tac=0.91)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_17_shots_julian_alvarez_over_1.5",
+    "id_b": "cat_16_shots_alt_total_over_23.5",
+    "preference": "cat_17_shots_julian_alvarez_over_1.5",
+    "supporting_evidence": "P_A=0.722 (CI_low=0.649, tac=0.85) vs P_B=0.645 (CI_low=0.571, tac=0.87)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_17_shots_julian_alvarez_over_1.5",
+    "id_b": "cat_04_btts_yes",
+    "preference": "cat_17_shots_julian_alvarez_over_1.5",
+    "supporting_evidence": "P_A=0.722 (CI_low=0.649, tac=0.85) vs P_B=0.634 (CI_low=0.560, tac=0.90)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_17_shots_julian_alvarez_over_1.5",
+    "id_b": "cat_07_corners_over_9.5",
+    "preference": "cat_17_shots_julian_alvarez_over_1.5",
+    "supporting_evidence": "P_A=0.722 (CI_low=0.649, tac=0.85) vs P_B=0.643 (CI_low=0.569, tac=0.86)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_23_sot_alt_total_over_8.5",
+    "id_b": "cat_24_sot_julian_alvarez_over_0.5",
+    "preference": "cat_23_sot_alt_total_over_8.5",
+    "supporting_evidence": "P_A=0.707 (CI_low=0.633, tac=0.89) vs P_B=0.703 (CI_low=0.629, tac=0.88)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_23_sot_alt_total_over_8.5",
+    "id_b": "cat_02_double_chance_x2",
+    "preference": "cat_23_sot_alt_total_over_8.5",
+    "supporting_evidence": "P_A=0.707 (CI_low=0.633, tac=0.89) vs P_B=0.691 (CI_low=0.617, tac=0.86)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_23_sot_alt_total_over_8.5",
+    "id_b": "cat_05_goals_over_2.5",
+    "preference": "cat_23_sot_alt_total_over_8.5",
+    "supporting_evidence": "P_A=0.707 (CI_low=0.633, tac=0.89) vs P_B=0.669 (CI_low=0.595, tac=0.89)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_23_sot_alt_total_over_8.5",
+    "id_b": "cat_40_passes_total_over_895.5",
+    "preference": "cat_23_sot_alt_total_over_8.5",
+    "supporting_evidence": "P_A=0.707 (CI_low=0.633, tac=0.89) vs P_B=0.688 (CI_low=0.614, tac=0.81)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_23_sot_alt_total_over_8.5",
+    "id_b": "cat_12_shots_away_over_13.5",
+    "preference": "cat_23_sot_alt_total_over_8.5",
+    "supporting_evidence": "P_A=0.707 (CI_low=0.633, tac=0.89) vs P_B=0.655 (CI_low=0.580, tac=0.91)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_23_sot_alt_total_over_8.5",
+    "id_b": "cat_16_shots_alt_total_over_23.5",
+    "preference": "cat_23_sot_alt_total_over_8.5",
+    "supporting_evidence": "P_A=0.707 (CI_low=0.633, tac=0.89) vs P_B=0.645 (CI_low=0.571, tac=0.87)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_23_sot_alt_total_over_8.5",
+    "id_b": "cat_04_btts_yes",
+    "preference": "cat_23_sot_alt_total_over_8.5",
+    "supporting_evidence": "P_A=0.707 (CI_low=0.633, tac=0.89) vs P_B=0.634 (CI_low=0.560, tac=0.90)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_23_sot_alt_total_over_8.5",
+    "id_b": "cat_07_corners_over_9.5",
+    "preference": "cat_23_sot_alt_total_over_8.5",
+    "supporting_evidence": "P_A=0.707 (CI_low=0.633, tac=0.89) vs P_B=0.643 (CI_low=0.569, tac=0.86)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_24_sot_julian_alvarez_over_0.5",
+    "id_b": "cat_02_double_chance_x2",
+    "preference": "cat_24_sot_julian_alvarez_over_0.5",
+    "supporting_evidence": "P_A=0.703 (CI_low=0.629, tac=0.88) vs P_B=0.691 (CI_low=0.617, tac=0.86)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_24_sot_julian_alvarez_over_0.5",
+    "id_b": "cat_05_goals_over_2.5",
+    "preference": "cat_24_sot_julian_alvarez_over_0.5",
+    "supporting_evidence": "P_A=0.703 (CI_low=0.629, tac=0.88) vs P_B=0.669 (CI_low=0.595, tac=0.89)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_24_sot_julian_alvarez_over_0.5",
+    "id_b": "cat_40_passes_total_over_895.5",
+    "preference": "cat_24_sot_julian_alvarez_over_0.5",
+    "supporting_evidence": "P_A=0.703 (CI_low=0.629, tac=0.88) vs P_B=0.688 (CI_low=0.614, tac=0.81)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_24_sot_julian_alvarez_over_0.5",
+    "id_b": "cat_12_shots_away_over_13.5",
+    "preference": "cat_24_sot_julian_alvarez_over_0.5",
+    "supporting_evidence": "P_A=0.703 (CI_low=0.629, tac=0.88) vs P_B=0.655 (CI_low=0.580, tac=0.91)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_24_sot_julian_alvarez_over_0.5",
+    "id_b": "cat_16_shots_alt_total_over_23.5",
+    "preference": "cat_24_sot_julian_alvarez_over_0.5",
+    "supporting_evidence": "P_A=0.703 (CI_low=0.629, tac=0.88) vs P_B=0.645 (CI_low=0.571, tac=0.87)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_24_sot_julian_alvarez_over_0.5",
+    "id_b": "cat_04_btts_yes",
+    "preference": "cat_24_sot_julian_alvarez_over_0.5",
+    "supporting_evidence": "P_A=0.703 (CI_low=0.629, tac=0.88) vs P_B=0.634 (CI_low=0.560, tac=0.90)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_24_sot_julian_alvarez_over_0.5",
+    "id_b": "cat_07_corners_over_9.5",
+    "preference": "cat_24_sot_julian_alvarez_over_0.5",
+    "supporting_evidence": "P_A=0.703 (CI_low=0.629, tac=0.88) vs P_B=0.643 (CI_low=0.569, tac=0.86)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_02_double_chance_x2",
+    "id_b": "cat_05_goals_over_2.5",
+    "preference": "cat_02_double_chance_x2",
+    "supporting_evidence": "P_A=0.691 (CI_low=0.617, tac=0.86) vs P_B=0.669 (CI_low=0.595, tac=0.89)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_02_double_chance_x2",
+    "id_b": "cat_40_passes_total_over_895.5",
+    "preference": "cat_02_double_chance_x2",
+    "supporting_evidence": "P_A=0.691 (CI_low=0.617, tac=0.86) vs P_B=0.688 (CI_low=0.614, tac=0.81)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_02_double_chance_x2",
+    "id_b": "cat_12_shots_away_over_13.5",
+    "preference": "cat_02_double_chance_x2",
+    "supporting_evidence": "P_A=0.691 (CI_low=0.617, tac=0.86) vs P_B=0.655 (CI_low=0.580, tac=0.91)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_02_double_chance_x2",
+    "id_b": "cat_16_shots_alt_total_over_23.5",
+    "preference": "cat_02_double_chance_x2",
+    "supporting_evidence": "P_A=0.691 (CI_low=0.617, tac=0.86) vs P_B=0.645 (CI_low=0.571, tac=0.87)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_02_double_chance_x2",
+    "id_b": "cat_04_btts_yes",
+    "preference": "cat_02_double_chance_x2",
+    "supporting_evidence": "P_A=0.691 (CI_low=0.617, tac=0.86) vs P_B=0.634 (CI_low=0.560, tac=0.90)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_02_double_chance_x2",
+    "id_b": "cat_07_corners_over_9.5",
+    "preference": "cat_02_double_chance_x2",
+    "supporting_evidence": "P_A=0.691 (CI_low=0.617, tac=0.86) vs P_B=0.643 (CI_low=0.569, tac=0.86)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_05_goals_over_2.5",
+    "id_b": "cat_40_passes_total_over_895.5",
+    "preference": "cat_05_goals_over_2.5",
+    "supporting_evidence": "P_A=0.669 (CI_low=0.595, tac=0.89) vs P_B=0.688 (CI_low=0.614, tac=0.81)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_05_goals_over_2.5",
+    "id_b": "cat_12_shots_away_over_13.5",
+    "preference": "cat_05_goals_over_2.5",
+    "supporting_evidence": "P_A=0.669 (CI_low=0.595, tac=0.89) vs P_B=0.655 (CI_low=0.580, tac=0.91)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_05_goals_over_2.5",
+    "id_b": "cat_16_shots_alt_total_over_23.5",
+    "preference": "cat_05_goals_over_2.5",
+    "supporting_evidence": "P_A=0.669 (CI_low=0.595, tac=0.89) vs P_B=0.645 (CI_low=0.571, tac=0.87)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_05_goals_over_2.5",
+    "id_b": "cat_04_btts_yes",
+    "preference": "cat_05_goals_over_2.5",
+    "supporting_evidence": "P_A=0.669 (CI_low=0.595, tac=0.89) vs P_B=0.634 (CI_low=0.560, tac=0.90)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_05_goals_over_2.5",
+    "id_b": "cat_07_corners_over_9.5",
+    "preference": "cat_05_goals_over_2.5",
+    "supporting_evidence": "P_A=0.669 (CI_low=0.595, tac=0.89) vs P_B=0.643 (CI_low=0.569, tac=0.86)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_40_passes_total_over_895.5",
+    "id_b": "cat_12_shots_away_over_13.5",
+    "preference": "cat_40_passes_total_over_895.5",
+    "supporting_evidence": "P_A=0.688 (CI_low=0.614, tac=0.81) vs P_B=0.655 (CI_low=0.580, tac=0.91)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_40_passes_total_over_895.5",
+    "id_b": "cat_16_shots_alt_total_over_23.5",
+    "preference": "cat_40_passes_total_over_895.5",
+    "supporting_evidence": "P_A=0.688 (CI_low=0.614, tac=0.81) vs P_B=0.645 (CI_low=0.571, tac=0.87)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_40_passes_total_over_895.5",
+    "id_b": "cat_04_btts_yes",
+    "preference": "cat_40_passes_total_over_895.5",
+    "supporting_evidence": "P_A=0.688 (CI_low=0.614, tac=0.81) vs P_B=0.634 (CI_low=0.560, tac=0.90)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_40_passes_total_over_895.5",
+    "id_b": "cat_07_corners_over_9.5",
+    "preference": "cat_40_passes_total_over_895.5",
+    "supporting_evidence": "P_A=0.688 (CI_low=0.614, tac=0.81) vs P_B=0.643 (CI_low=0.569, tac=0.86)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_12_shots_away_over_13.5",
+    "id_b": "cat_16_shots_alt_total_over_23.5",
+    "preference": "cat_12_shots_away_over_13.5",
+    "supporting_evidence": "P_A=0.655 (CI_low=0.580, tac=0.91) vs P_B=0.645 (CI_low=0.571, tac=0.87)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_12_shots_away_over_13.5",
+    "id_b": "cat_04_btts_yes",
+    "preference": "cat_12_shots_away_over_13.5",
+    "supporting_evidence": "P_A=0.655 (CI_low=0.580, tac=0.91) vs P_B=0.634 (CI_low=0.560, tac=0.90)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_12_shots_away_over_13.5",
+    "id_b": "cat_07_corners_over_9.5",
+    "preference": "cat_12_shots_away_over_13.5",
+    "supporting_evidence": "P_A=0.655 (CI_low=0.580, tac=0.91) vs P_B=0.643 (CI_low=0.569, tac=0.86)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_16_shots_alt_total_over_23.5",
+    "id_b": "cat_04_btts_yes",
+    "preference": "cat_16_shots_alt_total_over_23.5",
+    "supporting_evidence": "P_A=0.645 (CI_low=0.571, tac=0.87) vs P_B=0.634 (CI_low=0.560, tac=0.90)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_16_shots_alt_total_over_23.5",
+    "id_b": "cat_07_corners_over_9.5",
+    "preference": "cat_16_shots_alt_total_over_23.5",
+    "supporting_evidence": "P_A=0.645 (CI_low=0.571, tac=0.87) vs P_B=0.643 (CI_low=0.569, tac=0.86)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "cat_04_btts_yes",
+    "id_b": "cat_07_corners_over_9.5",
+    "preference": "cat_04_btts_yes",
+    "supporting_evidence": "P_A=0.634 (CI_low=0.560, tac=0.90) vs P_B=0.643 (CI_low=0.569, tac=0.86)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  }
+]

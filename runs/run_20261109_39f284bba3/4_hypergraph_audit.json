@@ -1,0 +1,100 @@
+{
+  "god_nodes": [
+    {
+      "node_id": "N_PLAYER_EL_MALA",
+      "node_type": "PLAYER",
+      "label": "Saïd El Mala (FC Köln #10 - Atacante flotante: 4.00 tiros/p en 26/27, 88% hit rate 2+ tiros, 25% SOT/Tiro)",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 5,
+      "excitatory_mass": 4.44,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 5.76,
+      "god_node_score": 9.968
+    },
+    {
+      "node_id": "N_PLAYER_NUSA",
+      "node_type": "PLAYER",
+      "label": "Antonio Nusa (RB Leipzig #7 - Extremo Izquierdo 1v1: 2.31 tiros/p, 1.08 SOT/p, 2.08 KP/p)",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 4,
+      "excitatory_mass": 3.64,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 4.5543,
+      "god_node_score": 8.0057
+    },
+    {
+      "node_id": "N_TACTIC_WIDE_FUNNEL_CORNERS",
+      "node_type": "TACTICAL_MECHANISM",
+      "label": "Embudo exterior 5-3-2 de Wagner vs proyección de Raum (3.25 KP/p)/Baku y respuesta de Sosa (12.3 córners/p en juegos de Köln)",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 4,
+      "excitatory_mass": 3.6,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 4.5331,
+      "god_node_score": 7.9732
+    },
+    {
+      "node_id": "N_COACH_DEMICHELIS",
+      "node_type": "COACH",
+      "label": "Martín Demichelis (DT RB Leipzig - 4-3-3 vertical: 16.2-16.9 tiros/p y 6.3-6.9 SOT/p)",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 3,
+      "excitatory_mass": 2.34,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 1.42,
+      "god_node_score": 4.972
+    },
+    {
+      "node_id": "mkt_16_shots_total_alt_over_24.5",
+      "node_type": "MARKET",
+      "label": "Remates Alternativos Totales - Más de 24.5",
+      "epistemic_tag": "CALCULATED",
+      "degree": 2,
+      "excitatory_mass": 1.85,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 1.175,
+      "god_node_score": 3.58
+    }
+  ],
+  "sheaf_contradictions": [
+    {
+      "target_node_id": "mkt_24_player_sot_elmala_over_0.5",
+      "frustration_score": 0.4898,
+      "excitatory_weight": 0.75,
+      "inhibitory_weight": 0.72,
+      "supporting_mechanisms": [
+        "Alto volumen de remate bruto (4.00 tiros/p)."
+      ],
+      "inhibiting_mechanisms": [
+        "Willi Orbán y Castello Lukeba cierran el embudo frontal, bloqueando los disparos diagonales de El Mala antes del arco (concentración excesiva si ya se lleva su volumen de remates)."
+      ],
+      "status": "CRITICAL_CONFLICT"
+    },
+    {
+      "target_node_id": "mkt_01_1x2_away",
+      "frustration_score": 0.4699,
+      "excitatory_weight": 0.78,
+      "inhibitory_weight": 0.88,
+      "supporting_mechanisms": [
+        "RB Leipzig marcha 3º/4º con 18 pts y 27 goles a favor en 9 PJ (3.00 GF/p) frente al 15º clasificado."
+      ],
+      "inhibiting_mechanisms": [
+        "RB Leipzig acumula 1V-0E-5D como visitante en todas las competiciones (19 GC en 6 salidas) y viene de jugar 6 partidos en 17 días incluyendo Real Madrid y Man City (inst_04_multicomp_rest)."
+      ],
+      "status": "CRITICAL_CONFLICT"
+    },
+    {
+      "target_node_id": "mkt_17_player_shots_baumgartner_over_2.5",
+      "frustration_score": 0.414,
+      "excitatory_weight": 0.65,
+      "inhibitory_weight": 0.92,
+      "supporting_mechanisms": [
+        "Baumgartner anotó doblete en el último H2H en Colonia (08/02/2026)."
+      ],
+      "inhibiting_mechanisms": [
+        "Baumgartner solo suma 2 apariciones como suplente en la Bundesliga 2026/27 tras su lesión; Gruda, Nkunku y Banzuzi ocupan los puestos interiores."
+      ],
+      "status": "CRITICAL_CONFLICT"
+    }
+  ]
+}

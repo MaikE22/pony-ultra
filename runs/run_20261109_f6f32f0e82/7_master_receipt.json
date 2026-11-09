@@ -1,0 +1,249 @@
+{
+  "schema_version": "pony-3.0",
+  "run_id": "run_20261109_f6f32f0e82",
+  "fixture_id": "fix_atlético_de_madrid_vs_fc_barcelona_2026-11-09",
+  "n_sims": 5000,
+  "invariants_ok": true,
+  "god_nodes": [
+    {
+      "node_id": "node_alvarez_giuliano_transitions",
+      "node_type": "tactical_mechanism",
+      "label": "Transiciones quirúrgicas de Julián Álvarez (2.65 Sh/90, 1.10 SoT/90) y Giuliano Simeone a la espalda de Balde/Íñigo (4/5 y 7/8 SOT en H2Hs)",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 4,
+      "excitatory_mass": 3.0700000000000003,
+      "inhibitory_mass": 0
+    },
+    {
+      "node_id": "node_yamal_raphinha_wide_overload",
+      "node_type": "player_cluster",
+      "label": "Sobrecarga exterior/interior Lamine Yamal (4.54 Sh/90, 1.45 SoT/90) + Raphinha (3.60 Sh/90, 1.38 SoT/90)",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 3,
+      "excitatory_mass": 2.81,
+      "inhibitory_mass": 0
+    },
+    {
+      "node_id": "cat_15_shots_alt_away_over_11.5",
+      "node_type": "market_target",
+      "label": "Remates Barcelona Alternativo - Más de 11.5",
+      "epistemic_tag": "CALCULATED",
+      "degree": 3,
+      "excitatory_mass": 2.76,
+      "inhibitory_mass": 0
+    },
+    {
+      "node_id": "node_atleti_120m_ucl_fatigue",
+      "node_type": "context_fatigue",
+      "label": "Fatiga crítica Atlético: 120 min + penaltis vs Real Madrid 93.5h antes (5 PJ en 19d) vs 118h de descanso del Barça (inst_04_multicomp_rest)",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 3,
+      "excitatory_mass": 1.8,
+      "inhibitory_mass": 0.92
+    },
+    {
+      "node_id": "node_simeone_low_block_funnel",
+      "node_type": "tactical_system",
+      "label": "Embudo 5-4-1 / 4-4-2 de Simeone cerrando Zona 14 y doblando a Yamal con Reinildo + Lino (19 y 16 tiros, 11 y 8 córners concedidos al Barça en H2Hs)",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 3,
+      "excitatory_mass": 2.51,
+      "inhibitory_mass": 0
+    }
+  ],
+  "sheaf_contradictions": [
+    {
+      "target_node_id": "cat_11_shots_home_over_12.5",
+      "frustration_score": 0.4194,
+      "excitatory_weight": 0.65,
+      "inhibitory_weight": 0.9,
+      "supporting_mechanisms": [
+        "El Atlético promedia 12.8 tiros/p en el global de LaLiga."
+      ],
+      "inhibiting_mechanisms": [
+        "La presión tras pérdida del Barça (PPDA 8.4) y su trampa del fuera de juego (3.4 offsides/90) anulan las posesiones largas del Atlético antes del remate (dejándolo en solo 5 y 8 tiros en los dos H2Hs previos)."
+      ],
+      "status": "CRITICAL_CONFLICT"
+    },
+    {
+      "target_node_id": "cat_01_1x2_home",
+      "frustration_score": 0.4321,
+      "excitatory_weight": 0.7,
+      "inhibitory_weight": 0.92,
+      "supporting_mechanisms": [
+        "Atlético llega invicto como local en LaLiga (10V-3E-0D en 13 PJ en el Metropolitano)."
+      ],
+      "inhibiting_mechanisms": [
+        "El déficit de -24.5h de descanso y los 120 minutos + penaltis ante el Real Madrid hunden la capacidad del Atlético para sostener ventajas en los últimos 25 minutos ante un Barça con 5 días limpios de descanso."
+      ],
+      "status": "CRITICAL_CONFLICT"
+    },
+    {
+      "target_node_id": "cat_17_shots_sorloth_over_2.5",
+      "frustration_score": 0.4026,
+      "excitatory_weight": 0.62,
+      "inhibitory_weight": 0.92,
+      "supporting_mechanisms": [
+        "Sørloth promedia 4.60 remates por 90 minutos y marcó en los dos H2Hs anteriores entrando desde el banquillo."
+      ],
+      "inhibiting_mechanisms": [
+        "Al no ser titular (inician Julián Álvarez y Griezmann), Sørloth entra alrededor del minuto 65-70; en 25 minutos su esperanza de tiros es ~1.4, haciendo inviable una línea de Más de 2.5 remates."
+      ],
+      "status": "CRITICAL_CONFLICT"
+    }
+  ],
+  "selection_status": "COMPLETE_TOP_3",
+  "selected_picks": [
+    {
+      "selection_key": "cat_15_shots_alt_away_over_11.5",
+      "category_id": "15",
+      "market_title": "Remates Alternativos FC Barcelona - Más de 11.5",
+      "target": "away",
+      "direction": "over",
+      "line": 11.5,
+      "odds_decimal": 1.44,
+      "settlement_period": "FT_90",
+      "authentic_offer": true,
+      "offer_status": "AVAILABLE",
+      "access_status": "EXPANDED",
+      "model_status": "MODEL_READY",
+      "is_synthetic_test": false,
+      "dnp_rule_verified": true,
+      "tactical_support_score": 0.94,
+      "stress_test_survival": 0.92,
+      "odds_identification_only": 1.44,
+      "probability": 0.7644,
+      "push_probability": 0.0,
+      "expected_stat": 16.864,
+      "ci_95_low": 0.6916,
+      "ci_95_high": 0.8372,
+      "uncertainty_bands": {
+        "monte_carlo_se": 0.006,
+        "parameter_estimation_se": 0.1387,
+        "xi_role_uncertainty": 0.05,
+        "sample_n": 26
+      },
+      "canonical_family": "shots",
+      "frustration_penalty": 0.0,
+      "universal_robustness_score": 0.7699,
+      "pick_rank": 1
+    },
+    {
+      "selection_key": "cat_08_corners_away_over_4.5",
+      "category_id": "08",
+      "market_title": "Córners FC Barcelona - Más de 4.5",
+      "target": "away",
+      "direction": "over",
+      "line": 4.5,
+      "odds_decimal": 1.75,
+      "settlement_period": "FT_90",
+      "authentic_offer": true,
+      "offer_status": "AVAILABLE",
+      "access_status": "EXPANDED",
+      "model_status": "MODEL_READY",
+      "is_synthetic_test": false,
+      "dnp_rule_verified": true,
+      "tactical_support_score": 0.92,
+      "stress_test_survival": 0.9,
+      "odds_identification_only": 1.75,
+      "probability": 0.751,
+      "push_probability": 0.0,
+      "expected_stat": 6.425,
+      "ci_95_low": 0.678,
+      "ci_95_high": 0.824,
+      "uncertainty_bands": {
+        "monte_carlo_se": 0.00612,
+        "parameter_estimation_se": 0.1387,
+        "xi_role_uncertainty": 0.05,
+        "sample_n": 26
+      },
+      "canonical_family": "corners",
+      "frustration_penalty": 0.0,
+      "universal_robustness_score": 0.75475,
+      "pick_rank": 2
+    },
+    {
+      "selection_key": "cat_17_shots_yamal_over_2.5",
+      "category_id": "17",
+      "market_title": "Remates Lamine Yamal (FC Barcelona) - Más de 2.5",
+      "target": "Lamine Yamal",
+      "player_name": "Lamine Yamal",
+      "direction": "over",
+      "line": 2.5,
+      "odds_decimal": 1.75,
+      "settlement_period": "FT_90",
+      "authentic_offer": true,
+      "offer_status": "AVAILABLE",
+      "access_status": "EXPANDED",
+      "model_status": "MODEL_READY",
+      "is_synthetic_test": false,
+      "dnp_rule_verified": true,
+      "starter_projected": true,
+      "tactical_support_score": 0.93,
+      "stress_test_survival": 0.91,
+      "odds_identification_only": 1.75,
+      "probability": 0.7174,
+      "push_probability": 0.0,
+      "expected_stat": 4.115,
+      "ci_95_low": 0.6439,
+      "ci_95_high": 0.7909,
+      "uncertainty_bands": {
+        "monte_carlo_se": 0.00637,
+        "parameter_estimation_se": 0.1387,
+        "xi_role_uncertainty": 0.05,
+        "sample_n": 26
+      },
+      "canonical_family": "shots_player",
+      "frustration_penalty": 0.0,
+      "universal_robustness_score": 0.7318,
+      "pick_rank": 3
+    }
+  ],
+  "dependency_matrix": [
+    {
+      "pick_a": "cat_15_shots_alt_away_over_11.5",
+      "pick_b": "cat_08_corners_away_over_4.5",
+      "p_a": 0.7644,
+      "p_b": 0.751,
+      "p_a_and_b": 0.6238,
+      "p_b_given_a": 0.8161,
+      "independence_baseline": 0.5741,
+      "correlation_lift": 1.087,
+      "mechanical_relation": "Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner)."
+    },
+    {
+      "pick_a": "cat_15_shots_alt_away_over_11.5",
+      "pick_b": "cat_17_shots_yamal_over_2.5",
+      "p_a": 0.7644,
+      "p_b": 0.7174,
+      "p_a_and_b": 0.6354,
+      "p_b_given_a": 0.8312,
+      "independence_baseline": 0.5484,
+      "correlation_lift": 1.159,
+      "mechanical_relation": "Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner)."
+    },
+    {
+      "pick_a": "cat_08_corners_away_over_4.5",
+      "pick_b": "cat_17_shots_yamal_over_2.5",
+      "p_a": 0.751,
+      "p_b": 0.7174,
+      "p_a_and_b": 0.572,
+      "p_b_given_a": 0.7617,
+      "independence_baseline": 0.5388,
+      "correlation_lift": 1.062,
+      "mechanical_relation": "Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner)."
+    }
+  ],
+  "coverage_certificate": {
+    "total_elegibles": 48,
+    "evaluadas_universalmente": 48,
+    "potenciales_top3": 16,
+    "comparadas_a_fondo": 16,
+    "pairwise_comparisons_count": 120,
+    "no_resueltas": 0,
+    "unexamined_capable_of_beating_pick3": 0,
+    "coverage_verified": true,
+    "razones_y_limites": []
+  },
+  "receipt_sha256": "ea8f444be691acd235e78042df0ba0cc94e0c857d634b7c03c12de8515f8940e"
+}

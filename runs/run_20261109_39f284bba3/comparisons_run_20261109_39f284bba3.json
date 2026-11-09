@@ -1,0 +1,1712 @@
+[
+  {
+    "id_a": "mkt_07_corners_over_9.5",
+    "id_b": "mkt_16_shots_total_alt_over_24.5",
+    "preference": "mkt_07_corners_over_9.5",
+    "bt_rating_a": 0.337175,
+    "bt_rating_b": 0.314949,
+    "supporting_evidence": "BT_A=0.3372 (P=0.770, CI_low=0.660, Pareto=True) vs BT_B=0.3149 (P=0.766, CI_low=0.655, Pareto=True)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_07_corners_over_9.5",
+    "id_b": "mkt_23_sot_total_alt_over_8.5",
+    "preference": "mkt_07_corners_over_9.5",
+    "bt_rating_a": 0.337175,
+    "bt_rating_b": 0.092461,
+    "supporting_evidence": "BT_A=0.3372 (P=0.770, CI_low=0.660, Pareto=True) vs BT_B=0.0925 (P=0.745, CI_low=0.635, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_07_corners_over_9.5",
+    "id_b": "mkt_17_player_shots_elmala_over_2.5",
+    "preference": "mkt_07_corners_over_9.5",
+    "bt_rating_a": 0.337175,
+    "bt_rating_b": 0.089353,
+    "supporting_evidence": "BT_A=0.3372 (P=0.770, CI_low=0.660, Pareto=True) vs BT_B=0.0894 (P=0.741, CI_low=0.630, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_07_corners_over_9.5",
+    "id_b": "mkt_08_corners_home_over_4.5",
+    "preference": "mkt_07_corners_over_9.5",
+    "bt_rating_a": 0.337175,
+    "bt_rating_b": 0.05948,
+    "supporting_evidence": "BT_A=0.3372 (P=0.770, CI_low=0.660, Pareto=True) vs BT_B=0.0595 (P=0.754, CI_low=0.643, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_07_corners_over_9.5",
+    "id_b": "mkt_24_player_sot_nusa_over_0.5",
+    "preference": "mkt_07_corners_over_9.5",
+    "bt_rating_a": 0.337175,
+    "bt_rating_b": 0.048469,
+    "supporting_evidence": "BT_A=0.3372 (P=0.770, CI_low=0.660, Pareto=True) vs BT_B=0.0485 (P=0.728, CI_low=0.617, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_07_corners_over_9.5",
+    "id_b": "mkt_40_passes_total_over_915.5",
+    "preference": "mkt_07_corners_over_9.5",
+    "bt_rating_a": 0.337175,
+    "bt_rating_b": 0.026103,
+    "supporting_evidence": "BT_A=0.3372 (P=0.770, CI_low=0.660, Pareto=True) vs BT_B=0.0261 (P=0.776, CI_low=0.665, Pareto=True)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_07_corners_over_9.5",
+    "id_b": "mkt_14_shots_home_alt_over_11.5",
+    "preference": "mkt_07_corners_over_9.5",
+    "bt_rating_a": 0.337175,
+    "bt_rating_b": 0.014888,
+    "supporting_evidence": "BT_A=0.3372 (P=0.770, CI_low=0.660, Pareto=True) vs BT_B=0.0149 (P=0.710, CI_low=0.599, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_07_corners_over_9.5",
+    "id_b": "mkt_13_shots_total_over_26.5",
+    "preference": "mkt_07_corners_over_9.5",
+    "bt_rating_a": 0.337175,
+    "bt_rating_b": 0.006223,
+    "supporting_evidence": "BT_A=0.3372 (P=0.770, CI_low=0.660, Pareto=True) vs BT_B=0.0062 (P=0.691, CI_low=0.579, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_07_corners_over_9.5",
+    "id_b": "mkt_38_passes_home_over_415.5",
+    "preference": "mkt_07_corners_over_9.5",
+    "bt_rating_a": 0.337175,
+    "bt_rating_b": 0.002666,
+    "supporting_evidence": "BT_A=0.3372 (P=0.770, CI_low=0.660, Pareto=True) vs BT_B=0.0027 (P=0.734, CI_low=0.623, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_07_corners_over_9.5",
+    "id_b": "mkt_22_sot_away_alt_over_4.5",
+    "preference": "mkt_07_corners_over_9.5",
+    "bt_rating_a": 0.337175,
+    "bt_rating_b": 0.002002,
+    "supporting_evidence": "BT_A=0.3372 (P=0.770, CI_low=0.660, Pareto=True) vs BT_B=0.0020 (P=0.689, CI_low=0.578, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_07_corners_over_9.5",
+    "id_b": "mkt_39_passes_away_over_495.5",
+    "preference": "mkt_07_corners_over_9.5",
+    "bt_rating_a": 0.337175,
+    "bt_rating_b": 0.001532,
+    "supporting_evidence": "BT_A=0.3372 (P=0.770, CI_low=0.660, Pareto=True) vs BT_B=0.0015 (P=0.716, CI_low=0.605, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_07_corners_over_9.5",
+    "id_b": "mkt_25_saves_away_over_2.5",
+    "preference": "mkt_07_corners_over_9.5",
+    "bt_rating_a": 0.337175,
+    "bt_rating_b": 0.001483,
+    "supporting_evidence": "BT_A=0.3372 (P=0.770, CI_low=0.660, Pareto=True) vs BT_B=0.0015 (P=0.673, CI_low=0.561, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_07_corners_over_9.5",
+    "id_b": "mkt_15_shots_away_alt_over_12.5",
+    "preference": "mkt_07_corners_over_9.5",
+    "bt_rating_a": 0.337175,
+    "bt_rating_b": 0.001145,
+    "supporting_evidence": "BT_A=0.3372 (P=0.770, CI_low=0.660, Pareto=True) vs BT_B=0.0011 (P=0.675, CI_low=0.563, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_07_corners_over_9.5",
+    "id_b": "mkt_18_sot_home_over_3.5",
+    "preference": "mkt_07_corners_over_9.5",
+    "bt_rating_a": 0.337175,
+    "bt_rating_b": 0.001096,
+    "supporting_evidence": "BT_A=0.3372 (P=0.770, CI_low=0.660, Pareto=True) vs BT_B=0.0011 (P=0.686, CI_low=0.575, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_07_corners_over_9.5",
+    "id_b": "mkt_20_sot_total_over_9.5",
+    "preference": "mkt_07_corners_over_9.5",
+    "bt_rating_a": 0.337175,
+    "bt_rating_b": 0.000331,
+    "supporting_evidence": "BT_A=0.3372 (P=0.770, CI_low=0.660, Pareto=True) vs BT_B=0.0003 (P=0.657, CI_low=0.545, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_07_corners_over_9.5",
+    "id_b": "mkt_11_shots_home_over_12.5",
+    "preference": "mkt_07_corners_over_9.5",
+    "bt_rating_a": 0.337175,
+    "bt_rating_b": 0.000323,
+    "supporting_evidence": "BT_A=0.3372 (P=0.770, CI_low=0.660, Pareto=True) vs BT_B=0.0003 (P=0.650, CI_low=0.538, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_07_corners_over_9.5",
+    "id_b": "mkt_08_corners_away_over_4.5",
+    "preference": "mkt_07_corners_over_9.5",
+    "bt_rating_a": 0.337175,
+    "bt_rating_b": 0.000274,
+    "supporting_evidence": "BT_A=0.3372 (P=0.770, CI_low=0.660, Pareto=True) vs BT_B=0.0003 (P=0.687, CI_low=0.576, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_07_corners_over_9.5",
+    "id_b": "mkt_02_dc_x2",
+    "preference": "mkt_07_corners_over_9.5",
+    "bt_rating_a": 0.337175,
+    "bt_rating_b": 4.7e-05,
+    "supporting_evidence": "BT_A=0.3372 (P=0.770, CI_low=0.660, Pareto=True) vs BT_B=0.0000 (P=0.691, CI_low=0.579, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_16_shots_total_alt_over_24.5",
+    "id_b": "mkt_23_sot_total_alt_over_8.5",
+    "preference": "mkt_16_shots_total_alt_over_24.5",
+    "bt_rating_a": 0.314949,
+    "bt_rating_b": 0.092461,
+    "supporting_evidence": "BT_A=0.3149 (P=0.766, CI_low=0.655, Pareto=True) vs BT_B=0.0925 (P=0.745, CI_low=0.635, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_16_shots_total_alt_over_24.5",
+    "id_b": "mkt_17_player_shots_elmala_over_2.5",
+    "preference": "mkt_16_shots_total_alt_over_24.5",
+    "bt_rating_a": 0.314949,
+    "bt_rating_b": 0.089353,
+    "supporting_evidence": "BT_A=0.3149 (P=0.766, CI_low=0.655, Pareto=True) vs BT_B=0.0894 (P=0.741, CI_low=0.630, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_16_shots_total_alt_over_24.5",
+    "id_b": "mkt_08_corners_home_over_4.5",
+    "preference": "mkt_16_shots_total_alt_over_24.5",
+    "bt_rating_a": 0.314949,
+    "bt_rating_b": 0.05948,
+    "supporting_evidence": "BT_A=0.3149 (P=0.766, CI_low=0.655, Pareto=True) vs BT_B=0.0595 (P=0.754, CI_low=0.643, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_16_shots_total_alt_over_24.5",
+    "id_b": "mkt_24_player_sot_nusa_over_0.5",
+    "preference": "mkt_16_shots_total_alt_over_24.5",
+    "bt_rating_a": 0.314949,
+    "bt_rating_b": 0.048469,
+    "supporting_evidence": "BT_A=0.3149 (P=0.766, CI_low=0.655, Pareto=True) vs BT_B=0.0485 (P=0.728, CI_low=0.617, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_16_shots_total_alt_over_24.5",
+    "id_b": "mkt_40_passes_total_over_915.5",
+    "preference": "mkt_16_shots_total_alt_over_24.5",
+    "bt_rating_a": 0.314949,
+    "bt_rating_b": 0.026103,
+    "supporting_evidence": "BT_A=0.3149 (P=0.766, CI_low=0.655, Pareto=True) vs BT_B=0.0261 (P=0.776, CI_low=0.665, Pareto=True)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_16_shots_total_alt_over_24.5",
+    "id_b": "mkt_14_shots_home_alt_over_11.5",
+    "preference": "mkt_16_shots_total_alt_over_24.5",
+    "bt_rating_a": 0.314949,
+    "bt_rating_b": 0.014888,
+    "supporting_evidence": "BT_A=0.3149 (P=0.766, CI_low=0.655, Pareto=True) vs BT_B=0.0149 (P=0.710, CI_low=0.599, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_16_shots_total_alt_over_24.5",
+    "id_b": "mkt_13_shots_total_over_26.5",
+    "preference": "mkt_16_shots_total_alt_over_24.5",
+    "bt_rating_a": 0.314949,
+    "bt_rating_b": 0.006223,
+    "supporting_evidence": "BT_A=0.3149 (P=0.766, CI_low=0.655, Pareto=True) vs BT_B=0.0062 (P=0.691, CI_low=0.579, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_16_shots_total_alt_over_24.5",
+    "id_b": "mkt_38_passes_home_over_415.5",
+    "preference": "mkt_16_shots_total_alt_over_24.5",
+    "bt_rating_a": 0.314949,
+    "bt_rating_b": 0.002666,
+    "supporting_evidence": "BT_A=0.3149 (P=0.766, CI_low=0.655, Pareto=True) vs BT_B=0.0027 (P=0.734, CI_low=0.623, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_16_shots_total_alt_over_24.5",
+    "id_b": "mkt_22_sot_away_alt_over_4.5",
+    "preference": "mkt_16_shots_total_alt_over_24.5",
+    "bt_rating_a": 0.314949,
+    "bt_rating_b": 0.002002,
+    "supporting_evidence": "BT_A=0.3149 (P=0.766, CI_low=0.655, Pareto=True) vs BT_B=0.0020 (P=0.689, CI_low=0.578, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_16_shots_total_alt_over_24.5",
+    "id_b": "mkt_39_passes_away_over_495.5",
+    "preference": "mkt_16_shots_total_alt_over_24.5",
+    "bt_rating_a": 0.314949,
+    "bt_rating_b": 0.001532,
+    "supporting_evidence": "BT_A=0.3149 (P=0.766, CI_low=0.655, Pareto=True) vs BT_B=0.0015 (P=0.716, CI_low=0.605, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_16_shots_total_alt_over_24.5",
+    "id_b": "mkt_25_saves_away_over_2.5",
+    "preference": "mkt_16_shots_total_alt_over_24.5",
+    "bt_rating_a": 0.314949,
+    "bt_rating_b": 0.001483,
+    "supporting_evidence": "BT_A=0.3149 (P=0.766, CI_low=0.655, Pareto=True) vs BT_B=0.0015 (P=0.673, CI_low=0.561, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_16_shots_total_alt_over_24.5",
+    "id_b": "mkt_15_shots_away_alt_over_12.5",
+    "preference": "mkt_16_shots_total_alt_over_24.5",
+    "bt_rating_a": 0.314949,
+    "bt_rating_b": 0.001145,
+    "supporting_evidence": "BT_A=0.3149 (P=0.766, CI_low=0.655, Pareto=True) vs BT_B=0.0011 (P=0.675, CI_low=0.563, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_16_shots_total_alt_over_24.5",
+    "id_b": "mkt_18_sot_home_over_3.5",
+    "preference": "mkt_16_shots_total_alt_over_24.5",
+    "bt_rating_a": 0.314949,
+    "bt_rating_b": 0.001096,
+    "supporting_evidence": "BT_A=0.3149 (P=0.766, CI_low=0.655, Pareto=True) vs BT_B=0.0011 (P=0.686, CI_low=0.575, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_16_shots_total_alt_over_24.5",
+    "id_b": "mkt_20_sot_total_over_9.5",
+    "preference": "mkt_16_shots_total_alt_over_24.5",
+    "bt_rating_a": 0.314949,
+    "bt_rating_b": 0.000331,
+    "supporting_evidence": "BT_A=0.3149 (P=0.766, CI_low=0.655, Pareto=True) vs BT_B=0.0003 (P=0.657, CI_low=0.545, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_16_shots_total_alt_over_24.5",
+    "id_b": "mkt_11_shots_home_over_12.5",
+    "preference": "mkt_16_shots_total_alt_over_24.5",
+    "bt_rating_a": 0.314949,
+    "bt_rating_b": 0.000323,
+    "supporting_evidence": "BT_A=0.3149 (P=0.766, CI_low=0.655, Pareto=True) vs BT_B=0.0003 (P=0.650, CI_low=0.538, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_16_shots_total_alt_over_24.5",
+    "id_b": "mkt_08_corners_away_over_4.5",
+    "preference": "mkt_16_shots_total_alt_over_24.5",
+    "bt_rating_a": 0.314949,
+    "bt_rating_b": 0.000274,
+    "supporting_evidence": "BT_A=0.3149 (P=0.766, CI_low=0.655, Pareto=True) vs BT_B=0.0003 (P=0.687, CI_low=0.576, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_16_shots_total_alt_over_24.5",
+    "id_b": "mkt_02_dc_x2",
+    "preference": "mkt_16_shots_total_alt_over_24.5",
+    "bt_rating_a": 0.314949,
+    "bt_rating_b": 4.7e-05,
+    "supporting_evidence": "BT_A=0.3149 (P=0.766, CI_low=0.655, Pareto=True) vs BT_B=0.0000 (P=0.691, CI_low=0.579, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_23_sot_total_alt_over_8.5",
+    "id_b": "mkt_17_player_shots_elmala_over_2.5",
+    "preference": "mkt_23_sot_total_alt_over_8.5",
+    "bt_rating_a": 0.092461,
+    "bt_rating_b": 0.089353,
+    "supporting_evidence": "BT_A=0.0925 (P=0.745, CI_low=0.635, Pareto=False) vs BT_B=0.0894 (P=0.741, CI_low=0.630, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_23_sot_total_alt_over_8.5",
+    "id_b": "mkt_08_corners_home_over_4.5",
+    "preference": "mkt_23_sot_total_alt_over_8.5",
+    "bt_rating_a": 0.092461,
+    "bt_rating_b": 0.05948,
+    "supporting_evidence": "BT_A=0.0925 (P=0.745, CI_low=0.635, Pareto=False) vs BT_B=0.0595 (P=0.754, CI_low=0.643, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_23_sot_total_alt_over_8.5",
+    "id_b": "mkt_24_player_sot_nusa_over_0.5",
+    "preference": "mkt_23_sot_total_alt_over_8.5",
+    "bt_rating_a": 0.092461,
+    "bt_rating_b": 0.048469,
+    "supporting_evidence": "BT_A=0.0925 (P=0.745, CI_low=0.635, Pareto=False) vs BT_B=0.0485 (P=0.728, CI_low=0.617, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_23_sot_total_alt_over_8.5",
+    "id_b": "mkt_40_passes_total_over_915.5",
+    "preference": "mkt_23_sot_total_alt_over_8.5",
+    "bt_rating_a": 0.092461,
+    "bt_rating_b": 0.026103,
+    "supporting_evidence": "BT_A=0.0925 (P=0.745, CI_low=0.635, Pareto=False) vs BT_B=0.0261 (P=0.776, CI_low=0.665, Pareto=True)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_23_sot_total_alt_over_8.5",
+    "id_b": "mkt_14_shots_home_alt_over_11.5",
+    "preference": "mkt_23_sot_total_alt_over_8.5",
+    "bt_rating_a": 0.092461,
+    "bt_rating_b": 0.014888,
+    "supporting_evidence": "BT_A=0.0925 (P=0.745, CI_low=0.635, Pareto=False) vs BT_B=0.0149 (P=0.710, CI_low=0.599, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_23_sot_total_alt_over_8.5",
+    "id_b": "mkt_13_shots_total_over_26.5",
+    "preference": "mkt_23_sot_total_alt_over_8.5",
+    "bt_rating_a": 0.092461,
+    "bt_rating_b": 0.006223,
+    "supporting_evidence": "BT_A=0.0925 (P=0.745, CI_low=0.635, Pareto=False) vs BT_B=0.0062 (P=0.691, CI_low=0.579, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_23_sot_total_alt_over_8.5",
+    "id_b": "mkt_38_passes_home_over_415.5",
+    "preference": "mkt_23_sot_total_alt_over_8.5",
+    "bt_rating_a": 0.092461,
+    "bt_rating_b": 0.002666,
+    "supporting_evidence": "BT_A=0.0925 (P=0.745, CI_low=0.635, Pareto=False) vs BT_B=0.0027 (P=0.734, CI_low=0.623, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_23_sot_total_alt_over_8.5",
+    "id_b": "mkt_22_sot_away_alt_over_4.5",
+    "preference": "mkt_23_sot_total_alt_over_8.5",
+    "bt_rating_a": 0.092461,
+    "bt_rating_b": 0.002002,
+    "supporting_evidence": "BT_A=0.0925 (P=0.745, CI_low=0.635, Pareto=False) vs BT_B=0.0020 (P=0.689, CI_low=0.578, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_23_sot_total_alt_over_8.5",
+    "id_b": "mkt_39_passes_away_over_495.5",
+    "preference": "mkt_23_sot_total_alt_over_8.5",
+    "bt_rating_a": 0.092461,
+    "bt_rating_b": 0.001532,
+    "supporting_evidence": "BT_A=0.0925 (P=0.745, CI_low=0.635, Pareto=False) vs BT_B=0.0015 (P=0.716, CI_low=0.605, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_23_sot_total_alt_over_8.5",
+    "id_b": "mkt_25_saves_away_over_2.5",
+    "preference": "mkt_23_sot_total_alt_over_8.5",
+    "bt_rating_a": 0.092461,
+    "bt_rating_b": 0.001483,
+    "supporting_evidence": "BT_A=0.0925 (P=0.745, CI_low=0.635, Pareto=False) vs BT_B=0.0015 (P=0.673, CI_low=0.561, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_23_sot_total_alt_over_8.5",
+    "id_b": "mkt_15_shots_away_alt_over_12.5",
+    "preference": "mkt_23_sot_total_alt_over_8.5",
+    "bt_rating_a": 0.092461,
+    "bt_rating_b": 0.001145,
+    "supporting_evidence": "BT_A=0.0925 (P=0.745, CI_low=0.635, Pareto=False) vs BT_B=0.0011 (P=0.675, CI_low=0.563, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_23_sot_total_alt_over_8.5",
+    "id_b": "mkt_18_sot_home_over_3.5",
+    "preference": "mkt_23_sot_total_alt_over_8.5",
+    "bt_rating_a": 0.092461,
+    "bt_rating_b": 0.001096,
+    "supporting_evidence": "BT_A=0.0925 (P=0.745, CI_low=0.635, Pareto=False) vs BT_B=0.0011 (P=0.686, CI_low=0.575, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_23_sot_total_alt_over_8.5",
+    "id_b": "mkt_20_sot_total_over_9.5",
+    "preference": "mkt_23_sot_total_alt_over_8.5",
+    "bt_rating_a": 0.092461,
+    "bt_rating_b": 0.000331,
+    "supporting_evidence": "BT_A=0.0925 (P=0.745, CI_low=0.635, Pareto=False) vs BT_B=0.0003 (P=0.657, CI_low=0.545, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_23_sot_total_alt_over_8.5",
+    "id_b": "mkt_11_shots_home_over_12.5",
+    "preference": "mkt_23_sot_total_alt_over_8.5",
+    "bt_rating_a": 0.092461,
+    "bt_rating_b": 0.000323,
+    "supporting_evidence": "BT_A=0.0925 (P=0.745, CI_low=0.635, Pareto=False) vs BT_B=0.0003 (P=0.650, CI_low=0.538, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_23_sot_total_alt_over_8.5",
+    "id_b": "mkt_08_corners_away_over_4.5",
+    "preference": "mkt_23_sot_total_alt_over_8.5",
+    "bt_rating_a": 0.092461,
+    "bt_rating_b": 0.000274,
+    "supporting_evidence": "BT_A=0.0925 (P=0.745, CI_low=0.635, Pareto=False) vs BT_B=0.0003 (P=0.687, CI_low=0.576, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_23_sot_total_alt_over_8.5",
+    "id_b": "mkt_02_dc_x2",
+    "preference": "mkt_23_sot_total_alt_over_8.5",
+    "bt_rating_a": 0.092461,
+    "bt_rating_b": 4.7e-05,
+    "supporting_evidence": "BT_A=0.0925 (P=0.745, CI_low=0.635, Pareto=False) vs BT_B=0.0000 (P=0.691, CI_low=0.579, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_17_player_shots_elmala_over_2.5",
+    "id_b": "mkt_08_corners_home_over_4.5",
+    "preference": "mkt_17_player_shots_elmala_over_2.5",
+    "bt_rating_a": 0.089353,
+    "bt_rating_b": 0.05948,
+    "supporting_evidence": "BT_A=0.0894 (P=0.741, CI_low=0.630, Pareto=False) vs BT_B=0.0595 (P=0.754, CI_low=0.643, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_17_player_shots_elmala_over_2.5",
+    "id_b": "mkt_24_player_sot_nusa_over_0.5",
+    "preference": "mkt_17_player_shots_elmala_over_2.5",
+    "bt_rating_a": 0.089353,
+    "bt_rating_b": 0.048469,
+    "supporting_evidence": "BT_A=0.0894 (P=0.741, CI_low=0.630, Pareto=False) vs BT_B=0.0485 (P=0.728, CI_low=0.617, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_17_player_shots_elmala_over_2.5",
+    "id_b": "mkt_40_passes_total_over_915.5",
+    "preference": "mkt_17_player_shots_elmala_over_2.5",
+    "bt_rating_a": 0.089353,
+    "bt_rating_b": 0.026103,
+    "supporting_evidence": "BT_A=0.0894 (P=0.741, CI_low=0.630, Pareto=False) vs BT_B=0.0261 (P=0.776, CI_low=0.665, Pareto=True)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_17_player_shots_elmala_over_2.5",
+    "id_b": "mkt_14_shots_home_alt_over_11.5",
+    "preference": "mkt_17_player_shots_elmala_over_2.5",
+    "bt_rating_a": 0.089353,
+    "bt_rating_b": 0.014888,
+    "supporting_evidence": "BT_A=0.0894 (P=0.741, CI_low=0.630, Pareto=False) vs BT_B=0.0149 (P=0.710, CI_low=0.599, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_17_player_shots_elmala_over_2.5",
+    "id_b": "mkt_13_shots_total_over_26.5",
+    "preference": "mkt_17_player_shots_elmala_over_2.5",
+    "bt_rating_a": 0.089353,
+    "bt_rating_b": 0.006223,
+    "supporting_evidence": "BT_A=0.0894 (P=0.741, CI_low=0.630, Pareto=False) vs BT_B=0.0062 (P=0.691, CI_low=0.579, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_17_player_shots_elmala_over_2.5",
+    "id_b": "mkt_38_passes_home_over_415.5",
+    "preference": "mkt_17_player_shots_elmala_over_2.5",
+    "bt_rating_a": 0.089353,
+    "bt_rating_b": 0.002666,
+    "supporting_evidence": "BT_A=0.0894 (P=0.741, CI_low=0.630, Pareto=False) vs BT_B=0.0027 (P=0.734, CI_low=0.623, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_17_player_shots_elmala_over_2.5",
+    "id_b": "mkt_22_sot_away_alt_over_4.5",
+    "preference": "mkt_17_player_shots_elmala_over_2.5",
+    "bt_rating_a": 0.089353,
+    "bt_rating_b": 0.002002,
+    "supporting_evidence": "BT_A=0.0894 (P=0.741, CI_low=0.630, Pareto=False) vs BT_B=0.0020 (P=0.689, CI_low=0.578, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_17_player_shots_elmala_over_2.5",
+    "id_b": "mkt_39_passes_away_over_495.5",
+    "preference": "mkt_17_player_shots_elmala_over_2.5",
+    "bt_rating_a": 0.089353,
+    "bt_rating_b": 0.001532,
+    "supporting_evidence": "BT_A=0.0894 (P=0.741, CI_low=0.630, Pareto=False) vs BT_B=0.0015 (P=0.716, CI_low=0.605, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_17_player_shots_elmala_over_2.5",
+    "id_b": "mkt_25_saves_away_over_2.5",
+    "preference": "mkt_17_player_shots_elmala_over_2.5",
+    "bt_rating_a": 0.089353,
+    "bt_rating_b": 0.001483,
+    "supporting_evidence": "BT_A=0.0894 (P=0.741, CI_low=0.630, Pareto=False) vs BT_B=0.0015 (P=0.673, CI_low=0.561, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_17_player_shots_elmala_over_2.5",
+    "id_b": "mkt_15_shots_away_alt_over_12.5",
+    "preference": "mkt_17_player_shots_elmala_over_2.5",
+    "bt_rating_a": 0.089353,
+    "bt_rating_b": 0.001145,
+    "supporting_evidence": "BT_A=0.0894 (P=0.741, CI_low=0.630, Pareto=False) vs BT_B=0.0011 (P=0.675, CI_low=0.563, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_17_player_shots_elmala_over_2.5",
+    "id_b": "mkt_18_sot_home_over_3.5",
+    "preference": "mkt_17_player_shots_elmala_over_2.5",
+    "bt_rating_a": 0.089353,
+    "bt_rating_b": 0.001096,
+    "supporting_evidence": "BT_A=0.0894 (P=0.741, CI_low=0.630, Pareto=False) vs BT_B=0.0011 (P=0.686, CI_low=0.575, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_17_player_shots_elmala_over_2.5",
+    "id_b": "mkt_20_sot_total_over_9.5",
+    "preference": "mkt_17_player_shots_elmala_over_2.5",
+    "bt_rating_a": 0.089353,
+    "bt_rating_b": 0.000331,
+    "supporting_evidence": "BT_A=0.0894 (P=0.741, CI_low=0.630, Pareto=False) vs BT_B=0.0003 (P=0.657, CI_low=0.545, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_17_player_shots_elmala_over_2.5",
+    "id_b": "mkt_11_shots_home_over_12.5",
+    "preference": "mkt_17_player_shots_elmala_over_2.5",
+    "bt_rating_a": 0.089353,
+    "bt_rating_b": 0.000323,
+    "supporting_evidence": "BT_A=0.0894 (P=0.741, CI_low=0.630, Pareto=False) vs BT_B=0.0003 (P=0.650, CI_low=0.538, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_17_player_shots_elmala_over_2.5",
+    "id_b": "mkt_08_corners_away_over_4.5",
+    "preference": "mkt_17_player_shots_elmala_over_2.5",
+    "bt_rating_a": 0.089353,
+    "bt_rating_b": 0.000274,
+    "supporting_evidence": "BT_A=0.0894 (P=0.741, CI_low=0.630, Pareto=False) vs BT_B=0.0003 (P=0.687, CI_low=0.576, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_17_player_shots_elmala_over_2.5",
+    "id_b": "mkt_02_dc_x2",
+    "preference": "mkt_17_player_shots_elmala_over_2.5",
+    "bt_rating_a": 0.089353,
+    "bt_rating_b": 4.7e-05,
+    "supporting_evidence": "BT_A=0.0894 (P=0.741, CI_low=0.630, Pareto=False) vs BT_B=0.0000 (P=0.691, CI_low=0.579, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_08_corners_home_over_4.5",
+    "id_b": "mkt_24_player_sot_nusa_over_0.5",
+    "preference": "mkt_08_corners_home_over_4.5",
+    "bt_rating_a": 0.05948,
+    "bt_rating_b": 0.048469,
+    "supporting_evidence": "BT_A=0.0595 (P=0.754, CI_low=0.643, Pareto=False) vs BT_B=0.0485 (P=0.728, CI_low=0.617, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_08_corners_home_over_4.5",
+    "id_b": "mkt_40_passes_total_over_915.5",
+    "preference": "mkt_08_corners_home_over_4.5",
+    "bt_rating_a": 0.05948,
+    "bt_rating_b": 0.026103,
+    "supporting_evidence": "BT_A=0.0595 (P=0.754, CI_low=0.643, Pareto=False) vs BT_B=0.0261 (P=0.776, CI_low=0.665, Pareto=True)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_08_corners_home_over_4.5",
+    "id_b": "mkt_14_shots_home_alt_over_11.5",
+    "preference": "mkt_08_corners_home_over_4.5",
+    "bt_rating_a": 0.05948,
+    "bt_rating_b": 0.014888,
+    "supporting_evidence": "BT_A=0.0595 (P=0.754, CI_low=0.643, Pareto=False) vs BT_B=0.0149 (P=0.710, CI_low=0.599, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_08_corners_home_over_4.5",
+    "id_b": "mkt_13_shots_total_over_26.5",
+    "preference": "mkt_08_corners_home_over_4.5",
+    "bt_rating_a": 0.05948,
+    "bt_rating_b": 0.006223,
+    "supporting_evidence": "BT_A=0.0595 (P=0.754, CI_low=0.643, Pareto=False) vs BT_B=0.0062 (P=0.691, CI_low=0.579, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_08_corners_home_over_4.5",
+    "id_b": "mkt_38_passes_home_over_415.5",
+    "preference": "mkt_08_corners_home_over_4.5",
+    "bt_rating_a": 0.05948,
+    "bt_rating_b": 0.002666,
+    "supporting_evidence": "BT_A=0.0595 (P=0.754, CI_low=0.643, Pareto=False) vs BT_B=0.0027 (P=0.734, CI_low=0.623, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_08_corners_home_over_4.5",
+    "id_b": "mkt_22_sot_away_alt_over_4.5",
+    "preference": "mkt_08_corners_home_over_4.5",
+    "bt_rating_a": 0.05948,
+    "bt_rating_b": 0.002002,
+    "supporting_evidence": "BT_A=0.0595 (P=0.754, CI_low=0.643, Pareto=False) vs BT_B=0.0020 (P=0.689, CI_low=0.578, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_08_corners_home_over_4.5",
+    "id_b": "mkt_39_passes_away_over_495.5",
+    "preference": "mkt_08_corners_home_over_4.5",
+    "bt_rating_a": 0.05948,
+    "bt_rating_b": 0.001532,
+    "supporting_evidence": "BT_A=0.0595 (P=0.754, CI_low=0.643, Pareto=False) vs BT_B=0.0015 (P=0.716, CI_low=0.605, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_08_corners_home_over_4.5",
+    "id_b": "mkt_25_saves_away_over_2.5",
+    "preference": "mkt_08_corners_home_over_4.5",
+    "bt_rating_a": 0.05948,
+    "bt_rating_b": 0.001483,
+    "supporting_evidence": "BT_A=0.0595 (P=0.754, CI_low=0.643, Pareto=False) vs BT_B=0.0015 (P=0.673, CI_low=0.561, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_08_corners_home_over_4.5",
+    "id_b": "mkt_15_shots_away_alt_over_12.5",
+    "preference": "mkt_08_corners_home_over_4.5",
+    "bt_rating_a": 0.05948,
+    "bt_rating_b": 0.001145,
+    "supporting_evidence": "BT_A=0.0595 (P=0.754, CI_low=0.643, Pareto=False) vs BT_B=0.0011 (P=0.675, CI_low=0.563, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_08_corners_home_over_4.5",
+    "id_b": "mkt_18_sot_home_over_3.5",
+    "preference": "mkt_08_corners_home_over_4.5",
+    "bt_rating_a": 0.05948,
+    "bt_rating_b": 0.001096,
+    "supporting_evidence": "BT_A=0.0595 (P=0.754, CI_low=0.643, Pareto=False) vs BT_B=0.0011 (P=0.686, CI_low=0.575, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_08_corners_home_over_4.5",
+    "id_b": "mkt_20_sot_total_over_9.5",
+    "preference": "mkt_08_corners_home_over_4.5",
+    "bt_rating_a": 0.05948,
+    "bt_rating_b": 0.000331,
+    "supporting_evidence": "BT_A=0.0595 (P=0.754, CI_low=0.643, Pareto=False) vs BT_B=0.0003 (P=0.657, CI_low=0.545, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_08_corners_home_over_4.5",
+    "id_b": "mkt_11_shots_home_over_12.5",
+    "preference": "mkt_08_corners_home_over_4.5",
+    "bt_rating_a": 0.05948,
+    "bt_rating_b": 0.000323,
+    "supporting_evidence": "BT_A=0.0595 (P=0.754, CI_low=0.643, Pareto=False) vs BT_B=0.0003 (P=0.650, CI_low=0.538, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_08_corners_home_over_4.5",
+    "id_b": "mkt_08_corners_away_over_4.5",
+    "preference": "mkt_08_corners_home_over_4.5",
+    "bt_rating_a": 0.05948,
+    "bt_rating_b": 0.000274,
+    "supporting_evidence": "BT_A=0.0595 (P=0.754, CI_low=0.643, Pareto=False) vs BT_B=0.0003 (P=0.687, CI_low=0.576, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_08_corners_home_over_4.5",
+    "id_b": "mkt_02_dc_x2",
+    "preference": "mkt_08_corners_home_over_4.5",
+    "bt_rating_a": 0.05948,
+    "bt_rating_b": 4.7e-05,
+    "supporting_evidence": "BT_A=0.0595 (P=0.754, CI_low=0.643, Pareto=False) vs BT_B=0.0000 (P=0.691, CI_low=0.579, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_24_player_sot_nusa_over_0.5",
+    "id_b": "mkt_40_passes_total_over_915.5",
+    "preference": "mkt_24_player_sot_nusa_over_0.5",
+    "bt_rating_a": 0.048469,
+    "bt_rating_b": 0.026103,
+    "supporting_evidence": "BT_A=0.0485 (P=0.728, CI_low=0.617, Pareto=False) vs BT_B=0.0261 (P=0.776, CI_low=0.665, Pareto=True)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_24_player_sot_nusa_over_0.5",
+    "id_b": "mkt_14_shots_home_alt_over_11.5",
+    "preference": "mkt_24_player_sot_nusa_over_0.5",
+    "bt_rating_a": 0.048469,
+    "bt_rating_b": 0.014888,
+    "supporting_evidence": "BT_A=0.0485 (P=0.728, CI_low=0.617, Pareto=False) vs BT_B=0.0149 (P=0.710, CI_low=0.599, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_24_player_sot_nusa_over_0.5",
+    "id_b": "mkt_13_shots_total_over_26.5",
+    "preference": "mkt_24_player_sot_nusa_over_0.5",
+    "bt_rating_a": 0.048469,
+    "bt_rating_b": 0.006223,
+    "supporting_evidence": "BT_A=0.0485 (P=0.728, CI_low=0.617, Pareto=False) vs BT_B=0.0062 (P=0.691, CI_low=0.579, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_24_player_sot_nusa_over_0.5",
+    "id_b": "mkt_38_passes_home_over_415.5",
+    "preference": "mkt_24_player_sot_nusa_over_0.5",
+    "bt_rating_a": 0.048469,
+    "bt_rating_b": 0.002666,
+    "supporting_evidence": "BT_A=0.0485 (P=0.728, CI_low=0.617, Pareto=False) vs BT_B=0.0027 (P=0.734, CI_low=0.623, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_24_player_sot_nusa_over_0.5",
+    "id_b": "mkt_22_sot_away_alt_over_4.5",
+    "preference": "mkt_24_player_sot_nusa_over_0.5",
+    "bt_rating_a": 0.048469,
+    "bt_rating_b": 0.002002,
+    "supporting_evidence": "BT_A=0.0485 (P=0.728, CI_low=0.617, Pareto=False) vs BT_B=0.0020 (P=0.689, CI_low=0.578, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_24_player_sot_nusa_over_0.5",
+    "id_b": "mkt_39_passes_away_over_495.5",
+    "preference": "mkt_24_player_sot_nusa_over_0.5",
+    "bt_rating_a": 0.048469,
+    "bt_rating_b": 0.001532,
+    "supporting_evidence": "BT_A=0.0485 (P=0.728, CI_low=0.617, Pareto=False) vs BT_B=0.0015 (P=0.716, CI_low=0.605, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_24_player_sot_nusa_over_0.5",
+    "id_b": "mkt_25_saves_away_over_2.5",
+    "preference": "mkt_24_player_sot_nusa_over_0.5",
+    "bt_rating_a": 0.048469,
+    "bt_rating_b": 0.001483,
+    "supporting_evidence": "BT_A=0.0485 (P=0.728, CI_low=0.617, Pareto=False) vs BT_B=0.0015 (P=0.673, CI_low=0.561, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_24_player_sot_nusa_over_0.5",
+    "id_b": "mkt_15_shots_away_alt_over_12.5",
+    "preference": "mkt_24_player_sot_nusa_over_0.5",
+    "bt_rating_a": 0.048469,
+    "bt_rating_b": 0.001145,
+    "supporting_evidence": "BT_A=0.0485 (P=0.728, CI_low=0.617, Pareto=False) vs BT_B=0.0011 (P=0.675, CI_low=0.563, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_24_player_sot_nusa_over_0.5",
+    "id_b": "mkt_18_sot_home_over_3.5",
+    "preference": "mkt_24_player_sot_nusa_over_0.5",
+    "bt_rating_a": 0.048469,
+    "bt_rating_b": 0.001096,
+    "supporting_evidence": "BT_A=0.0485 (P=0.728, CI_low=0.617, Pareto=False) vs BT_B=0.0011 (P=0.686, CI_low=0.575, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_24_player_sot_nusa_over_0.5",
+    "id_b": "mkt_20_sot_total_over_9.5",
+    "preference": "mkt_24_player_sot_nusa_over_0.5",
+    "bt_rating_a": 0.048469,
+    "bt_rating_b": 0.000331,
+    "supporting_evidence": "BT_A=0.0485 (P=0.728, CI_low=0.617, Pareto=False) vs BT_B=0.0003 (P=0.657, CI_low=0.545, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_24_player_sot_nusa_over_0.5",
+    "id_b": "mkt_11_shots_home_over_12.5",
+    "preference": "mkt_24_player_sot_nusa_over_0.5",
+    "bt_rating_a": 0.048469,
+    "bt_rating_b": 0.000323,
+    "supporting_evidence": "BT_A=0.0485 (P=0.728, CI_low=0.617, Pareto=False) vs BT_B=0.0003 (P=0.650, CI_low=0.538, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_24_player_sot_nusa_over_0.5",
+    "id_b": "mkt_08_corners_away_over_4.5",
+    "preference": "mkt_24_player_sot_nusa_over_0.5",
+    "bt_rating_a": 0.048469,
+    "bt_rating_b": 0.000274,
+    "supporting_evidence": "BT_A=0.0485 (P=0.728, CI_low=0.617, Pareto=False) vs BT_B=0.0003 (P=0.687, CI_low=0.576, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_24_player_sot_nusa_over_0.5",
+    "id_b": "mkt_02_dc_x2",
+    "preference": "mkt_24_player_sot_nusa_over_0.5",
+    "bt_rating_a": 0.048469,
+    "bt_rating_b": 4.7e-05,
+    "supporting_evidence": "BT_A=0.0485 (P=0.728, CI_low=0.617, Pareto=False) vs BT_B=0.0000 (P=0.691, CI_low=0.579, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_40_passes_total_over_915.5",
+    "id_b": "mkt_14_shots_home_alt_over_11.5",
+    "preference": "mkt_40_passes_total_over_915.5",
+    "bt_rating_a": 0.026103,
+    "bt_rating_b": 0.014888,
+    "supporting_evidence": "BT_A=0.0261 (P=0.776, CI_low=0.665, Pareto=True) vs BT_B=0.0149 (P=0.710, CI_low=0.599, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_40_passes_total_over_915.5",
+    "id_b": "mkt_13_shots_total_over_26.5",
+    "preference": "mkt_40_passes_total_over_915.5",
+    "bt_rating_a": 0.026103,
+    "bt_rating_b": 0.006223,
+    "supporting_evidence": "BT_A=0.0261 (P=0.776, CI_low=0.665, Pareto=True) vs BT_B=0.0062 (P=0.691, CI_low=0.579, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_40_passes_total_over_915.5",
+    "id_b": "mkt_38_passes_home_over_415.5",
+    "preference": "mkt_40_passes_total_over_915.5",
+    "bt_rating_a": 0.026103,
+    "bt_rating_b": 0.002666,
+    "supporting_evidence": "BT_A=0.0261 (P=0.776, CI_low=0.665, Pareto=True) vs BT_B=0.0027 (P=0.734, CI_low=0.623, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_40_passes_total_over_915.5",
+    "id_b": "mkt_22_sot_away_alt_over_4.5",
+    "preference": "mkt_40_passes_total_over_915.5",
+    "bt_rating_a": 0.026103,
+    "bt_rating_b": 0.002002,
+    "supporting_evidence": "BT_A=0.0261 (P=0.776, CI_low=0.665, Pareto=True) vs BT_B=0.0020 (P=0.689, CI_low=0.578, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_40_passes_total_over_915.5",
+    "id_b": "mkt_39_passes_away_over_495.5",
+    "preference": "mkt_40_passes_total_over_915.5",
+    "bt_rating_a": 0.026103,
+    "bt_rating_b": 0.001532,
+    "supporting_evidence": "BT_A=0.0261 (P=0.776, CI_low=0.665, Pareto=True) vs BT_B=0.0015 (P=0.716, CI_low=0.605, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_40_passes_total_over_915.5",
+    "id_b": "mkt_25_saves_away_over_2.5",
+    "preference": "mkt_40_passes_total_over_915.5",
+    "bt_rating_a": 0.026103,
+    "bt_rating_b": 0.001483,
+    "supporting_evidence": "BT_A=0.0261 (P=0.776, CI_low=0.665, Pareto=True) vs BT_B=0.0015 (P=0.673, CI_low=0.561, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_40_passes_total_over_915.5",
+    "id_b": "mkt_15_shots_away_alt_over_12.5",
+    "preference": "mkt_40_passes_total_over_915.5",
+    "bt_rating_a": 0.026103,
+    "bt_rating_b": 0.001145,
+    "supporting_evidence": "BT_A=0.0261 (P=0.776, CI_low=0.665, Pareto=True) vs BT_B=0.0011 (P=0.675, CI_low=0.563, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_40_passes_total_over_915.5",
+    "id_b": "mkt_18_sot_home_over_3.5",
+    "preference": "mkt_40_passes_total_over_915.5",
+    "bt_rating_a": 0.026103,
+    "bt_rating_b": 0.001096,
+    "supporting_evidence": "BT_A=0.0261 (P=0.776, CI_low=0.665, Pareto=True) vs BT_B=0.0011 (P=0.686, CI_low=0.575, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_40_passes_total_over_915.5",
+    "id_b": "mkt_20_sot_total_over_9.5",
+    "preference": "mkt_40_passes_total_over_915.5",
+    "bt_rating_a": 0.026103,
+    "bt_rating_b": 0.000331,
+    "supporting_evidence": "BT_A=0.0261 (P=0.776, CI_low=0.665, Pareto=True) vs BT_B=0.0003 (P=0.657, CI_low=0.545, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_40_passes_total_over_915.5",
+    "id_b": "mkt_11_shots_home_over_12.5",
+    "preference": "mkt_40_passes_total_over_915.5",
+    "bt_rating_a": 0.026103,
+    "bt_rating_b": 0.000323,
+    "supporting_evidence": "BT_A=0.0261 (P=0.776, CI_low=0.665, Pareto=True) vs BT_B=0.0003 (P=0.650, CI_low=0.538, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_40_passes_total_over_915.5",
+    "id_b": "mkt_08_corners_away_over_4.5",
+    "preference": "mkt_40_passes_total_over_915.5",
+    "bt_rating_a": 0.026103,
+    "bt_rating_b": 0.000274,
+    "supporting_evidence": "BT_A=0.0261 (P=0.776, CI_low=0.665, Pareto=True) vs BT_B=0.0003 (P=0.687, CI_low=0.576, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_40_passes_total_over_915.5",
+    "id_b": "mkt_02_dc_x2",
+    "preference": "mkt_40_passes_total_over_915.5",
+    "bt_rating_a": 0.026103,
+    "bt_rating_b": 4.7e-05,
+    "supporting_evidence": "BT_A=0.0261 (P=0.776, CI_low=0.665, Pareto=True) vs BT_B=0.0000 (P=0.691, CI_low=0.579, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_14_shots_home_alt_over_11.5",
+    "id_b": "mkt_13_shots_total_over_26.5",
+    "preference": "mkt_14_shots_home_alt_over_11.5",
+    "bt_rating_a": 0.014888,
+    "bt_rating_b": 0.006223,
+    "supporting_evidence": "BT_A=0.0149 (P=0.710, CI_low=0.599, Pareto=False) vs BT_B=0.0062 (P=0.691, CI_low=0.579, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_14_shots_home_alt_over_11.5",
+    "id_b": "mkt_38_passes_home_over_415.5",
+    "preference": "mkt_14_shots_home_alt_over_11.5",
+    "bt_rating_a": 0.014888,
+    "bt_rating_b": 0.002666,
+    "supporting_evidence": "BT_A=0.0149 (P=0.710, CI_low=0.599, Pareto=False) vs BT_B=0.0027 (P=0.734, CI_low=0.623, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_14_shots_home_alt_over_11.5",
+    "id_b": "mkt_22_sot_away_alt_over_4.5",
+    "preference": "mkt_14_shots_home_alt_over_11.5",
+    "bt_rating_a": 0.014888,
+    "bt_rating_b": 0.002002,
+    "supporting_evidence": "BT_A=0.0149 (P=0.710, CI_low=0.599, Pareto=False) vs BT_B=0.0020 (P=0.689, CI_low=0.578, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_14_shots_home_alt_over_11.5",
+    "id_b": "mkt_39_passes_away_over_495.5",
+    "preference": "mkt_14_shots_home_alt_over_11.5",
+    "bt_rating_a": 0.014888,
+    "bt_rating_b": 0.001532,
+    "supporting_evidence": "BT_A=0.0149 (P=0.710, CI_low=0.599, Pareto=False) vs BT_B=0.0015 (P=0.716, CI_low=0.605, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_14_shots_home_alt_over_11.5",
+    "id_b": "mkt_25_saves_away_over_2.5",
+    "preference": "mkt_14_shots_home_alt_over_11.5",
+    "bt_rating_a": 0.014888,
+    "bt_rating_b": 0.001483,
+    "supporting_evidence": "BT_A=0.0149 (P=0.710, CI_low=0.599, Pareto=False) vs BT_B=0.0015 (P=0.673, CI_low=0.561, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_14_shots_home_alt_over_11.5",
+    "id_b": "mkt_15_shots_away_alt_over_12.5",
+    "preference": "mkt_14_shots_home_alt_over_11.5",
+    "bt_rating_a": 0.014888,
+    "bt_rating_b": 0.001145,
+    "supporting_evidence": "BT_A=0.0149 (P=0.710, CI_low=0.599, Pareto=False) vs BT_B=0.0011 (P=0.675, CI_low=0.563, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_14_shots_home_alt_over_11.5",
+    "id_b": "mkt_18_sot_home_over_3.5",
+    "preference": "mkt_14_shots_home_alt_over_11.5",
+    "bt_rating_a": 0.014888,
+    "bt_rating_b": 0.001096,
+    "supporting_evidence": "BT_A=0.0149 (P=0.710, CI_low=0.599, Pareto=False) vs BT_B=0.0011 (P=0.686, CI_low=0.575, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_14_shots_home_alt_over_11.5",
+    "id_b": "mkt_20_sot_total_over_9.5",
+    "preference": "mkt_14_shots_home_alt_over_11.5",
+    "bt_rating_a": 0.014888,
+    "bt_rating_b": 0.000331,
+    "supporting_evidence": "BT_A=0.0149 (P=0.710, CI_low=0.599, Pareto=False) vs BT_B=0.0003 (P=0.657, CI_low=0.545, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_14_shots_home_alt_over_11.5",
+    "id_b": "mkt_11_shots_home_over_12.5",
+    "preference": "mkt_14_shots_home_alt_over_11.5",
+    "bt_rating_a": 0.014888,
+    "bt_rating_b": 0.000323,
+    "supporting_evidence": "BT_A=0.0149 (P=0.710, CI_low=0.599, Pareto=False) vs BT_B=0.0003 (P=0.650, CI_low=0.538, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_14_shots_home_alt_over_11.5",
+    "id_b": "mkt_08_corners_away_over_4.5",
+    "preference": "mkt_14_shots_home_alt_over_11.5",
+    "bt_rating_a": 0.014888,
+    "bt_rating_b": 0.000274,
+    "supporting_evidence": "BT_A=0.0149 (P=0.710, CI_low=0.599, Pareto=False) vs BT_B=0.0003 (P=0.687, CI_low=0.576, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_14_shots_home_alt_over_11.5",
+    "id_b": "mkt_02_dc_x2",
+    "preference": "mkt_14_shots_home_alt_over_11.5",
+    "bt_rating_a": 0.014888,
+    "bt_rating_b": 4.7e-05,
+    "supporting_evidence": "BT_A=0.0149 (P=0.710, CI_low=0.599, Pareto=False) vs BT_B=0.0000 (P=0.691, CI_low=0.579, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_13_shots_total_over_26.5",
+    "id_b": "mkt_38_passes_home_over_415.5",
+    "preference": "mkt_13_shots_total_over_26.5",
+    "bt_rating_a": 0.006223,
+    "bt_rating_b": 0.002666,
+    "supporting_evidence": "BT_A=0.0062 (P=0.691, CI_low=0.579, Pareto=False) vs BT_B=0.0027 (P=0.734, CI_low=0.623, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_13_shots_total_over_26.5",
+    "id_b": "mkt_22_sot_away_alt_over_4.5",
+    "preference": "mkt_13_shots_total_over_26.5",
+    "bt_rating_a": 0.006223,
+    "bt_rating_b": 0.002002,
+    "supporting_evidence": "BT_A=0.0062 (P=0.691, CI_low=0.579, Pareto=False) vs BT_B=0.0020 (P=0.689, CI_low=0.578, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_13_shots_total_over_26.5",
+    "id_b": "mkt_39_passes_away_over_495.5",
+    "preference": "mkt_13_shots_total_over_26.5",
+    "bt_rating_a": 0.006223,
+    "bt_rating_b": 0.001532,
+    "supporting_evidence": "BT_A=0.0062 (P=0.691, CI_low=0.579, Pareto=False) vs BT_B=0.0015 (P=0.716, CI_low=0.605, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_13_shots_total_over_26.5",
+    "id_b": "mkt_25_saves_away_over_2.5",
+    "preference": "mkt_13_shots_total_over_26.5",
+    "bt_rating_a": 0.006223,
+    "bt_rating_b": 0.001483,
+    "supporting_evidence": "BT_A=0.0062 (P=0.691, CI_low=0.579, Pareto=False) vs BT_B=0.0015 (P=0.673, CI_low=0.561, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_13_shots_total_over_26.5",
+    "id_b": "mkt_15_shots_away_alt_over_12.5",
+    "preference": "mkt_13_shots_total_over_26.5",
+    "bt_rating_a": 0.006223,
+    "bt_rating_b": 0.001145,
+    "supporting_evidence": "BT_A=0.0062 (P=0.691, CI_low=0.579, Pareto=False) vs BT_B=0.0011 (P=0.675, CI_low=0.563, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_13_shots_total_over_26.5",
+    "id_b": "mkt_18_sot_home_over_3.5",
+    "preference": "mkt_13_shots_total_over_26.5",
+    "bt_rating_a": 0.006223,
+    "bt_rating_b": 0.001096,
+    "supporting_evidence": "BT_A=0.0062 (P=0.691, CI_low=0.579, Pareto=False) vs BT_B=0.0011 (P=0.686, CI_low=0.575, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_13_shots_total_over_26.5",
+    "id_b": "mkt_20_sot_total_over_9.5",
+    "preference": "mkt_13_shots_total_over_26.5",
+    "bt_rating_a": 0.006223,
+    "bt_rating_b": 0.000331,
+    "supporting_evidence": "BT_A=0.0062 (P=0.691, CI_low=0.579, Pareto=False) vs BT_B=0.0003 (P=0.657, CI_low=0.545, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_13_shots_total_over_26.5",
+    "id_b": "mkt_11_shots_home_over_12.5",
+    "preference": "mkt_13_shots_total_over_26.5",
+    "bt_rating_a": 0.006223,
+    "bt_rating_b": 0.000323,
+    "supporting_evidence": "BT_A=0.0062 (P=0.691, CI_low=0.579, Pareto=False) vs BT_B=0.0003 (P=0.650, CI_low=0.538, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_13_shots_total_over_26.5",
+    "id_b": "mkt_08_corners_away_over_4.5",
+    "preference": "mkt_13_shots_total_over_26.5",
+    "bt_rating_a": 0.006223,
+    "bt_rating_b": 0.000274,
+    "supporting_evidence": "BT_A=0.0062 (P=0.691, CI_low=0.579, Pareto=False) vs BT_B=0.0003 (P=0.687, CI_low=0.576, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_13_shots_total_over_26.5",
+    "id_b": "mkt_02_dc_x2",
+    "preference": "mkt_13_shots_total_over_26.5",
+    "bt_rating_a": 0.006223,
+    "bt_rating_b": 4.7e-05,
+    "supporting_evidence": "BT_A=0.0062 (P=0.691, CI_low=0.579, Pareto=False) vs BT_B=0.0000 (P=0.691, CI_low=0.579, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_38_passes_home_over_415.5",
+    "id_b": "mkt_22_sot_away_alt_over_4.5",
+    "preference": "mkt_38_passes_home_over_415.5",
+    "bt_rating_a": 0.002666,
+    "bt_rating_b": 0.002002,
+    "supporting_evidence": "BT_A=0.0027 (P=0.734, CI_low=0.623, Pareto=False) vs BT_B=0.0020 (P=0.689, CI_low=0.578, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_38_passes_home_over_415.5",
+    "id_b": "mkt_39_passes_away_over_495.5",
+    "preference": "mkt_38_passes_home_over_415.5",
+    "bt_rating_a": 0.002666,
+    "bt_rating_b": 0.001532,
+    "supporting_evidence": "BT_A=0.0027 (P=0.734, CI_low=0.623, Pareto=False) vs BT_B=0.0015 (P=0.716, CI_low=0.605, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_38_passes_home_over_415.5",
+    "id_b": "mkt_25_saves_away_over_2.5",
+    "preference": "mkt_38_passes_home_over_415.5",
+    "bt_rating_a": 0.002666,
+    "bt_rating_b": 0.001483,
+    "supporting_evidence": "BT_A=0.0027 (P=0.734, CI_low=0.623, Pareto=False) vs BT_B=0.0015 (P=0.673, CI_low=0.561, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_38_passes_home_over_415.5",
+    "id_b": "mkt_15_shots_away_alt_over_12.5",
+    "preference": "mkt_38_passes_home_over_415.5",
+    "bt_rating_a": 0.002666,
+    "bt_rating_b": 0.001145,
+    "supporting_evidence": "BT_A=0.0027 (P=0.734, CI_low=0.623, Pareto=False) vs BT_B=0.0011 (P=0.675, CI_low=0.563, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_38_passes_home_over_415.5",
+    "id_b": "mkt_18_sot_home_over_3.5",
+    "preference": "mkt_38_passes_home_over_415.5",
+    "bt_rating_a": 0.002666,
+    "bt_rating_b": 0.001096,
+    "supporting_evidence": "BT_A=0.0027 (P=0.734, CI_low=0.623, Pareto=False) vs BT_B=0.0011 (P=0.686, CI_low=0.575, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_38_passes_home_over_415.5",
+    "id_b": "mkt_20_sot_total_over_9.5",
+    "preference": "mkt_38_passes_home_over_415.5",
+    "bt_rating_a": 0.002666,
+    "bt_rating_b": 0.000331,
+    "supporting_evidence": "BT_A=0.0027 (P=0.734, CI_low=0.623, Pareto=False) vs BT_B=0.0003 (P=0.657, CI_low=0.545, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_38_passes_home_over_415.5",
+    "id_b": "mkt_11_shots_home_over_12.5",
+    "preference": "mkt_38_passes_home_over_415.5",
+    "bt_rating_a": 0.002666,
+    "bt_rating_b": 0.000323,
+    "supporting_evidence": "BT_A=0.0027 (P=0.734, CI_low=0.623, Pareto=False) vs BT_B=0.0003 (P=0.650, CI_low=0.538, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_38_passes_home_over_415.5",
+    "id_b": "mkt_08_corners_away_over_4.5",
+    "preference": "mkt_38_passes_home_over_415.5",
+    "bt_rating_a": 0.002666,
+    "bt_rating_b": 0.000274,
+    "supporting_evidence": "BT_A=0.0027 (P=0.734, CI_low=0.623, Pareto=False) vs BT_B=0.0003 (P=0.687, CI_low=0.576, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_38_passes_home_over_415.5",
+    "id_b": "mkt_02_dc_x2",
+    "preference": "mkt_38_passes_home_over_415.5",
+    "bt_rating_a": 0.002666,
+    "bt_rating_b": 4.7e-05,
+    "supporting_evidence": "BT_A=0.0027 (P=0.734, CI_low=0.623, Pareto=False) vs BT_B=0.0000 (P=0.691, CI_low=0.579, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_22_sot_away_alt_over_4.5",
+    "id_b": "mkt_39_passes_away_over_495.5",
+    "preference": "mkt_22_sot_away_alt_over_4.5",
+    "bt_rating_a": 0.002002,
+    "bt_rating_b": 0.001532,
+    "supporting_evidence": "BT_A=0.0020 (P=0.689, CI_low=0.578, Pareto=False) vs BT_B=0.0015 (P=0.716, CI_low=0.605, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_22_sot_away_alt_over_4.5",
+    "id_b": "mkt_25_saves_away_over_2.5",
+    "preference": "mkt_22_sot_away_alt_over_4.5",
+    "bt_rating_a": 0.002002,
+    "bt_rating_b": 0.001483,
+    "supporting_evidence": "BT_A=0.0020 (P=0.689, CI_low=0.578, Pareto=False) vs BT_B=0.0015 (P=0.673, CI_low=0.561, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_22_sot_away_alt_over_4.5",
+    "id_b": "mkt_15_shots_away_alt_over_12.5",
+    "preference": "mkt_22_sot_away_alt_over_4.5",
+    "bt_rating_a": 0.002002,
+    "bt_rating_b": 0.001145,
+    "supporting_evidence": "BT_A=0.0020 (P=0.689, CI_low=0.578, Pareto=False) vs BT_B=0.0011 (P=0.675, CI_low=0.563, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_22_sot_away_alt_over_4.5",
+    "id_b": "mkt_18_sot_home_over_3.5",
+    "preference": "mkt_22_sot_away_alt_over_4.5",
+    "bt_rating_a": 0.002002,
+    "bt_rating_b": 0.001096,
+    "supporting_evidence": "BT_A=0.0020 (P=0.689, CI_low=0.578, Pareto=False) vs BT_B=0.0011 (P=0.686, CI_low=0.575, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_22_sot_away_alt_over_4.5",
+    "id_b": "mkt_20_sot_total_over_9.5",
+    "preference": "mkt_22_sot_away_alt_over_4.5",
+    "bt_rating_a": 0.002002,
+    "bt_rating_b": 0.000331,
+    "supporting_evidence": "BT_A=0.0020 (P=0.689, CI_low=0.578, Pareto=False) vs BT_B=0.0003 (P=0.657, CI_low=0.545, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_22_sot_away_alt_over_4.5",
+    "id_b": "mkt_11_shots_home_over_12.5",
+    "preference": "mkt_22_sot_away_alt_over_4.5",
+    "bt_rating_a": 0.002002,
+    "bt_rating_b": 0.000323,
+    "supporting_evidence": "BT_A=0.0020 (P=0.689, CI_low=0.578, Pareto=False) vs BT_B=0.0003 (P=0.650, CI_low=0.538, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_22_sot_away_alt_over_4.5",
+    "id_b": "mkt_08_corners_away_over_4.5",
+    "preference": "mkt_22_sot_away_alt_over_4.5",
+    "bt_rating_a": 0.002002,
+    "bt_rating_b": 0.000274,
+    "supporting_evidence": "BT_A=0.0020 (P=0.689, CI_low=0.578, Pareto=False) vs BT_B=0.0003 (P=0.687, CI_low=0.576, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_22_sot_away_alt_over_4.5",
+    "id_b": "mkt_02_dc_x2",
+    "preference": "mkt_22_sot_away_alt_over_4.5",
+    "bt_rating_a": 0.002002,
+    "bt_rating_b": 4.7e-05,
+    "supporting_evidence": "BT_A=0.0020 (P=0.689, CI_low=0.578, Pareto=False) vs BT_B=0.0000 (P=0.691, CI_low=0.579, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_39_passes_away_over_495.5",
+    "id_b": "mkt_25_saves_away_over_2.5",
+    "preference": "mkt_39_passes_away_over_495.5",
+    "bt_rating_a": 0.001532,
+    "bt_rating_b": 0.001483,
+    "supporting_evidence": "BT_A=0.0015 (P=0.716, CI_low=0.605, Pareto=False) vs BT_B=0.0015 (P=0.673, CI_low=0.561, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_39_passes_away_over_495.5",
+    "id_b": "mkt_15_shots_away_alt_over_12.5",
+    "preference": "mkt_39_passes_away_over_495.5",
+    "bt_rating_a": 0.001532,
+    "bt_rating_b": 0.001145,
+    "supporting_evidence": "BT_A=0.0015 (P=0.716, CI_low=0.605, Pareto=False) vs BT_B=0.0011 (P=0.675, CI_low=0.563, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_39_passes_away_over_495.5",
+    "id_b": "mkt_18_sot_home_over_3.5",
+    "preference": "mkt_39_passes_away_over_495.5",
+    "bt_rating_a": 0.001532,
+    "bt_rating_b": 0.001096,
+    "supporting_evidence": "BT_A=0.0015 (P=0.716, CI_low=0.605, Pareto=False) vs BT_B=0.0011 (P=0.686, CI_low=0.575, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_39_passes_away_over_495.5",
+    "id_b": "mkt_20_sot_total_over_9.5",
+    "preference": "mkt_39_passes_away_over_495.5",
+    "bt_rating_a": 0.001532,
+    "bt_rating_b": 0.000331,
+    "supporting_evidence": "BT_A=0.0015 (P=0.716, CI_low=0.605, Pareto=False) vs BT_B=0.0003 (P=0.657, CI_low=0.545, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_39_passes_away_over_495.5",
+    "id_b": "mkt_11_shots_home_over_12.5",
+    "preference": "mkt_39_passes_away_over_495.5",
+    "bt_rating_a": 0.001532,
+    "bt_rating_b": 0.000323,
+    "supporting_evidence": "BT_A=0.0015 (P=0.716, CI_low=0.605, Pareto=False) vs BT_B=0.0003 (P=0.650, CI_low=0.538, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_39_passes_away_over_495.5",
+    "id_b": "mkt_08_corners_away_over_4.5",
+    "preference": "mkt_39_passes_away_over_495.5",
+    "bt_rating_a": 0.001532,
+    "bt_rating_b": 0.000274,
+    "supporting_evidence": "BT_A=0.0015 (P=0.716, CI_low=0.605, Pareto=False) vs BT_B=0.0003 (P=0.687, CI_low=0.576, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_39_passes_away_over_495.5",
+    "id_b": "mkt_02_dc_x2",
+    "preference": "mkt_39_passes_away_over_495.5",
+    "bt_rating_a": 0.001532,
+    "bt_rating_b": 4.7e-05,
+    "supporting_evidence": "BT_A=0.0015 (P=0.716, CI_low=0.605, Pareto=False) vs BT_B=0.0000 (P=0.691, CI_low=0.579, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_25_saves_away_over_2.5",
+    "id_b": "mkt_15_shots_away_alt_over_12.5",
+    "preference": "mkt_25_saves_away_over_2.5",
+    "bt_rating_a": 0.001483,
+    "bt_rating_b": 0.001145,
+    "supporting_evidence": "BT_A=0.0015 (P=0.673, CI_low=0.561, Pareto=False) vs BT_B=0.0011 (P=0.675, CI_low=0.563, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_25_saves_away_over_2.5",
+    "id_b": "mkt_18_sot_home_over_3.5",
+    "preference": "mkt_25_saves_away_over_2.5",
+    "bt_rating_a": 0.001483,
+    "bt_rating_b": 0.001096,
+    "supporting_evidence": "BT_A=0.0015 (P=0.673, CI_low=0.561, Pareto=False) vs BT_B=0.0011 (P=0.686, CI_low=0.575, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_25_saves_away_over_2.5",
+    "id_b": "mkt_20_sot_total_over_9.5",
+    "preference": "mkt_25_saves_away_over_2.5",
+    "bt_rating_a": 0.001483,
+    "bt_rating_b": 0.000331,
+    "supporting_evidence": "BT_A=0.0015 (P=0.673, CI_low=0.561, Pareto=False) vs BT_B=0.0003 (P=0.657, CI_low=0.545, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_25_saves_away_over_2.5",
+    "id_b": "mkt_11_shots_home_over_12.5",
+    "preference": "mkt_25_saves_away_over_2.5",
+    "bt_rating_a": 0.001483,
+    "bt_rating_b": 0.000323,
+    "supporting_evidence": "BT_A=0.0015 (P=0.673, CI_low=0.561, Pareto=False) vs BT_B=0.0003 (P=0.650, CI_low=0.538, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_25_saves_away_over_2.5",
+    "id_b": "mkt_08_corners_away_over_4.5",
+    "preference": "mkt_25_saves_away_over_2.5",
+    "bt_rating_a": 0.001483,
+    "bt_rating_b": 0.000274,
+    "supporting_evidence": "BT_A=0.0015 (P=0.673, CI_low=0.561, Pareto=False) vs BT_B=0.0003 (P=0.687, CI_low=0.576, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_25_saves_away_over_2.5",
+    "id_b": "mkt_02_dc_x2",
+    "preference": "mkt_25_saves_away_over_2.5",
+    "bt_rating_a": 0.001483,
+    "bt_rating_b": 4.7e-05,
+    "supporting_evidence": "BT_A=0.0015 (P=0.673, CI_low=0.561, Pareto=False) vs BT_B=0.0000 (P=0.691, CI_low=0.579, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_15_shots_away_alt_over_12.5",
+    "id_b": "mkt_18_sot_home_over_3.5",
+    "preference": "mkt_15_shots_away_alt_over_12.5",
+    "bt_rating_a": 0.001145,
+    "bt_rating_b": 0.001096,
+    "supporting_evidence": "BT_A=0.0011 (P=0.675, CI_low=0.563, Pareto=False) vs BT_B=0.0011 (P=0.686, CI_low=0.575, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_15_shots_away_alt_over_12.5",
+    "id_b": "mkt_20_sot_total_over_9.5",
+    "preference": "mkt_15_shots_away_alt_over_12.5",
+    "bt_rating_a": 0.001145,
+    "bt_rating_b": 0.000331,
+    "supporting_evidence": "BT_A=0.0011 (P=0.675, CI_low=0.563, Pareto=False) vs BT_B=0.0003 (P=0.657, CI_low=0.545, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_15_shots_away_alt_over_12.5",
+    "id_b": "mkt_11_shots_home_over_12.5",
+    "preference": "mkt_15_shots_away_alt_over_12.5",
+    "bt_rating_a": 0.001145,
+    "bt_rating_b": 0.000323,
+    "supporting_evidence": "BT_A=0.0011 (P=0.675, CI_low=0.563, Pareto=False) vs BT_B=0.0003 (P=0.650, CI_low=0.538, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_15_shots_away_alt_over_12.5",
+    "id_b": "mkt_08_corners_away_over_4.5",
+    "preference": "mkt_15_shots_away_alt_over_12.5",
+    "bt_rating_a": 0.001145,
+    "bt_rating_b": 0.000274,
+    "supporting_evidence": "BT_A=0.0011 (P=0.675, CI_low=0.563, Pareto=False) vs BT_B=0.0003 (P=0.687, CI_low=0.576, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_15_shots_away_alt_over_12.5",
+    "id_b": "mkt_02_dc_x2",
+    "preference": "mkt_15_shots_away_alt_over_12.5",
+    "bt_rating_a": 0.001145,
+    "bt_rating_b": 4.7e-05,
+    "supporting_evidence": "BT_A=0.0011 (P=0.675, CI_low=0.563, Pareto=False) vs BT_B=0.0000 (P=0.691, CI_low=0.579, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_18_sot_home_over_3.5",
+    "id_b": "mkt_20_sot_total_over_9.5",
+    "preference": "mkt_18_sot_home_over_3.5",
+    "bt_rating_a": 0.001096,
+    "bt_rating_b": 0.000331,
+    "supporting_evidence": "BT_A=0.0011 (P=0.686, CI_low=0.575, Pareto=False) vs BT_B=0.0003 (P=0.657, CI_low=0.545, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_18_sot_home_over_3.5",
+    "id_b": "mkt_11_shots_home_over_12.5",
+    "preference": "mkt_18_sot_home_over_3.5",
+    "bt_rating_a": 0.001096,
+    "bt_rating_b": 0.000323,
+    "supporting_evidence": "BT_A=0.0011 (P=0.686, CI_low=0.575, Pareto=False) vs BT_B=0.0003 (P=0.650, CI_low=0.538, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_18_sot_home_over_3.5",
+    "id_b": "mkt_08_corners_away_over_4.5",
+    "preference": "mkt_18_sot_home_over_3.5",
+    "bt_rating_a": 0.001096,
+    "bt_rating_b": 0.000274,
+    "supporting_evidence": "BT_A=0.0011 (P=0.686, CI_low=0.575, Pareto=False) vs BT_B=0.0003 (P=0.687, CI_low=0.576, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_18_sot_home_over_3.5",
+    "id_b": "mkt_02_dc_x2",
+    "preference": "mkt_18_sot_home_over_3.5",
+    "bt_rating_a": 0.001096,
+    "bt_rating_b": 4.7e-05,
+    "supporting_evidence": "BT_A=0.0011 (P=0.686, CI_low=0.575, Pareto=False) vs BT_B=0.0000 (P=0.691, CI_low=0.579, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_20_sot_total_over_9.5",
+    "id_b": "mkt_11_shots_home_over_12.5",
+    "preference": "mkt_20_sot_total_over_9.5",
+    "bt_rating_a": 0.000331,
+    "bt_rating_b": 0.000323,
+    "supporting_evidence": "BT_A=0.0003 (P=0.657, CI_low=0.545, Pareto=False) vs BT_B=0.0003 (P=0.650, CI_low=0.538, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_20_sot_total_over_9.5",
+    "id_b": "mkt_08_corners_away_over_4.5",
+    "preference": "mkt_20_sot_total_over_9.5",
+    "bt_rating_a": 0.000331,
+    "bt_rating_b": 0.000274,
+    "supporting_evidence": "BT_A=0.0003 (P=0.657, CI_low=0.545, Pareto=False) vs BT_B=0.0003 (P=0.687, CI_low=0.576, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_20_sot_total_over_9.5",
+    "id_b": "mkt_02_dc_x2",
+    "preference": "mkt_20_sot_total_over_9.5",
+    "bt_rating_a": 0.000331,
+    "bt_rating_b": 4.7e-05,
+    "supporting_evidence": "BT_A=0.0003 (P=0.657, CI_low=0.545, Pareto=False) vs BT_B=0.0000 (P=0.691, CI_low=0.579, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_11_shots_home_over_12.5",
+    "id_b": "mkt_08_corners_away_over_4.5",
+    "preference": "mkt_11_shots_home_over_12.5",
+    "bt_rating_a": 0.000323,
+    "bt_rating_b": 0.000274,
+    "supporting_evidence": "BT_A=0.0003 (P=0.650, CI_low=0.538, Pareto=False) vs BT_B=0.0003 (P=0.687, CI_low=0.576, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_11_shots_home_over_12.5",
+    "id_b": "mkt_02_dc_x2",
+    "preference": "mkt_11_shots_home_over_12.5",
+    "bt_rating_a": 0.000323,
+    "bt_rating_b": 4.7e-05,
+    "supporting_evidence": "BT_A=0.0003 (P=0.650, CI_low=0.538, Pareto=False) vs BT_B=0.0000 (P=0.691, CI_low=0.579, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  },
+  {
+    "id_a": "mkt_08_corners_away_over_4.5",
+    "id_b": "mkt_02_dc_x2",
+    "preference": "mkt_08_corners_away_over_4.5",
+    "bt_rating_a": 0.000274,
+    "bt_rating_b": 4.7e-05,
+    "supporting_evidence": "BT_A=0.0003 (P=0.687, CI_low=0.576, Pareto=False) vs BT_B=0.0000 (P=0.691, CI_low=0.579, Pareto=False)",
+    "contrary_evidence": "Penalización contradicción A=0.00, B=0.00",
+    "unresolved": 0
+  }
+]

@@ -1,0 +1,353 @@
+{
+  "schema_version": "pony-3.1",
+  "run_id": "run_20261109_39f284bba3",
+  "fixture_id": "fix_fc_köln_vs_rb_leipzig_2026-11-09",
+  "n_sims": 5000,
+  "shrunk_lambda_home": 1.415,
+  "shrunk_lambda_away": 1.7375,
+  "dixon_coles_rho": -0.07,
+  "invariants_ok": true,
+  "god_nodes": [
+    {
+      "node_id": "N_PLAYER_EL_MALA",
+      "node_type": "PLAYER",
+      "label": "Saïd El Mala (FC Köln #10 - Atacante flotante: 4.00 tiros/p en 26/27, 88% hit rate 2+ tiros, 25% SOT/Tiro)",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 5,
+      "excitatory_mass": 4.44,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 5.76,
+      "god_node_score": 9.968
+    },
+    {
+      "node_id": "N_PLAYER_NUSA",
+      "node_type": "PLAYER",
+      "label": "Antonio Nusa (RB Leipzig #7 - Extremo Izquierdo 1v1: 2.31 tiros/p, 1.08 SOT/p, 2.08 KP/p)",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 4,
+      "excitatory_mass": 3.64,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 4.5543,
+      "god_node_score": 8.0057
+    },
+    {
+      "node_id": "N_TACTIC_WIDE_FUNNEL_CORNERS",
+      "node_type": "TACTICAL_MECHANISM",
+      "label": "Embudo exterior 5-3-2 de Wagner vs proyección de Raum (3.25 KP/p)/Baku y respuesta de Sosa (12.3 córners/p en juegos de Köln)",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 4,
+      "excitatory_mass": 3.6,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 4.5331,
+      "god_node_score": 7.9732
+    },
+    {
+      "node_id": "N_COACH_DEMICHELIS",
+      "node_type": "COACH",
+      "label": "Martín Demichelis (DT RB Leipzig - 4-3-3 vertical: 16.2-16.9 tiros/p y 6.3-6.9 SOT/p)",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 3,
+      "excitatory_mass": 2.34,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 1.42,
+      "god_node_score": 4.972
+    },
+    {
+      "node_id": "mkt_16_shots_total_alt_over_24.5",
+      "node_type": "MARKET",
+      "label": "Remates Alternativos Totales - Más de 24.5",
+      "epistemic_tag": "CALCULATED",
+      "degree": 2,
+      "excitatory_mass": 1.85,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 1.175,
+      "god_node_score": 3.58
+    }
+  ],
+  "sheaf_contradictions": [
+    {
+      "target_node_id": "mkt_24_player_sot_elmala_over_0.5",
+      "frustration_score": 0.4898,
+      "excitatory_weight": 0.75,
+      "inhibitory_weight": 0.72,
+      "supporting_mechanisms": [
+        "Alto volumen de remate bruto (4.00 tiros/p)."
+      ],
+      "inhibiting_mechanisms": [
+        "Willi Orbán y Castello Lukeba cierran el embudo frontal, bloqueando los disparos diagonales de El Mala antes del arco (concentración excesiva si ya se lleva su volumen de remates)."
+      ],
+      "status": "CRITICAL_CONFLICT"
+    },
+    {
+      "target_node_id": "mkt_01_1x2_away",
+      "frustration_score": 0.4699,
+      "excitatory_weight": 0.78,
+      "inhibitory_weight": 0.88,
+      "supporting_mechanisms": [
+        "RB Leipzig marcha 3º/4º con 18 pts y 27 goles a favor en 9 PJ (3.00 GF/p) frente al 15º clasificado."
+      ],
+      "inhibiting_mechanisms": [
+        "RB Leipzig acumula 1V-0E-5D como visitante en todas las competiciones (19 GC en 6 salidas) y viene de jugar 6 partidos en 17 días incluyendo Real Madrid y Man City (inst_04_multicomp_rest)."
+      ],
+      "status": "CRITICAL_CONFLICT"
+    },
+    {
+      "target_node_id": "mkt_17_player_shots_baumgartner_over_2.5",
+      "frustration_score": 0.414,
+      "excitatory_weight": 0.65,
+      "inhibitory_weight": 0.92,
+      "supporting_mechanisms": [
+        "Baumgartner anotó doblete en el último H2H en Colonia (08/02/2026)."
+      ],
+      "inhibiting_mechanisms": [
+        "Baumgartner solo suma 2 apariciones como suplente en la Bundesliga 2026/27 tras su lesión; Gruda, Nkunku y Banzuzi ocupan los puestos interiores."
+      ],
+      "status": "CRITICAL_CONFLICT"
+    }
+  ],
+  "selection_status": "COMPLETE_TOP_3",
+  "pareto_frontier_top8": [
+    {
+      "selection_key": "mkt_07_corners_over_9.5",
+      "category_id": "07",
+      "probability": 0.7702,
+      "ci_95_low": 0.6598,
+      "universal_score": 0.75195,
+      "bt_rating": 0.337175,
+      "is_pareto_optimal": true,
+      "frustration_penalty": 0.0
+    },
+    {
+      "selection_key": "mkt_16_shots_total_alt_over_24.5",
+      "category_id": "16",
+      "probability": 0.7656,
+      "ci_95_low": 0.6551,
+      "universal_score": 0.74945,
+      "bt_rating": 0.314949,
+      "is_pareto_optimal": true,
+      "frustration_penalty": 0.0
+    },
+    {
+      "selection_key": "mkt_23_sot_total_alt_over_8.5",
+      "category_id": "23",
+      "probability": 0.7454,
+      "ci_95_low": 0.6346,
+      "universal_score": 0.72915,
+      "bt_rating": 0.092461,
+      "is_pareto_optimal": false,
+      "frustration_penalty": 0.0
+    },
+    {
+      "selection_key": "mkt_17_player_shots_elmala_over_2.5",
+      "category_id": "17",
+      "probability": 0.741,
+      "ci_95_low": 0.6301,
+      "universal_score": 0.7273,
+      "bt_rating": 0.089353,
+      "is_pareto_optimal": false,
+      "frustration_penalty": 0.0
+    },
+    {
+      "selection_key": "mkt_08_corners_home_over_4.5",
+      "category_id": "08",
+      "probability": 0.754,
+      "ci_95_low": 0.6433,
+      "universal_score": 0.72815,
+      "bt_rating": 0.05948,
+      "is_pareto_optimal": false,
+      "frustration_penalty": 0.0
+    },
+    {
+      "selection_key": "mkt_24_player_sot_nusa_over_0.5",
+      "category_id": "24",
+      "probability": 0.7276,
+      "ci_95_low": 0.6165,
+      "universal_score": 0.71715,
+      "bt_rating": 0.048469,
+      "is_pareto_optimal": false,
+      "frustration_penalty": 0.0
+    },
+    {
+      "selection_key": "mkt_40_passes_total_over_915.5",
+      "category_id": "40",
+      "probability": 0.7758,
+      "ci_95_low": 0.6655,
+      "universal_score": 0.7282,
+      "bt_rating": 0.026103,
+      "is_pareto_optimal": true,
+      "frustration_penalty": 0.0
+    },
+    {
+      "selection_key": "mkt_14_shots_home_alt_over_11.5",
+      "category_id": "14",
+      "probability": 0.71,
+      "ci_95_low": 0.5987,
+      "universal_score": 0.69985,
+      "bt_rating": 0.014888,
+      "is_pareto_optimal": false,
+      "frustration_penalty": 0.0
+    }
+  ],
+  "selected_picks": [
+    {
+      "selection_key": "mkt_07_corners_over_9.5",
+      "category_id": "07",
+      "market_title": "Córners Totales - Más de 9.5",
+      "direction": "over",
+      "line": 9.5,
+      "target": "match",
+      "odds_decimal": 1.8,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "access_status": "EXPANDED",
+      "model_status": "MODEL_READY",
+      "authentic_offer": true,
+      "is_synthetic_test": false,
+      "tactical_support_score": 0.93,
+      "stress_test_survival": 0.9,
+      "odds_identification_only": 1.8,
+      "probability": 0.7702,
+      "push_probability": 0.0,
+      "expected_stat": 12.452,
+      "ci_95_low": 0.6598,
+      "ci_95_high": 0.8806,
+      "uncertainty_bands": {
+        "monte_carlo_se": 0.00595,
+        "parameter_estimation_se": 0.2357,
+        "xi_role_uncertainty": 0.065,
+        "sample_n": 9
+      },
+      "canonical_family": "corners",
+      "settlement_rule": "Opta / Betano Standard",
+      "frustration_penalty": 0.0,
+      "universal_robustness_score": 0.75195,
+      "dominated_by_count": 0,
+      "is_pareto_optimal": true,
+      "bradley_terry_rating": 0.337175,
+      "pick_rank": 1
+    },
+    {
+      "selection_key": "mkt_16_shots_total_alt_over_24.5",
+      "category_id": "16",
+      "market_title": "Remates Alternativos Totales - Más de 24.5",
+      "direction": "over",
+      "line": 24.5,
+      "target": "match",
+      "odds_decimal": 1.55,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "access_status": "EXPANDED",
+      "model_status": "MODEL_READY",
+      "authentic_offer": true,
+      "is_synthetic_test": false,
+      "tactical_support_score": 0.93,
+      "stress_test_survival": 0.91,
+      "odds_identification_only": 1.55,
+      "probability": 0.7656,
+      "push_probability": 0.0,
+      "expected_stat": 31.441,
+      "ci_95_low": 0.6551,
+      "ci_95_high": 0.8761,
+      "uncertainty_bands": {
+        "monte_carlo_se": 0.00599,
+        "parameter_estimation_se": 0.2357,
+        "xi_role_uncertainty": 0.065,
+        "sample_n": 9
+      },
+      "canonical_family": "shots",
+      "settlement_rule": "Opta / Betano Standard",
+      "frustration_penalty": 0.0,
+      "universal_robustness_score": 0.74945,
+      "dominated_by_count": 0,
+      "is_pareto_optimal": true,
+      "bradley_terry_rating": 0.314949,
+      "pick_rank": 2
+    },
+    {
+      "selection_key": "mkt_23_sot_total_alt_over_8.5",
+      "category_id": "23",
+      "market_title": "Tiros al Arco Alternativos Totales - Más de 8.5",
+      "direction": "over",
+      "line": 8.5,
+      "target": "match",
+      "odds_decimal": 1.55,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "access_status": "EXPANDED",
+      "model_status": "MODEL_READY",
+      "authentic_offer": true,
+      "is_synthetic_test": false,
+      "tactical_support_score": 0.91,
+      "stress_test_survival": 0.89,
+      "odds_identification_only": 1.55,
+      "probability": 0.7454,
+      "push_probability": 0.0,
+      "expected_stat": 11.498,
+      "ci_95_low": 0.6346,
+      "ci_95_high": 0.8562,
+      "uncertainty_bands": {
+        "monte_carlo_se": 0.00616,
+        "parameter_estimation_se": 0.2357,
+        "xi_role_uncertainty": 0.065,
+        "sample_n": 9
+      },
+      "canonical_family": "sot",
+      "settlement_rule": "Opta / Betano Standard",
+      "frustration_penalty": 0.0,
+      "universal_robustness_score": 0.72915,
+      "dominated_by_count": 2,
+      "is_pareto_optimal": false,
+      "bradley_terry_rating": 0.092461,
+      "pick_rank": 3
+    }
+  ],
+  "dependency_matrix": [
+    {
+      "pick_a": "mkt_07_corners_over_9.5",
+      "pick_b": "mkt_16_shots_total_alt_over_24.5",
+      "p_a": 0.7702,
+      "p_b": 0.7656,
+      "p_a_and_b": 0.6334,
+      "p_b_given_a": 0.8224,
+      "independence_baseline": 0.5897,
+      "correlation_lift": 1.074,
+      "mechanical_relation": "Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner)."
+    },
+    {
+      "pick_a": "mkt_07_corners_over_9.5",
+      "pick_b": "mkt_23_sot_total_alt_over_8.5",
+      "p_a": 0.7702,
+      "p_b": 0.7454,
+      "p_a_and_b": 0.5912,
+      "p_b_given_a": 0.7676,
+      "independence_baseline": 0.5741,
+      "correlation_lift": 1.03,
+      "mechanical_relation": "Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner)."
+    },
+    {
+      "pick_a": "mkt_16_shots_total_alt_over_24.5",
+      "pick_b": "mkt_23_sot_total_alt_over_8.5",
+      "p_a": 0.7656,
+      "p_b": 0.7454,
+      "p_a_and_b": 0.669,
+      "p_b_given_a": 0.8738,
+      "independence_baseline": 0.5707,
+      "correlation_lift": 1.172,
+      "mechanical_relation": "Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner)."
+    }
+  ],
+  "coverage_certificate": {
+    "total_elegibles": 44,
+    "evaluadas_universalmente": 44,
+    "pareto_optimal_count": 3,
+    "potenciales_top3": 19,
+    "comparadas_a_fondo": 19,
+    "pairwise_comparisons_count": 171,
+    "bradley_terry_consistency_ratio": 0.0,
+    "no_resueltas": 0,
+    "unexamined_capable_of_beating_pick3": 0,
+    "coverage_verified": true,
+    "razones_y_limites": []
+  },
+  "receipt_sha256": "35b221ba2ed1244c6b95f6fc304a59e7615920526812e20f776357efcd273b40"
+}
