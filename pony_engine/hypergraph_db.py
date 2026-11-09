@@ -11,6 +11,7 @@ Integra los avances de:
 """
 import hashlib
 import json
+import math
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -20,6 +21,13 @@ from typing import Any, Dict, Iterator, List, Optional, Tuple
 DEFAULT_DB_PATH = Path(r"D:\GOAL\memory\pony_hypergraph.sqlite")
 
 VALID_EPISTEMIC_STATUS = ("EXTRACTED", "INFERRED", "AMBIGUOUS", "NO_DISPONIBLE", "CALCULATED")
+EPISTEMIC_FACTOR: Dict[str, float] = {
+    "EXTRACTED": 1.00,
+    "CALCULATED": 0.95,
+    "INFERRED": 0.75,
+    "AMBIGUOUS": 0.45,
+    "NO_DISPONIBLE": 0.25,
+}
 VALID_EDGE_RELATIONS = (
     "caused",
     "enabled",
@@ -414,21 +422,28 @@ class PonyHypergraphDB:
             )
         return edge_id
 
-    def compute_god_nodes(self, fixture_id: str, top_k: int = 5) -> List[Dict[str, Any]]:
+    def compute_god_nodes(self, fixture_id: str, top_k: int = 5, run_id: Optional[str] = None) -> List[Dict[str, Any]]:
         """
         Inspired by Graphify-Labs/graphify + ousghao/xt-scouting-engine:
         Computes degree, excitatory/inhibitory mass, and 2-hop Flow Bridge Centrality
         (how strongly a node acts as a tactical connector between context/absence/coach -> market outcome).
+        When run_id is given, only that run's edges are used (prevents cross-run degree inflation).
         """
         with self._connect() as conn:
             nodes = conn.execute(
                 "SELECT node_id, node_type, label, epistemic_tag FROM nodes WHERE fixture_id = ?",
                 (fixture_id,),
             ).fetchall()
-            edges = conn.execute(
-                "SELECT source_node_id, target_node_id, weight, polarity FROM causal_edges WHERE fixture_id = ?",
-                (fixture_id,),
-            ).fetchall()
+            if run_id:
+                edges = conn.execute(
+                    "SELECT source_node_id, target_node_id, weight, polarity FROM causal_edges WHERE fixture_id = ? AND run_id = ?",
+                    (fixture_id, run_id),
+                ).fetchall()
+            else:
+                edges = conn.execute(
+                    "SELECT source_node_id, target_node_id, weight, polarity FROM causal_edges WHERE fixture_id = ?",
+                    (fixture_id,),
+                ).fetchall()
 
         in_pos: Dict[str, float] = {}
         out_pos: Dict[str, float] = {}
@@ -522,5 +537,257 @@ class PonyHypergraphDB:
         with self._connect() as conn:
             rows = conn.execute(
                 "SELECT instinct_id, pattern_key, rule_text, confidence, evidence_count FROM instincts WHERE active = 1 ORDER BY confidence DESC"
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    # ------------------------------------------------------------------
+    # v3.2 — Bulk graph loading, market graph support, Graphify export, persistence
+    # ------------------------------------------------------------------
+    def load_graph_bundle(
+        self,
+        fixture_id: str,
+        run_id: str,
+        nodes: List[Dict[str, Any]],
+        edges: List[Dict[str, Any]],
+    ) -> Dict[str, int]:
+        """
+        Single-transaction load of all nodes and causal edges of a run (1 connection instead of N).
+        Edges of this run are replaced (not appended), so edits to input_bundle.json never leave stale edges.
+        """
+        now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with self._connect() as conn:
+            conn.execute("DELETE FROM causal_edges WHERE run_id = ?", (run_id,))
+            for node in nodes:
+                tag = node.get("epistemic_tag", "EXTRACTED")
+                tag = tag if tag in VALID_EPISTEMIC_STATUS else "AMBIGUOUS"
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO nodes (node_id, fixture_id, node_type, label, epistemic_tag, payload_json, source_id, updated_at_utc)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        node["node_id"],
+                        fixture_id,
+                        node.get("node_type", "tactical"),
+                        node.get("label", node["node_id"]),
+                        tag,
+                        json.dumps(node.get("payload", {}), ensure_ascii=False),
+                        node.get("source_id"),
+                        now_utc,
+                    ),
+                )
+            for e in edges:
+                rel = e.get("relation", "supports")
+                rel = rel if rel in VALID_EDGE_RELATIONS else "supports"
+                polarity = -1 if rel in ("prevented", "contradicts") else 1
+                tag = e.get("epistemic_tag", "EXTRACTED")
+                tag = tag if tag in VALID_EPISTEMIC_STATUS else "INFERRED"
+                edge_id = hashlib.sha256(f"{run_id}:{e['source']}:{rel}:{e['target']}".encode("utf-8")).hexdigest()[:14]
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO causal_edges
+                    (edge_id, fixture_id, run_id, source_node_id, target_node_id, relation, weight, polarity, epistemic_tag, mechanism_why, counter_hypothesis, sample_n, source_id, created_at_utc)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        edge_id,
+                        fixture_id,
+                        run_id,
+                        e["source"],
+                        e["target"],
+                        rel,
+                        float(e.get("weight", 1.0)),
+                        polarity,
+                        tag,
+                        e.get("why", e.get("mechanism_why", "")),
+                        e.get("counter_hypothesis", ""),
+                        int(e.get("sample_n", 10)),
+                        e.get("source_id"),
+                        now_utc,
+                    ),
+                )
+        return {"nodes_loaded": len(nodes), "edges_loaded": len(edges)}
+
+    def compute_market_graph_support(self, fixture_id: str, run_id: str) -> Dict[str, Dict[str, Any]]:
+        """
+        Graph -> Selector bridge (Graphify + Causal-Memory + xT 2-hop flow).
+        For every target node (markets included) computes:
+          direct_pos  = sum(w * epistemic_factor) over incoming caused/enabled/supports edges
+          direct_neg  = sum(w * epistemic_factor) over incoming prevented/contradicts edges
+          two_hop     = 0.5 * sum(w_uv * min(1, upstream_pos(u) / 2)) — support flowing through bridge nodes
+          raw         = direct_pos + two_hop - direct_neg
+          graph_support = logistic(1.2 * raw) in (0, 1)
+        """
+        with self._connect() as conn:
+            edges = conn.execute(
+                "SELECT source_node_id, target_node_id, weight, polarity, epistemic_tag FROM causal_edges WHERE fixture_id = ? AND run_id = ?",
+                (fixture_id, run_id),
+            ).fetchall()
+
+        in_pos: Dict[str, float] = {}
+        in_neg: Dict[str, float] = {}
+        incoming_pos_edges: Dict[str, List[Tuple[str, float]]] = {}
+        n_edges: Dict[str, int] = {}
+        for e in edges:
+            v = e["target_node_id"]
+            u = e["source_node_id"]
+            w = float(e["weight"]) * EPISTEMIC_FACTOR.get(e["epistemic_tag"], 0.6)
+            n_edges[v] = n_edges.get(v, 0) + 1
+            if int(e["polarity"]) > 0:
+                in_pos[v] = in_pos.get(v, 0.0) + w
+                incoming_pos_edges.setdefault(v, []).append((u, w))
+            else:
+                in_neg[v] = in_neg.get(v, 0.0) + w
+
+        support: Dict[str, Dict[str, Any]] = {}
+        for v, count in n_edges.items():
+            pos = in_pos.get(v, 0.0)
+            neg = in_neg.get(v, 0.0)
+            two_hop = 0.5 * sum(w * min(1.0, in_pos.get(u, 0.0) / 2.0) for u, w in incoming_pos_edges.get(v, []))
+            raw = pos + two_hop - neg
+            support[v] = {
+                "graph_support": round(1.0 / (1.0 + math.exp(-1.2 * raw)), 4),
+                "direct_pos": round(pos, 4),
+                "direct_neg": round(neg, 4),
+                "two_hop_flow": round(two_hop, 4),
+                "raw_signal": round(raw, 4),
+                "n_edges": count,
+            }
+        return support
+
+    def export_graphify_json(self, fixture_id: str, run_id: str, out_path: Path) -> Dict[str, int]:
+        """
+        Exports the run's causal hypergraph in Graphify-Labs/graphify node-link format so that
+        `graphify explain/path/query --graph <out_path>` and `graphify-mcp <out_path>` work on the match graph.
+        """
+        with self._connect() as conn:
+            nodes = conn.execute(
+                "SELECT node_id, node_type, label, epistemic_tag FROM nodes WHERE fixture_id = ?",
+                (fixture_id,),
+            ).fetchall()
+            edges = conn.execute(
+                "SELECT source_node_id, target_node_id, relation, weight, polarity, epistemic_tag, mechanism_why, counter_hypothesis FROM causal_edges WHERE fixture_id = ? AND run_id = ?",
+                (fixture_id, run_id),
+            ).fetchall()
+
+        node_ids = {n["node_id"] for n in nodes}
+        g_nodes = [
+            {
+                "id": n["node_id"],
+                "label": n["label"],
+                "file_type": "concept",
+                "source_file": f"runs/{run_id}/input_bundle.json",
+                "node_type": n["node_type"],
+                "epistemic_tag": n["epistemic_tag"],
+            }
+            for n in nodes
+        ]
+        g_links = []
+        for e in edges:
+            for endpoint in (e["source_node_id"], e["target_node_id"]):
+                if endpoint not in node_ids:
+                    node_ids.add(endpoint)
+                    g_nodes.append(
+                        {
+                            "id": endpoint,
+                            "label": endpoint,
+                            "file_type": "concept",
+                            "source_file": f"runs/{run_id}/input_bundle.json",
+                            "node_type": "market" if endpoint.startswith("mkt_") else "implicit",
+                            "epistemic_tag": "INFERRED",
+                        }
+                    )
+            conf = e["epistemic_tag"] if e["epistemic_tag"] in ("EXTRACTED", "INFERRED", "AMBIGUOUS") else "INFERRED"
+            g_links.append(
+                {
+                    "source": e["source_node_id"],
+                    "target": e["target_node_id"],
+                    "relation": e["relation"],
+                    "confidence": conf,
+                    "source_file": f"runs/{run_id}/input_bundle.json",
+                    "weight": float(e["weight"]),
+                    "polarity": int(e["polarity"]),
+                    "rationale": e["mechanism_why"],
+                    "counter_hypothesis": e["counter_hypothesis"] or "",
+                }
+            )
+        payload = {"directed": True, "multigraph": False, "graph": {"fixture_id": fixture_id, "run_id": run_id}, "nodes": g_nodes, "links": g_links}
+        out_path = Path(out_path)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+        return {"nodes": len(g_nodes), "links": len(g_links)}
+
+    def persist_run_outputs(
+        self,
+        run_id: str,
+        evaluated: List[Dict[str, Any]],
+        comparisons: List[Dict[str, Any]],
+        selected: List[Dict[str, Any]],
+        coverage_certificate: Dict[str, Any],
+        dependency_matrix: List[Dict[str, Any]],
+        receipt_sha256: str,
+    ) -> None:
+        """Persists predictions, comparisons and pick decisions in one transaction (used by post-mortem/Dream)."""
+        now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with self._connect() as conn:
+            conn.execute("DELETE FROM predictions WHERE run_id = ?", (run_id,))
+            conn.execute("DELETE FROM comparisons WHERE run_id = ?", (run_id,))
+            for c in evaluated:
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO predictions (run_id, market_key, category_id, selection_key, line, direction, probability_mass, push_mass, expected_stat, mc_std_error, ci_low, ci_high, status)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'MODEL_READY')
+                    """,
+                    (
+                        run_id,
+                        c.get("market_title", c["selection_key"]),
+                        c.get("category_id", ""),
+                        c["selection_key"],
+                        c.get("line"),
+                        c.get("direction"),
+                        float(c.get("probability", 0.0)),
+                        float(c.get("push_probability", 0.0)),
+                        float(c.get("expected_stat", 0.0)),
+                        float(c.get("uncertainty_bands", {}).get("monte_carlo_se", 0.0)),
+                        float(c.get("ci_95_low", 0.0)),
+                        float(c.get("ci_95_high", 0.0)),
+                    ),
+                )
+            for cmp in comparisons:
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO comparisons (run_id, id_a, id_b, preference, supporting_evidence, contrary_evidence, unresolved)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (run_id, cmp["id_a"], cmp["id_b"], cmp["preference"], cmp["supporting_evidence"], cmp["contrary_evidence"], int(cmp["unresolved"])),
+                )
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO pick_decisions (run_id, selected_ids_json, reasons_json, coverage_certificate_json, dependencies_json, created_at_utc)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    run_id,
+                    json.dumps([s["selection_key"] for s in selected]),
+                    json.dumps(coverage_certificate.get("razones_y_limites", []), ensure_ascii=False),
+                    json.dumps(coverage_certificate, ensure_ascii=False),
+                    json.dumps(dependency_matrix, ensure_ascii=False),
+                    now_utc,
+                ),
+            )
+            conn.execute(
+                "UPDATE runs SET status = 'PIPELINE_COMPLETE', receipt_sha256 = ? WHERE run_id = ?",
+                (receipt_sha256, run_id),
+            )
+
+    def list_runs(self, limit: int = 10) -> List[Dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT r.run_id, r.fixture_id, r.as_of_utc, r.status, r.receipt_sha256, f.home_team, f.away_team, f.competition, f.kickoff_utc
+                FROM runs r LEFT JOIN fixtures f ON f.fixture_id = r.fixture_id
+                ORDER BY r.as_of_utc DESC LIMIT ?
+                """,
+                (int(limit),),
             ).fetchall()
         return [dict(r) for r in rows]

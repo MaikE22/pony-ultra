@@ -1,42 +1,54 @@
 #!/usr/bin/env python3
 """
-PONY-ULTRA 3.1 Unified CLI Entrypoint (D:\\GOAL\\pony_engine\\cli.py).
-Integra compresión de salida RTK (rtk-ai/rtk) y Handoffs compactos (Continuous-Claude-v3):
-Guarda todos los recibos JSON completos en runs/<run_id>/ para auditoría, pero emite en consola
-un RTK Compact Digest de <40 líneas para que el Agente Director nunca tenga que hacer múltiples
-llamadas a `read_file` sobre archivos de 1.200 líneas (ahorro del 85% de tokens y 0 cuellos de botella).
+CLI Determinista de PONY-ULTRA 3.2 (D:\\GOAL\\pony_engine\\cli.py).
+Integra y conecta extremo a extremo:
+- Fases 0 a 7 en un único flujo determinista (<0.8s, 0% saturación de PC).
+- Reloj Temporal (Temporal-Core): impone el piso `recommended_xi_uncertainty_floor` en `TeamParams`.
+- Grafo Causal (Graphify + Causal-Memory + Recall + xT 2-hop Flow):
+  * Carga transaccional (`load_graph_bundle`)
+  * Exportación nativa a `graphify-out/graph.json` para `graphify` y `graphify-mcp`
+  * Puente directo Grafo -> Selector (`compute_market_graph_support`)
+- Simulación Conjunta FT_90 (Dixon-Coles + Shrinkage Bayesiano + SKM Game-State + Poisson-Binomial).
+- Selección K2 (Pareto 4D + Bradley-Terry MLE + bloqueo Sheaf >= 0.40 + colinealidad <= 1.35).
+- Persistencia SQLite completa (`persist_run_outputs`) y salida RTK Compact Digest.
 """
 import argparse
 import hashlib
 import json
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+BASE_DIR = Path(r"D:\GOAL")
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
 from pony_engine.catalog_40 import build_default_40_inventory_status, validate_catalog_exact_40
-from pony_engine.hypergraph_db import PonyHypergraphDB
+from pony_engine.hypergraph_db import PonyHypergraphDB, compute_temporal_context
 from pony_engine.instinct_dream import record_post_mortem_and_dream
 from pony_engine.selector_k import evaluate_universal_eligibility, generate_comparisons_and_select_top3
-from pony_engine.simulator_ft90 import TeamParams, evaluate_offer_on_simulations, simulate_fixture_ft90
+from pony_engine.simulator_ft90 import (
+    TeamParams,
+    evaluate_offer_on_simulations,
+    simulate_fixture_ft90,
+    team_params_from_config,
+)
 
 
 def format_rtk_compact_digest(master: Dict[str, Any]) -> str:
     """
-    Inspired by rtk-ai/rtk (Rust Token Killer) & Cortado-Group/caveman-skill:
-    Compresses a 250-line JSON master receipt + 1,200-line comparison ledger into a surgical,
-    zero-loss 30-line digest with 100% of the numbers needed for Frontier Grill-Me and Phase 7 Render.
+    Compresses the full master receipt + comparison ledger + Graphify bridge into a surgical
+    <36-line digest with 100% of the numbers needed for Frontier Grill-Me and Phase 7 Render.
     """
     cert = master["coverage_certificate"]
+    t_core = master.get("temporal_core", {})
     lines = [
-        f"=== [RTK COMPACT DIGEST | PONY-ULTRA 3.1] run_id={master['run_id']} | fixture={master['fixture_id']} ===",
-        f"SIMS={master['n_sims']} | INVARIANTS_OK={master['invariants_ok']} | LAMBDA_SHRUNK=({master['shrunk_lambda_home']}, {master['shrunk_lambda_away']}) | DC_RHO={master['dixon_coles_rho']}",
+        f"=== [RTK COMPACT DIGEST | PONY-ULTRA 3.2] run_id={master['run_id']} | fixture={master['fixture_id']} ===",
+        f"SIMS={master['n_sims']} | INVARIANTS_OK={master['invariants_ok']} | LAMBDA_SHRUNK=({master['shrunk_lambda_home']}, {master['shrunk_lambda_away']}) | DC_RHO={master['dixon_coles_rho']} | TEMPORAL={t_core.get('temporal_regime', 'STANDARD')} (xi_floor={t_core.get('recommended_xi_uncertainty_floor', 0.065)})",
         f"K2_CERT: eligibles={cert['total_elegibles']}/{cert['evaluadas_universalmente']} | pareto_opt={cert['pareto_optimal_count']} | frontier={cert['potenciales_top3']} | pairs={cert['pairwise_comparisons_count']} | BT_CR={cert['bradley_terry_consistency_ratio']} | unresolved={cert['no_resueltas']} | VERIFIED={cert['coverage_verified']}",
         f"RECEIPT_SHA256={master['receipt_sha256']}",
-        "--- GOD NODES (Top Centrality + Flow Bridge) ---",
+        "--- GOD NODES (Graphify + xT 2-Hop Flow Bridge) ---",
     ]
     for g in master.get("god_nodes", [])[:4]:
         lines.append(
@@ -62,7 +74,7 @@ def format_rtk_compact_digest(master: Dict[str, Any]) -> str:
     for p in master.get("selected_picks", []):
         unc = p.get("uncertainty_bands", {})
         lines.append(
-            f"  [PICK {p['pick_rank']}] {p['selection_key']} | Cat={p['category_id']} | Title='{p['market_title']}' | OddsID={p.get('odds_identification_only')} | P={p['probability']*100:.2f}% | E[stat]={p['expected_stat']} | CI95=[{p['ci_95_low']*100:.1f}% - {p['ci_95_high']*100:.1f}%] | BT={p.get('bradley_terry_rating', 0):.4f} | n={unc.get('sample_n')} | Rule={p.get('settlement_rule')}"
+            f"  [PICK {p['pick_rank']}] {p['selection_key']} | Cat={p['category_id']} | Title='{p['market_title']}' | OddsID={p.get('odds_identification_only')} | P={p['probability']*100:.2f}% | E[stat]={p['expected_stat']} | CI95=[{p['ci_95_low']*100:.1f}% - {p['ci_95_high']*100:.1f}%] | BT={p.get('bradley_terry_rating', 0):.4f} | GraphSup={p.get('graph_causal_support', p.get('tactical_support_score'))} | n={unc.get('sample_n')} | Rule={p.get('settlement_rule')}"
         )
 
     lines.append("--- JOINT DEPENDENCY MATRIX P(A ^ B) ---")
@@ -109,46 +121,47 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
     n_sims = int(bundle.get("n_sims", 5000))
     dc_rho = float(bundle.get("dixon_coles_rho", -0.07))
 
+    # 0. Temporal-Core integration: load 0_fixture.json if present & compute temporal floor
+    fixture_file = run_dir / "0_fixture.json"
+    as_of_utc = bundle.get("as_of_utc")
+    kickoff_utc = bundle.get("kickoff_utc")
+    if fixture_file.exists():
+        try:
+            fix_meta = json.loads(fixture_file.read_text(encoding="utf-8"))
+            as_of_utc = as_of_utc or fix_meta.get("as_of_utc")
+            kickoff_utc = kickoff_utc or fix_meta.get("temporal_core", {}).get("kickoff_utc")
+        except Exception:
+            pass
+    as_of_utc = as_of_utc or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    temporal_ctx = compute_temporal_context(as_of_utc, kickoff_utc)
+    xi_floor = float(temporal_ctx.get("recommended_xi_uncertainty_floor", 0.05))
+
     # 1. Validate 40 canonical markets
     cat_ok, cat_errors = validate_catalog_exact_40()
     if not cat_ok:
         raise ValueError(f"Catalog validation failed: {cat_errors}")
 
-    # 2. Populate Hypergraph Nodes & Causal Edges
-    for node in bundle.get("nodes", []):
-        db.upsert_node(
-            node_id=node["node_id"],
-            fixture_id=fixture_id,
-            node_type=node.get("node_type", "tactical"),
-            label=node["label"],
-            epistemic_tag=node.get("epistemic_tag", "EXTRACTED"),
-            payload=node.get("payload", {}),
-            source_id=node.get("source_id"),
-        )
-
-    for edge in bundle.get("causal_edges", []):
-        db.add_causal_edge(
-            fixture_id=fixture_id,
-            run_id=run_id,
-            source_node_id=edge["source"],
-            target_node_id=edge["target"],
-            relation=edge["relation"],
-            mechanism_why=edge["why"],
-            weight=float(edge.get("weight", 1.0)),
-            epistemic_tag=edge.get("epistemic_tag", "EXTRACTED"),
-            counter_hypothesis=edge.get("counter_hypothesis", ""),
-            sample_n=int(edge.get("sample_n", 10)),
-        )
-
-    god_nodes = db.compute_god_nodes(fixture_id, top_k=5)
+    # 2. Populate Hypergraph Nodes & Causal Edges in a single transaction + export Graphify JSON
+    db.load_graph_bundle(
+        fixture_id=fixture_id,
+        run_id=run_id,
+        nodes=bundle.get("nodes", []),
+        edges=bundle.get("causal_edges", []),
+    )
+    god_nodes = db.compute_god_nodes(fixture_id, top_k=5, run_id=run_id)
     contradictions = db.detect_sheaf_contradictions(fixture_id, run_id)
     contradictions_map = {c["target_node_id"]: c for c in contradictions}
+    graph_support_map = db.compute_market_graph_support(fixture_id, run_id)
 
-    # 3. Run 5,000 Joint FT_90 Simulations with Bayesian Shrinkage + Dixon-Coles + Game-State Kernel
-    h_cfg = bundle["home_params"]
-    a_cfg = bundle["away_params"]
-    home_params = TeamParams(**h_cfg)
-    away_params = TeamParams(**a_cfg)
+    # Export native Graphify-Labs/graphify graph.json both in the run folder and workspace graphify-out/
+    graphify_stats = db.export_graphify_json(fixture_id, run_id, run_dir / "graphify-out" / "graph.json")
+    db.export_graphify_json(fixture_id, run_id, BASE_DIR / "graphify-out" / "graph.json")
+
+    # 3. Run 5,000 Joint FT_90 Simulations with Temporal-Core XI floor, Shrinkage, Dixon-Coles & SKM Game-State
+    home_params, h_unknown = team_params_from_config(bundle["home_params"])
+    away_params, a_unknown = team_params_from_config(bundle["away_params"])
+    home_params.xi_uncertainty = max(home_params.xi_uncertainty, xi_floor)
+    away_params.xi_uncertainty = max(away_params.xi_uncertainty, xi_floor)
 
     sim_bundle = simulate_fixture_ft90(home_params, away_params, n_sims=n_sims, seed=seed, dixon_coles_rho=dc_rho)
     if not sim_bundle["invariants_ok"]:
@@ -163,8 +176,13 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
         sim_eval = evaluate_offer_on_simulations(offer, sim_bundle, home_params, away_params)
         evaluated_sim_map[offer["selection_key"]] = sim_eval
 
-    # 5. Universal Eligibility (K1) + Pareto Frontier & Bradley-Terry Selector (K2-K7)
-    eligible, rejected = evaluate_universal_eligibility(offers, evaluated_sim_map, contradictions_map)
+    # 5. Universal Eligibility (K1) wired with Graph Support + Pareto Frontier & Bradley-Terry Selector (K2-K7)
+    eligible, rejected = evaluate_universal_eligibility(
+        offers=offers,
+        evaluated_sim_map=evaluated_sim_map,
+        contradictions_by_node=contradictions_map,
+        graph_support_by_node=graph_support_map,
+    )
     selection_result = generate_comparisons_and_select_top3(
         eligible_candidates=eligible,
         min_robustness_threshold=float(bundle.get("min_robustness_threshold", 0.52)),
@@ -176,7 +194,16 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
         json.dumps(inventory_40, indent=2, ensure_ascii=False), encoding="utf-8"
     )
     (run_dir / "4_hypergraph_audit.json").write_text(
-        json.dumps({"god_nodes": god_nodes, "sheaf_contradictions": contradictions}, indent=2, ensure_ascii=False),
+        json.dumps(
+            {
+                "god_nodes": god_nodes,
+                "sheaf_contradictions": contradictions,
+                "market_graph_support": graph_support_map,
+                "graphify_export": graphify_stats,
+            },
+            indent=2,
+            ensure_ascii=False,
+        ),
         encoding="utf-8",
     )
     (run_dir / "5_candidates_evaluated.json").write_text(
@@ -197,16 +224,19 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
     )
 
     master_output = {
-        "schema_version": "pony-3.1",
+        "schema_version": "pony-3.2",
         "run_id": run_id,
         "fixture_id": fixture_id,
         "n_sims": n_sims,
+        "temporal_core": temporal_ctx,
         "shrunk_lambda_home": sim_bundle["shrunk_lambda_home"],
         "shrunk_lambda_away": sim_bundle["shrunk_lambda_away"],
         "dixon_coles_rho": sim_bundle["dixon_coles_rho"],
         "invariants_ok": sim_bundle["invariants_ok"],
+        "ignored_team_param_keys": {"home": h_unknown, "away": a_unknown},
         "god_nodes": god_nodes,
         "sheaf_contradictions": contradictions,
+        "graphify_export": graphify_stats,
         "selection_status": selection_result["status"],
         "pareto_frontier_top8": selection_result["pareto_frontier_top8"],
         "selected_picks": selection_result["selected_picks"],
@@ -217,6 +247,17 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
     master_bytes = json.dumps(master_output, sort_keys=True, ensure_ascii=False).encode("utf-8")
     receipt_sha256 = hashlib.sha256(master_bytes).hexdigest()
     master_output["receipt_sha256"] = receipt_sha256
+
+    # Persist predictions, comparisons and decisions in SQLite for post-mortem/Dream
+    db.persist_run_outputs(
+        run_id=run_id,
+        evaluated=eligible,
+        comparisons=selection_result["comparisons"],
+        selected=selection_result["selected_picks"],
+        coverage_certificate=selection_result["coverage_certificate"],
+        dependency_matrix=selection_result["dependency_matrix"],
+        receipt_sha256=receipt_sha256,
+    )
 
     (run_dir / "7_master_receipt.json").write_text(
         json.dumps(master_output, indent=2, ensure_ascii=False), encoding="utf-8"
@@ -248,7 +289,7 @@ def cmd_post_mortem(args: argparse.Namespace) -> None:
 def main() -> None:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    parser = argparse.ArgumentParser(description="PONY-ULTRA 3.1 Deterministic Engine CLI")
+    parser = argparse.ArgumentParser(description="PONY-ULTRA 3.2 Deterministic Engine CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p_init = sub.add_parser("init-run", help="Initialize fixture & run in SQLite Hypergraph")

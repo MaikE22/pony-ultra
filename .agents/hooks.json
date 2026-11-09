@@ -10,23 +10,11 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "run_command",
+        "matcher": "run_command|write_file",
         "hooks": [
           {
             "type": "command",
             "command": "python ../scripts/hook_gate.py pre-tool",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "write_file|edit_file",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python ../scripts/hook_gate.py post-tool",
             "timeout": 10
           }
         ]

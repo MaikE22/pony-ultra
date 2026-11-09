@@ -1,0 +1,306 @@
+#!/usr/bin/env python3
+"""
+PONY-ULTRA 3.2 Native Stdio MCP Server (D:\\GOAL\\scripts\\pony_mcp_server.py).
+Implements the Model Context Protocol (JSON-RPC 2.0 over stdio) using Python stdlib only.
+Exposes 6 deterministic tools connected directly to D:\\GOAL\\pony_engine:
+1. pony_init_run
+2. pony_run_pipeline
+3. pony_query_hypergraph
+4. pony_validate_bundle
+5. pony_temporal_check
+6. pony_post_mortem
+"""
+import hashlib
+import json
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+from pony_engine.catalog_40 import (
+    CATALOG_BY_ID,
+    FORBIDDEN_MARKET_KEYWORDS,
+    build_default_40_inventory_status,
+    get_settlement_definition,
+    is_period_allowed,
+    validate_catalog_exact_40,
+)
+from pony_engine.cli import format_rtk_compact_digest
+from pony_engine.hypergraph_db import PonyHypergraphDB, compute_temporal_context
+from pony_engine.instinct_dream import record_post_mortem_and_dream
+from pony_engine.selector_k import evaluate_universal_eligibility, generate_comparisons_and_select_top3
+from pony_engine.simulator_ft90 import (
+    evaluate_offer_on_simulations,
+    simulate_fixture_ft90,
+    team_params_from_config,
+)
+
+
+TOOLS_SCHEMA: List[Dict[str, Any]] = [
+    {
+        "name": "pony_init_run",
+        "description": "Initialize a PONY-ULTRA 3.2 match run in SQLite Hypergraph with Temporal-Core regime and active Instincts.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "home": {"type": "string", "description": "Home team official name"},
+                "away": {"type": "string", "description": "Away team official name"},
+                "competition": {"type": "string", "description": "Competition name"},
+                "season": {"type": "string", "default": "2026/27"},
+                "kickoff_utc": {"type": "string", "description": "ISO-8601 UTC kickoff time"},
+                "seed": {"type": "integer", "default": 42},
+            },
+            "required": ["home", "away"],
+        },
+    },
+    {
+        "name": "pony_run_pipeline",
+        "description": "Run the complete deterministic PONY-ULTRA 3.2 FT_90 pipeline (Graphify + Dixon-Coles + 5,000 sims + Pareto 4D + Bradley-Terry MLE + K2 Certificate) and return the RTK Compact Digest.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "run_id": {"type": "string", "description": "Run ID to execute"},
+                "input_bundle_path": {"type": "string", "description": "Optional path to input_bundle.json"},
+            },
+            "required": ["run_id"],
+        },
+    },
+    {
+        "name": "pony_query_hypergraph",
+        "description": "Query the SQLite Causal Hypergraph for God Nodes, Sheaf contradictions, market graph support, recent runs, or active Instincts.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "fixture_id": {"type": "string", "description": "Fixture ID to inspect"},
+                "run_id": {"type": "string", "description": "Run ID to inspect"},
+                "top_k": {"type": "integer", "default": 5},
+            },
+        },
+    },
+    {
+        "name": "pony_validate_bundle",
+        "description": "Validate an input_bundle.json against all PONY-ULTRA 3.2 invariants (40 canonical markets, FT_90 only, Nutmeg settlement rules, graph node/edge integrity).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "bundle_path": {"type": "string", "description": "Path to input_bundle.json"},
+            },
+            "required": ["bundle_path"],
+        },
+    },
+    {
+        "name": "pony_temporal_check",
+        "description": "Compute Temporal-Core regime and recommended XI uncertainty floor between as_of_utc and kickoff_utc.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "as_of_utc": {"type": "string", "description": "Current or cut-off UTC timestamp"},
+                "kickoff_utc": {"type": "string", "description": "Match kickoff UTC timestamp"},
+            },
+            "required": ["kickoff_utc"],
+        },
+    },
+    {
+        "name": "pony_post_mortem",
+        "description": "Execute Knowledge-Dream post-match evaluation (Brier Score, Log-Loss, Instinct confidence updates and pruning).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "post_mortem_file": {"type": "string", "description": "Path to post_mortem_input.json"},
+            },
+            "required": ["post_mortem_file"],
+        },
+    },
+]
+
+
+def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
+    errors: List[str] = []
+    warnings: List[str] = []
+
+    for req_key in ("fixture_id", "home_params", "away_params", "offers"):
+        if req_key not in bundle:
+            errors.append(f"Missing required top-level key: '{req_key}'")
+
+    node_ids = {n.get("node_id") for n in bundle.get("nodes", []) if isinstance(n, dict)}
+    for idx, edge in enumerate(bundle.get("causal_edges", [])):
+        src = edge.get("source")
+        tgt = edge.get("target")
+        if src and node_ids and src not in node_ids and not str(src).startswith("mkt_"):
+            warnings.append(f"Edge #{idx} source '{src}' not declared in nodes[]")
+        if not tgt:
+            errors.append(f"Edge #{idx} missing target")
+
+    for idx, offer in enumerate(bundle.get("offers", [])):
+        sel_key = offer.get("selection_key", f"offer_{idx}")
+        cat_id = str(offer.get("category_id", "")).zfill(2)
+        period = offer.get("settlement_period", "FT_90")
+        if cat_id not in CATALOG_BY_ID:
+            errors.append(f"Offer '{sel_key}' has invalid category_id '{cat_id}' (must be 01..40)")
+        if not is_period_allowed(period) or any(k in str(sel_key).lower() for k in FORBIDDEN_MARKET_KEYWORDS):
+            errors.append(f"Offer '{sel_key}' violates FT_90 invariant (period='{period}')")
+
+    return {
+        "valid": len(errors) == 0,
+        "errors": errors,
+        "warnings": warnings,
+        "offers_count": len(bundle.get("offers", [])),
+        "nodes_count": len(bundle.get("nodes", [])),
+        "edges_count": len(bundle.get("causal_edges", [])),
+    }
+
+
+def handle_tool_call(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
+    db = PonyHypergraphDB()
+
+    if name == "pony_init_run":
+        info = db.init_fixture_and_run(
+            home_team=args["home"],
+            away_team=args["away"],
+            competition=args.get("competition", "OFFICIALLY_VERIFIED"),
+            season=args.get("season", "2026/27"),
+            kickoff_utc=args.get("kickoff_utc"),
+            seed=int(args.get("seed", 42)),
+        )
+        run_dir = BASE_DIR / "runs" / info["run_id"]
+        run_dir.mkdir(parents=True, exist_ok=True)
+        (run_dir / "0_fixture.json").write_text(json.dumps(info, indent=2, ensure_ascii=False), encoding="utf-8")
+        return info
+
+    if name == "pony_temporal_check":
+        as_of = args.get("as_of_utc") or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return compute_temporal_context(as_of, args.get("kickoff_utc"))
+
+    if name == "pony_validate_bundle":
+        p = Path(args["bundle_path"])
+        if not p.exists():
+            return {"valid": False, "errors": [f"File not found: {p}"]}
+        bundle = json.loads(p.read_text(encoding="utf-8"))
+        return validate_bundle_dict(bundle)
+
+    if name == "pony_query_hypergraph":
+        fid = args.get("fixture_id")
+        rid = args.get("run_id")
+        top_k = int(args.get("top_k", 5))
+        out: Dict[str, Any] = {
+            "active_instincts": db.get_active_instincts(),
+            "recent_runs": db.list_runs(limit=5),
+        }
+        if fid:
+            out["god_nodes"] = db.compute_god_nodes(fid, top_k=top_k, run_id=rid)
+        if fid and rid:
+            out["sheaf_contradictions"] = db.detect_sheaf_contradictions(fid, rid)
+            out["market_graph_support"] = db.compute_market_graph_support(fid, rid)
+        return out
+
+    if name == "pony_run_pipeline":
+        run_id = args["run_id"]
+        run_dir = BASE_DIR / "runs" / run_id
+        bundle_path = Path(args["input_bundle_path"]) if args.get("input_bundle_path") else (run_dir / "input_bundle.json")
+        # Delegate to cli.py cmd_run_pipeline logic via subprocess or direct call
+        import argparse as _ap
+        from pony_engine.cli import cmd_run_pipeline
+        import io
+        from contextlib import redirect_stdout
+
+        buf = io.StringIO()
+        ns = _ap.Namespace(run_id=run_id, input_bundle=str(bundle_path), full_json=False)
+        with redirect_stdout(buf):
+            cmd_run_pipeline(ns)
+        return {"run_id": run_id, "rtk_compact_digest": buf.getvalue()}
+
+    if name == "pony_post_mortem":
+        payload = json.loads(Path(args["post_mortem_file"]).read_text(encoding="utf-8"))
+        return record_post_mortem_and_dream(
+            db=db,
+            fixture_id=payload["fixture_id"],
+            run_id=payload["run_id"],
+            actual_metrics=payload.get("actual_metrics", {}),
+            evaluated_outcomes=payload.get("evaluated_outcomes", []),
+            new_lessons=payload.get("new_lessons", []),
+        )
+
+    raise ValueError(f"Unknown tool: {name}")
+
+
+def main() -> None:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stdin, "reconfigure"):
+        sys.stdin.reconfigure(encoding="utf-8", errors="replace")
+
+    for raw_line in sys.stdin:
+        line = raw_line.strip()
+        if not line:
+            continue
+        try:
+            req = json.loads(line)
+        except Exception:
+            continue
+
+        method = req.get("method", "")
+        req_id = req.get("id")
+
+        # Notifications have no id
+        if req_id is None:
+            continue
+
+        if method == "initialize":
+            resp = {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {
+                    "protocolVersion": "2024-11-05",
+                    "capabilities": {"tools": {}},
+                    "serverInfo": {"name": "pony-ultra-mcp", "version": "3.2.0"},
+                },
+            }
+        elif method == "tools/list":
+            resp = {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {"tools": TOOLS_SCHEMA},
+            }
+        elif method == "tools/call":
+            params = req.get("params", {})
+            t_name = params.get("name", "")
+            t_args = params.get("arguments", {}) or {}
+            try:
+                res_obj = handle_tool_call(t_name, t_args)
+                text_out = res_obj["rtk_compact_digest"] if isinstance(res_obj, dict) and "rtk_compact_digest" in res_obj else json.dumps(res_obj, indent=2, ensure_ascii=False)
+                resp = {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "result": {
+                        "content": [{"type": "text", "text": text_out}],
+                        "isError": False,
+                    },
+                }
+            except Exception as exc:
+                resp = {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "result": {
+                        "content": [{"type": "text", "text": f"Error in {t_name}: {exc}"}],
+                        "isError": True,
+                    },
+                }
+        elif method == "ping":
+            resp = {"jsonrpc": "2.0", "id": req_id, "result": {}}
+        else:
+            resp = {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {"code": -32601, "message": f"Method not found: {method}"},
+            }
+
+        sys.stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
+        sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    main()

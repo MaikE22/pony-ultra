@@ -122,14 +122,17 @@ def evaluate_universal_eligibility(
     offers: List[Dict[str, Any]],
     evaluated_sim_map: Dict[str, Dict[str, Any]],
     contradictions_by_node: Dict[str, Dict[str, Any]],
+    graph_support_by_node: Optional[Dict[str, Dict[str, Any]]] = None,
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     """
-    Sistema K1: Todo elemento del inventario J recibe evaluación universal.
-    Clasifica en elegibles vs rechazadas con causa explícita auditada y regla Nutmeg.
+    Sistema K1 v3.2: Todo elemento del inventario J recibe evaluación universal.
+    Conecta el Grafo Causal (Graphify + Causal-Memory + xT 2-hop flow) directamente al
+    `tactical_support_score` de cada candidata y aplica la regla Nutmeg.
     """
     eligible: List[Dict[str, Any]] = []
     rejected: List[Dict[str, Any]] = []
     seen_canonical_keys = set()
+    graph_map = graph_support_by_node or {}
 
     for offer in offers:
         sel_key = offer.get("selection_key", "")
@@ -173,7 +176,16 @@ def evaluate_universal_eligibility(
 
         prob = sim_res["probability"]
         ci_low = sim_res["ci_95_low"]
-        tactical_support = float(offer.get("tactical_support_score", 0.70))
+        raw_tactical_support = float(offer.get("tactical_support_score", 0.70))
+        g_info = graph_map.get(sel_key)
+        if g_info and g_info.get("n_edges", 0) > 0:
+            graph_causal_support = float(g_info["graph_support"])
+            two_hop_flow = float(g_info.get("two_hop_flow", 0.0))
+            tactical_support = 0.50 * raw_tactical_support + 0.50 * graph_causal_support
+        else:
+            graph_causal_support = round(raw_tactical_support, 4)
+            two_hop_flow = 0.0
+            tactical_support = raw_tactical_support
         stress_robustness = float(offer.get("stress_test_survival", 0.75))
 
         universal_score = (
@@ -194,6 +206,8 @@ def evaluate_universal_eligibility(
                 "settlement_rule": settlement_info.get("provider", "Opta/Betano FT_90"),
                 "frustration_penalty": round(frustration_penalty, 4),
                 "tactical_support_score": round(tactical_support, 4),
+                "graph_causal_support": round(graph_causal_support, 4),
+                "graph_two_hop_flow": round(two_hop_flow, 4),
                 "stress_test_survival": round(stress_robustness, 4),
                 "universal_robustness_score": round(universal_score, 5),
             }

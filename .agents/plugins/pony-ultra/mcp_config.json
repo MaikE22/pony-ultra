@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "pony-ultra-mcp": {
+      "command": "python",
+      "args": ["D:\\GOAL\\scripts\\pony_mcp_server.py"],
+      "env": {
+        "PYTHONIOENCODING": "utf-8"
+      }
+    },
+    "graphify-mcp": {
+      "command": "C:\\Users\\Jazmin\\.local\\bin\\graphify-mcp.exe",
+      "args": ["D:\\GOAL\\graphify-out\\graph.json"],
+      "env": {
+        "PYTHONIOENCODING": "utf-8"
+      }
+    }
+  }
+}

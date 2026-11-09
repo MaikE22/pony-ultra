@@ -339,8 +339,87 @@ class TestPonyUltraEngineV31(unittest.TestCase):
         digest = format_rtk_compact_digest(sample_receipt)
         lines = digest.strip().splitlines()
         self.assertLessEqual(len(lines), 40)
-        self.assertIn("RTK COMPACT DIGEST | PONY-ULTRA 3.1", digest)
+        self.assertIn("RTK COMPACT DIGEST | PONY-ULTRA 3.2", digest)
         self.assertIn("BT_CR=0.0", digest)
+
+    def test_level_8_graph_to_selector_bridge_and_graphify_export(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            db = PonyHypergraphDB(tmp_path / "bridge.sqlite")
+            info = db.init_fixture_and_run("Arsenal", "Bayern", kickoff_utc="2026-11-09T20:00:00Z")
+            fid = info["fixture_id"]
+            rid = info["run_id"]
+
+            nodes = [
+                {"node_id": "N_COACH_PRESS", "node_type": "COACH", "label": "Presión alta", "epistemic_tag": "EXTRACTED"},
+                {"node_id": "N_WING_BRIDGE", "node_type": "PLAYER", "label": "Saka 1v1", "epistemic_tag": "EXTRACTED"},
+            ]
+            edges = [
+                {"source": "N_COACH_PRESS", "target": "N_WING_BRIDGE", "relation": "enabled", "why": "Aísla banda derecha", "weight": 1.2, "epistemic_tag": "EXTRACTED"},
+                {"source": "N_WING_BRIDGE", "target": "mkt_07_corners_over_9.5", "relation": "caused", "why": "Centros bloqueados a córner", "weight": 1.3, "epistemic_tag": "EXTRACTED"},
+            ]
+            db.load_graph_bundle(fid, rid, nodes, edges)
+
+            g_support = db.compute_market_graph_support(fid, rid)
+            self.assertIn("mkt_07_corners_over_9.5", g_support)
+            self.assertGreater(g_support["mkt_07_corners_over_9.5"]["graph_support"], 0.80)
+            self.assertGreater(g_support["mkt_07_corners_over_9.5"]["two_hop_flow"], 0.0)
+
+            g_out = tmp_path / "graphify-out" / "graph.json"
+            exp_stats = db.export_graphify_json(fid, rid, g_out)
+            self.assertTrue(g_out.exists())
+            self.assertGreaterEqual(exp_stats["nodes"], 3)
+            self.assertEqual(exp_stats["links"], 2)
+
+            home = TeamParams(name="Arsenal", expected_corners=6.2)
+            away = TeamParams(name="Bayern", expected_corners=5.1)
+            sim = simulate_fixture_ft90(home, away, n_sims=1000, seed=11)
+            offer = {
+                "selection_key": "mkt_07_corners_over_9.5",
+                "category_id": "07",
+                "direction": "over",
+                "line": 9.5,
+                "target": "match",
+                "settlement_period": "FT_90",
+                "tactical_support_score": 0.60,
+                "stress_test_survival": 0.80,
+            }
+            eval_map = {"mkt_07_corners_over_9.5": evaluate_offer_on_simulations(offer, sim, home, away)}
+            eligible, _ = evaluate_universal_eligibility([offer], eval_map, {}, graph_support_by_node=g_support)
+            # Because graph_support > 0.80, blended tactical_support_score must be strictly greater than raw 0.60
+            self.assertGreater(eligible[0]["tactical_support_score"], 0.60)
+            self.assertGreater(eligible[0]["graph_causal_support"], 0.80)
+
+    def test_level_9_mcp_server_and_pretool_hook_gate(self) -> None:
+        from scripts.hook_gate import _validate_input_bundle_content
+        from scripts.pony_mcp_server import handle_tool_call
+
+        bad_bundle = {
+            "fixture_id": "fix_1",
+            "home_params": {"name": "A"},
+            "away_params": {"name": "B"},
+            "offers": [
+                {"selection_key": "mkt_01_1t_home", "category_id": "01", "settlement_period": "1T"}
+            ],
+        }
+        import json as _json
+        ok_bad, msg_bad = _validate_input_bundle_content(_json.dumps(bad_bundle))
+        self.assertFalse(ok_bad)
+        self.assertIn("FT_90", msg_bad)
+
+        good_bundle = {
+            "fixture_id": "fix_1",
+            "home_params": {"name": "A"},
+            "away_params": {"name": "B"},
+            "offers": [
+                {"selection_key": "mkt_01_home", "category_id": "01", "settlement_period": "FT_90"}
+            ],
+        }
+        ok_good, _ = _validate_input_bundle_content(_json.dumps(good_bundle))
+        self.assertTrue(ok_good)
+
+        t_res = handle_tool_call("pony_temporal_check", {"as_of_utc": "2026-11-09T13:30:00Z", "kickoff_utc": "2026-11-09T14:30:00Z"})
+        self.assertEqual(t_res["temporal_regime"], "OFFICIAL_XI_WINDOW")
 
 
 if __name__ == "__main__":

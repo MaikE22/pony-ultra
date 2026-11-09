@@ -1,0 +1,324 @@
+{
+  "directed": true,
+  "multigraph": false,
+  "graph": {
+    "fixture_id": "fix_fc_köln_vs_rb_leipzig_2026-11-09",
+    "run_id": "run_20261109_39f284bba3"
+  },
+  "nodes": [
+    {
+      "id": "N_DUEL_MIDFIELD_FRICTION",
+      "label": "Choque en medio-espacios: Tom Krauß (3.11 entradas/p) y Sosa (2.67 entradas/p) vs Ezechiel Banzuzi (2.25 entradas/p, 1.92 faltas/p)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "node_type": "TACTICAL_DUEL",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "mkt_25_saves_home_over_3.5",
+      "label": "Atajadas Marvin Schwäbe (FC Köln) - Más de 3.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "node_type": "MARKET",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "N_PLAYER_NUSA",
+      "label": "Antonio Nusa (RB Leipzig #7 - Extremo Izquierdo 1v1: 2.31 tiros/p, 1.08 SOT/p, 2.08 KP/p)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "node_type": "PLAYER",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_PLAYER_EL_MALA",
+      "label": "Saïd El Mala (FC Köln #10 - Atacante flotante: 4.00 tiros/p en 26/27, 88% hit rate 2+ tiros, 25% SOT/Tiro)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "node_type": "PLAYER",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_TACTIC_WIDE_FUNNEL_CORNERS",
+      "label": "Embudo exterior 5-3-2 de Wagner vs proyección de Raum (3.25 KP/p)/Baku y respuesta de Sosa (12.3 córners/p en juegos de Köln)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "node_type": "TACTICAL_MECHANISM",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_COACH_WAGNER",
+      "label": "René Wagner (DT FC Köln - 17.4 remates/p en casa L10, transición vertical tras pérdida)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "node_type": "COACH",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_COACH_DEMICHELIS",
+      "label": "Martín Demichelis (DT RB Leipzig - 4-3-3 vertical: 16.2-16.9 tiros/p y 6.3-6.9 SOT/p)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "node_type": "COACH",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_ORBAN_LUKEBA_SHOT_BLOCK",
+      "label": "Bloqueo frontal de Willi Orbán y Castello Lukeba ante disparos lejanos de El Mala (desvío a córner en vez de SOT)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "node_type": "TACTICAL_DUEL",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_ABSENCE_KOLN_STRIKERS_SKHIRI",
+      "label": "Bajas confirmadas FC Köln: Thijs Dallinga, Ellyes Skhiri, Timo Hübers y duda de Ragnar Ache",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "node_type": "INJURY_CLUSTER",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_RBL_AWAY_FRAGILITY",
+      "label": "Dicotomía visitante RB Leipzig (1V-0E-5D fuera de casa, 19 GC) + Sobrecarga 6 PJ en 17 días (UCL vs Real Madrid/Man City)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "node_type": "CONTEXT_RISK",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_BAUMGARTNER_ROTATION_RISK",
+      "label": "Christoph Baumgartner en retorno gradual post-lesión (solo 2 suplencias en Liga 26/27; titularidad de Gruda/Nkunku/Banzuzi)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "node_type": "LINEUP_RISK",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "mkt_16_shots_total_alt_over_24.5",
+      "label": "Remates Alternativos Totales - Más de 24.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "node_type": "MARKET",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "mkt_17_player_shots_elmala_over_2.5",
+      "label": "Remates Saïd El Mala (FC Köln) - Más de 2.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "node_type": "MARKET",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "mkt_07_corners_over_9.5",
+      "label": "Córners Totales - Más de 9.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "node_type": "MARKET",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "mkt_24_player_sot_elmala_over_0.5",
+      "label": "Tiros al Arco Saïd El Mala (FC Köln) - Más de 0.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "node_type": "MARKET",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "mkt_01_1x2_away",
+      "label": "1X2 - RB Leipzig (Visitante)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "node_type": "MARKET",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "mkt_17_player_shots_baumgartner_over_2.5",
+      "label": "Remates C. Baumgartner (RBL) - Más de 2.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "node_type": "MARKET",
+      "epistemic_tag": "CALCULATED"
+    }
+  ],
+  "links": [
+    {
+      "source": "N_ABSENCE_KOLN_STRIKERS_SKHIRI",
+      "target": "N_PLAYER_EL_MALA",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "weight": 0.94,
+      "polarity": 1,
+      "rationale": "Sin Dallinga ni Ache, Wagner libera a Saïd El Mala por todo el frente de ataque (32 tiros en 8 PJ = 4.00 tiros/p).",
+      "counter_hypothesis": "Si Leipzig monopoliza >68% de posesión en campo rival, El Mala recibe lejos del área."
+    },
+    {
+      "source": "N_PLAYER_EL_MALA",
+      "target": "mkt_17_player_shots_elmala_over_2.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "weight": 0.95,
+      "polarity": 1,
+      "rationale": "El Mala absorbe el 27.5% de los tiros de Köln (4.00 tiros/p, 88% hit rate 2+ tiros y 78% 3+ tiros) atacando la espalda de Ridle Baku.",
+      "counter_hypothesis": "Sustitución temprana por golpe o marcaje individual en jaula de Banzuzi."
+    },
+    {
+      "source": "N_PLAYER_EL_MALA",
+      "target": "mkt_16_shots_total_alt_over_24.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "weight": 0.92,
+      "polarity": 1,
+      "rationale": "El Mala (4.00 tiros/p), Moore (2.00 tiros/p) y Bülter (1.33 tiros/p) sostienen los 15.6 tiros/p de Köln (17.4 en casa L10).",
+      "counter_hypothesis": "Ritmo lento o control horizontal en mediocampo."
+    },
+    {
+      "source": "N_PLAYER_NUSA",
+      "target": "mkt_16_shots_total_alt_over_24.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "weight": 0.93,
+      "polarity": 1,
+      "rationale": "Antonio Nusa (2.31 tiros/p, 2.08 KP/p) y Nkunku (2.33 tiros/p Liga) impulsan los 16.2 tiros/p de Leipzig, sumando 31.8 tiros combinados/p.",
+      "counter_hypothesis": "Bloqueo defensivo extremo en el carril central."
+    },
+    {
+      "source": "N_COACH_DEMICHELIS",
+      "target": "N_PLAYER_NUSA",
+      "relation": "enabled",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "weight": 0.91,
+      "polarity": 1,
+      "rationale": "Ante bloques 5-3-2 cerrados, el sistema de Demichelis sobrecarga el costado izquierdo para aislar a Nusa en 1v1 contra Schmied/Sebulonsen.",
+      "counter_hypothesis": "Doble marca escalonada con ayuda de Tom Krauß."
+    },
+    {
+      "source": "N_COACH_WAGNER",
+      "target": "N_TACTIC_WIDE_FUNNEL_CORNERS",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "weight": 0.9,
+      "polarity": 1,
+      "rationale": "El repliegue 5-3-2 de Wagner cierra el eje interior y desvía los ataques de Leipzig hacia Raum (3.25 KP/p) y Baku, mientras Köln ataca por fuera con Sosa y El Mala.",
+      "counter_hypothesis": "Rupturas interiores limpias sin desvíos a línea de fondo."
+    },
+    {
+      "source": "N_TACTIC_WIDE_FUNNEL_CORNERS",
+      "target": "mkt_07_corners_over_9.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "weight": 0.93,
+      "polarity": 1,
+      "rationale": "Los partidos de Köln promedian 12.3 córners totales (6.0 a favor y 5.6-6.3 en contra, 83.3% Over 9.5) por el volumen de centros bloqueados y tiros rechazados.",
+      "counter_hypothesis": "Si Leipzig se pone 0-2 rápido, caen los córners visitantes según inst_02_corners_state_dep."
+    },
+    {
+      "source": "N_PLAYER_EL_MALA",
+      "target": "N_TACTIC_WIDE_FUNNEL_CORNERS",
+      "relation": "enabled",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "weight": 0.88,
+      "polarity": 1,
+      "rationale": "Las conducciones diagonales de El Mala a la espalda de Ridle Baku fuerzan desvíos constantes a córner (Köln promedia 6.0 córners/p).",
+      "counter_hypothesis": "Recuperación limpia de Willi Orbán sin despeje a fondo."
+    },
+    {
+      "source": "N_PLAYER_NUSA",
+      "target": "N_TACTIC_WIDE_FUNNEL_CORNERS",
+      "relation": "enabled",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "weight": 0.89,
+      "polarity": 1,
+      "rationale": "El desborde exterior de Nusa y los centros de David Raum generan córners en serie ante la línea de 5 de Köln.",
+      "counter_hypothesis": "Pérdidas antes del último tercio."
+    },
+    {
+      "source": "N_ORBAN_LUKEBA_SHOT_BLOCK",
+      "target": "mkt_07_corners_over_9.5",
+      "relation": "enabled",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "weight": 0.85,
+      "polarity": 1,
+      "rationale": "El 75% de los tiros de El Mala (24 de 32) no van directo entre los tres palos por bloqueos de centrales que derivan en segundas jugadas y córners.",
+      "counter_hypothesis": "Disparos desviados directamente a saque de meta."
+    },
+    {
+      "source": "N_PLAYER_EL_MALA",
+      "target": "mkt_24_player_sot_elmala_over_0.5",
+      "relation": "supports",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "weight": 0.75,
+      "polarity": 1,
+      "rationale": "Alto volumen de remate bruto (4.00 tiros/p).",
+      "counter_hypothesis": "Baja tasa de dirección a puerta (25% SOT/Tiro) desde media distancia."
+    },
+    {
+      "source": "N_ORBAN_LUKEBA_SHOT_BLOCK",
+      "target": "mkt_24_player_sot_elmala_over_0.5",
+      "relation": "prevented",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "weight": 0.72,
+      "polarity": -1,
+      "rationale": "Willi Orbán y Castello Lukeba cierran el embudo frontal, bloqueando los disparos diagonales de El Mala antes del arco (concentración excesiva si ya se lleva su volumen de remates).",
+      "counter_hypothesis": "Desmarque limpio al espacio en transición 1v1 contra Vandevoordt."
+    },
+    {
+      "source": "N_COACH_DEMICHELIS",
+      "target": "mkt_01_1x2_away",
+      "relation": "supports",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "weight": 0.78,
+      "polarity": 1,
+      "rationale": "RB Leipzig marcha 3º/4º con 18 pts y 27 goles a favor en 9 PJ (3.00 GF/p) frente al 15º clasificado.",
+      "counter_hypothesis": "Desplome de rendimiento fuera de casa y fatiga acumulada."
+    },
+    {
+      "source": "N_RBL_AWAY_FRAGILITY",
+      "target": "mkt_01_1x2_away",
+      "relation": "contradicts",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "weight": 0.88,
+      "polarity": -1,
+      "rationale": "RB Leipzig acumula 1V-0E-5D como visitante en todas las competiciones (19 GC en 6 salidas) y viene de jugar 6 partidos en 17 días incluyendo Real Madrid y Man City (inst_04_multicomp_rest).",
+      "counter_hypothesis": "Superioridad individual de plantilla."
+    },
+    {
+      "source": "N_COACH_DEMICHELIS",
+      "target": "mkt_17_player_shots_baumgartner_over_2.5",
+      "relation": "supports",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "weight": 0.65,
+      "polarity": 1,
+      "rationale": "Baumgartner anotó doblete en el último H2H en Colonia (08/02/2026).",
+      "counter_hypothesis": "Aquel partido fue bajo el régimen anterior (Ole Werner) y Baumgartner hoy sale de lesión."
+    },
+    {
+      "source": "N_BAUMGARTNER_ROTATION_RISK",
+      "target": "mkt_17_player_shots_baumgartner_over_2.5",
+      "relation": "prevented",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
+      "weight": 0.92,
+      "polarity": -1,
+      "rationale": "Baumgartner solo suma 2 apariciones como suplente en la Bundesliga 2026/27 tras su lesión; Gruda, Nkunku y Banzuzi ocupan los puestos interiores.",
+      "counter_hypothesis": "Titularidad sorpresa por rotación extrema."
+    }
+  ]
+}

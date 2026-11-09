@@ -36,10 +36,34 @@ class TeamParams:
     overdispersion_k: float = 8.0
     sample_n: int = 10
     xi_uncertainty: float = 0.08
-    # Game-state volume multiplier when trailing in 2nd half (Sistema H2/H3)
+    # Game-state volume multiplier when trailing (Sistema H2/H3).
+    # Accepts multiplier form (1.12) or additive form (0.12 -> normalized to 1.12).
     trailing_volume_boost: float = 1.12
+    # Empirical-Bayes prior (callumfm/dixon-coles): league mean goals and shrinkage strength k
+    league_prior_goals: float = 1.40
+    shrinkage_k: float = 3.0
     # Top players share of team shots: list of {"player": name, "share": float, "sot_rate": float, "starter_confirmed": bool}
     player_profiles: List[Dict[str, Any]] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        tvb = float(self.trailing_volume_boost)
+        if tvb < 1.0:
+            tvb = 1.0 + max(0.0, tvb)
+        self.trailing_volume_boost = min(1.45, tvb)
+        self.sot_accuracy_rate = min(0.80, max(0.05, float(self.sot_accuracy_rate)))
+        self.opponent_block_rate = min(0.60, max(0.0, float(self.opponent_block_rate)))
+        self.xi_uncertainty = min(0.40, max(0.0, float(self.xi_uncertainty)))
+        self.sample_n = max(1, int(self.sample_n))
+
+
+TEAM_PARAM_FIELDS = set(TeamParams.__dataclass_fields__.keys())
+
+
+def team_params_from_config(cfg: Dict[str, Any]) -> Tuple["TeamParams", List[str]]:
+    """Builds TeamParams ignoring unknown keys (returned as warnings) instead of crashing."""
+    known = {k: v for k, v in cfg.items() if k in TEAM_PARAM_FIELDS}
+    unknown = sorted(k for k in cfg.keys() if k not in TEAM_PARAM_FIELDS)
+    return TeamParams(**known), unknown
 
 
 def dixon_coles_tau(goals_h: int, goals_a: int, lam_h: float, lam_a: float, rho: float = -0.08) -> float:
@@ -61,22 +85,25 @@ def dixon_coles_tau(goals_h: int, goals_a: int, lam_h: float, lam_a: float, rho:
 
 def compute_shrunk_and_blended_lambda(
     team: TeamParams,
-    league_prior_goals: float = 1.40,
-    shrinkage_k: float = 3.0,
+    league_prior_goals: Optional[float] = None,
+    shrinkage_k: Optional[float] = None,
     xg_blend_weight: float = 0.50,
 ) -> float:
     """
     Inspired by callumfm/dixon-coles:
     1. Blends raw goals expectation with xG (if available) to reduce finishing variance noise.
-    2. Applies empirical Bayes shrinkage weighted by 1 / (sample_n + shrinkage_k) toward the league mean.
+    2. Applies empirical Bayes shrinkage weighted by k / (sample_n + k) toward the league mean.
+    Prior and k default to the team's own `league_prior_goals` / `shrinkage_k` fields.
     """
+    prior = float(team.league_prior_goals if league_prior_goals is None else league_prior_goals)
+    k = float(team.shrinkage_k if shrinkage_k is None else shrinkage_k)
     raw_target = team.expected_goals
     if team.expected_xg is not None and team.expected_xg > 0:
         raw_target = (1.0 - xg_blend_weight) * team.expected_goals + xg_blend_weight * float(team.expected_xg)
 
     n = max(1, int(team.sample_n))
-    alpha_prior = shrinkage_k / (n + shrinkage_k)
-    shrunk = (1.0 - alpha_prior) * raw_target + alpha_prior * league_prior_goals
+    alpha_prior = k / (n + k)
+    shrunk = (1.0 - alpha_prior) * raw_target + alpha_prior * prior
     return max(0.15, shrunk)
 
 
@@ -194,7 +221,7 @@ def simulate_fixture_ft90(
         cards_a = _sample_binomial(fouls_a, p_card_a, rng)
 
         # 8. Goal Kicks, Throw-ins, Tackles, Passes
-        gkicks_h = _sample_poisson(away.expected_goal_kicks if away.expected_goal_kicks <= 0 else home.expected_goal_kicks, rng)
+        gkicks_h = _sample_poisson(home.expected_goal_kicks, rng)
         gkicks_a = _sample_poisson(away.expected_goal_kicks, rng)
         throwins_h = _sample_neg_binomial(home.expected_throw_ins, 15.0, rng)
         throwins_a = _sample_neg_binomial(away.expected_throw_ins, 15.0, rng)
@@ -203,19 +230,26 @@ def simulate_fixture_ft90(
         passes_h = max(50, int(round(rng.gauss(home.expected_passes, math.sqrt(home.expected_passes * 2.5)))))
         passes_a = max(50, int(round(rng.gauss(away.expected_passes, math.sqrt(away.expected_passes * 2.5)))))
 
-        # 9. Player-level shots & SOT conditioned on team totals (Poisson-Binomial Shot Quality Profile)
+        # 9. Player-level shots & SOT conditioned on team totals (sequential multinomial allocation):
+        #    sum(player shots) <= team shots and sum(player SOT) <= team SOT are guaranteed.
         player_stats: Dict[str, Tuple[int, int]] = {}
-        for team_profiles, team_shots, default_sot_p in (
-            (home.player_profiles, shots_h, home.sot_accuracy_rate),
-            (away.player_profiles, shots_a, away.sot_accuracy_rate),
+        for team_profiles, team_shots, team_sot, default_sot_p in (
+            (home.player_profiles, shots_h, sot_h, home.sot_accuracy_rate),
+            (away.player_profiles, shots_a, sot_a, away.sot_accuracy_rate),
         ):
             rem_shots = team_shots
+            rem_sot = team_sot
+            rem_share = 1.0
             for p in team_profiles:
                 p_name = p["player"]
                 share = min(0.60, max(0.01, float(p.get("share", 0.18))))
                 p_sot_rate = min(0.75, max(0.10, float(p.get("sot_rate", default_sot_p))))
-                p_shots = min(rem_shots, _sample_binomial(team_shots, share, rng))
-                p_sot = _sample_binomial(p_shots, p_sot_rate, rng)
+                cond_share = min(1.0, share / max(1e-6, rem_share))
+                p_shots = _sample_binomial(rem_shots, cond_share, rng)
+                p_sot = min(rem_sot, _sample_binomial(p_shots, p_sot_rate, rng))
+                rem_shots -= p_shots
+                rem_sot -= p_sot
+                rem_share = max(1e-6, rem_share - share)
                 player_stats[p_name] = (p_shots, p_sot)
 
         records.append(

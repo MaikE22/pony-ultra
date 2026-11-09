@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """
-Deterministic Lifecycle Hook Gate for PONY-ULTRA 3.1 (D:\\GOAL).
+Deterministic Lifecycle Hook Gate for PONY-ULTRA 3.2 (D:\\GOAL\\scripts\\hook_gate.py).
 Integrates:
-- Evanyuan-builder/temporal-core: Injects exact UTC timestamp into SessionStart.
-- rtk-ai/rtk & JuliusBrussee/caveman: Enforces ultra-compact token hygiene.
-- SessionStart: Injects active Hypergraph stats & top learned Instincts into the session.
-- PreToolUse: Blocks destructive shell commands or heavy CPU/GPU processes.
+- SessionStart: Injects Temporal-Core UTC timestamp, SQLite Hypergraph stats, active Instincts,
+  and confirms RTK + Graphify + pony-ultra-mcp status.
+- PreToolUse (run_command | write_file):
+  * Blocks destructive shell commands.
+  * Validates `input_bundle.json` BEFORE disk write: blocks forbidden periods (1T/2T/HT-FT),
+    invalid category IDs outside 01..40, or malformed JSON.
+- Zero wasted PostToolUse process spawns.
 """
 import json
 import sqlite3
@@ -14,6 +17,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
 DB_PATH = BASE_DIR / "memory" / "pony_hypergraph.sqlite"
 
 
@@ -29,9 +35,13 @@ def read_stdin_json() -> dict:
 
 def get_instincts_summary() -> str:
     now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    rtk_ok = Path(r"C:\Users\Jazmin\.local\bin\rtk.exe").exists()
+    graphify_ok = Path(r"C:\Users\Jazmin\.local\bin\graphify.exe").exists()
+    tools_tag = f"RTK={'ON' if rtk_ok else 'OFF'} | Graphify={'ON' if graphify_ok else 'OFF'} | MCP=pony-ultra-mcp+graphify-mcp"
+
     if not DB_PATH.exists():
         return (
-            f"PONY-ULTRA 3.1 Hypergraph listo | UTC: {now_utc} | "
+            f"PONY-ULTRA 3.2 Hypergraph listo | UTC: {now_utc} | {tools_tag} | "
             "Escribe 'Equipo A vs Equipo B' para iniciar Fases 0-7."
         )
     try:
@@ -53,12 +63,12 @@ def get_instincts_summary() -> str:
             [f"[{k} ({c:.2f})]: {r}" for k, r, c in instincts]
         ) if instincts else "Sin instintos adicionales aún."
         return (
-            f"PONY-ULTRA 3.1 Activo en D:\\GOAL | UTC: {now_utc} | Corridas: {runs_count} | "
+            f"PONY-ULTRA 3.2 Activo en D:\\GOAL | UTC: {now_utc} | {tools_tag} | Corridas: {runs_count} | "
             f"Grafo: {nodes_count} nodos, {edges_count} aristas causales | "
             f"Instintos activos: {inst_str}"
         )
     except Exception as exc:
-        return f"PONY-ULTRA 3.1 Activo en D:\\GOAL | UTC: {now_utc} (DB status: {exc})"
+        return f"PONY-ULTRA 3.2 Activo en D:\\GOAL | UTC: {now_utc} (DB status: {exc})"
 
 
 def handle_session_start() -> None:
@@ -69,11 +79,11 @@ def handle_session_start() -> None:
             {
                 "systemMessage": {
                     "systemMessage": (
-                        f"[AUTO-INJECT PONY-ULTRA 3.1] {summary}\n"
+                        f"[AUTO-INJECT PONY-ULTRA 3.2] {summary}\n"
                         "REGLA DE EJECUCIÓN INMEDIATA: Cuando el usuario indique un partido "
                         "(ej. 'Equipo A vs Equipo B'), ejecuta automáticamente Fases 0-7 sin pedir "
                         "confirmación previa. Usa la salida RTK Compact Digest de cli.py run-pipeline "
-                        "para evitar lecturas redundantes de JSON extensos."
+                        "(o pony_run_pipeline MCP) para evitar lecturas redundantes de JSON extensos."
                     )
                 }
             }
@@ -82,47 +92,81 @@ def handle_session_start() -> None:
     print(json.dumps(out))
 
 
+def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
+    try:
+        bundle = json.loads(raw_content)
+    except Exception as exc:
+        return False, f"input_bundle.json contiene JSON inválido: {exc}"
+
+    from pony_engine.catalog_40 import CATALOG_BY_ID, FORBIDDEN_MARKET_KEYWORDS, is_period_allowed
+
+    for req_key in ("fixture_id", "home_params", "away_params", "offers"):
+        if req_key not in bundle:
+            return False, f"input_bundle.json omite la clave obligatoria '{req_key}'."
+
+    for idx, offer in enumerate(bundle.get("offers", [])):
+        sel_key = str(offer.get("selection_key", f"offer_{idx}"))
+        cat_id = str(offer.get("category_id", "")).zfill(2)
+        period = str(offer.get("settlement_period", "FT_90"))
+        if cat_id not in CATALOG_BY_ID:
+            return False, f"Oferta '{sel_key}' usa category_id='{cat_id}' fuera del catálogo canónico 01..40."
+        if not is_period_allowed(period) or any(k in sel_key.lower() for k in FORBIDDEN_MARKET_KEYWORDS):
+            return False, f"Oferta '{sel_key}' viola la invariante FT_90 (periodo='{period}'). Prohibidos mercados 1T/2T/HT-FT."
+    return True, "OK"
+
+
 def handle_pre_tool() -> None:
     payload = read_stdin_json()
     tool_call = payload.get("toolCall", {})
+    tool_name = str(tool_call.get("name", "")).lower()
     args = tool_call.get("args", {})
-    cmd = str(args.get("CommandLine", "")).lower()
 
-    forbidden_patterns = [
-        "rm -rf /",
-        "format d:",
-        "format c:",
-        "del /f /s /q c:\\",
-        "del /f /s /q d:\\goal\\memory",
-    ]
-    for pat in forbidden_patterns:
-        if pat in cmd:
-            print(
-                json.dumps(
-                    {
-                        "decision": "deny",
-                        "reason": f"Bloqueado por guardia de seguridad PONY-ULTRA 3.1: comando destructivo detectado ({pat}).",
-                    }
+    if tool_name == "run_command":
+        cmd = str(args.get("CommandLine", "")).lower()
+        forbidden_patterns = [
+            "rm -rf /",
+            "format d:",
+            "format c:",
+            "del /f /s /q c:\\",
+            "del /f /s /q d:\\goal\\memory",
+        ]
+        for pat in forbidden_patterns:
+            if pat in cmd:
+                print(
+                    json.dumps(
+                        {
+                            "decision": "deny",
+                            "reason": f"Bloqueado por guardia de seguridad PONY-ULTRA 3.2: comando destructivo detectado ({pat}).",
+                        }
+                    )
                 )
-            )
-            return
+                return
+
+    elif tool_name == "write_file":
+        target_path = str(args.get("Path", "")).replace("/", "\\").lower()
+        if target_path.endswith("input_bundle.json"):
+            content = str(args.get("Content", ""))
+            ok, msg = _validate_input_bundle_content(content)
+            if not ok:
+                print(
+                    json.dumps(
+                        {
+                            "decision": "deny",
+                            "reason": f"Bloqueado por PreToolUse Gate PONY-ULTRA 3.2: {msg}",
+                        }
+                    )
+                )
+                return
 
     print(json.dumps({"decision": "allow"}))
 
 
-def handle_post_tool() -> None:
-    _ = read_stdin_json()
-    print(json.dumps({}))
-
-
 def main() -> None:
-    mode = sys.argv[1] if len(sys.argv) > 1 else "post-tool"
+    mode = sys.argv[1] if len(sys.argv) > 1 else "pre-tool"
     if mode == "session-start":
         handle_session_start()
-    elif mode == "pre-tool":
-        handle_pre_tool()
     else:
-        handle_post_tool()
+        handle_pre_tool()
 
 
 if __name__ == "__main__":
