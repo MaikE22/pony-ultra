@@ -255,6 +255,11 @@ class PonyHypergraphDB:
                     active INTEGER NOT NULL DEFAULT 1,
                     updated_at_utc TEXT NOT NULL
                 );
+
+                CREATE INDEX IF NOT EXISTS idx_nodes_fixture ON nodes(fixture_id);
+                CREATE INDEX IF NOT EXISTS idx_edges_fixture_run ON causal_edges(fixture_id, run_id);
+                CREATE INDEX IF NOT EXISTS idx_predictions_run ON predictions(run_id);
+                CREATE INDEX IF NOT EXISTS idx_comparisons_run ON comparisons(run_id);
                 """
             )
             self._seed_foundational_instincts(conn)
@@ -610,19 +615,34 @@ class PonyHypergraphDB:
 
     def compute_market_graph_support(self, fixture_id: str, run_id: str) -> Dict[str, Dict[str, Any]]:
         """
-        Graph -> Selector bridge (Graphify + Causal-Memory + xT 2-hop flow).
+        Graph -> Selector bridge v3.3 (Graphify + Causal-Memory + xT 2-hop flow + Instinct 06):
         For every target node (markets included) computes:
           direct_pos  = sum(w * epistemic_factor) over incoming caused/enabled/supports edges
           direct_neg  = sum(w * epistemic_factor) over incoming prevented/contradicts edges
           two_hop     = 0.5 * sum(w_uv * min(1, upstream_pos(u) / 2)) — support flowing through bridge nodes
           raw         = direct_pos + two_hop - direct_neg
-          graph_support = logistic(1.2 * raw) in (0, 1)
+          graph_support = clamp(0.55 + 0.43 * tanh(0.85 * raw), 0.05, 0.98) if raw >= 0
+                          else clamp(0.55 * exp(1.15 * raw), 0.05, 0.55)
+        Also detects if the graph contains an active shot-blocking duel node so `selector_k.py`
+        can apply `inst_06_blocked_shots_split` (+boost to 07/08/11-17, -penalty to 18-24).
         """
         with self._connect() as conn:
+            nodes = conn.execute(
+                "SELECT node_id, node_type, label FROM nodes WHERE fixture_id = ?",
+                (fixture_id,),
+            ).fetchall()
             edges = conn.execute(
                 "SELECT source_node_id, target_node_id, weight, polarity, epistemic_tag FROM causal_edges WHERE fixture_id = ? AND run_id = ?",
                 (fixture_id, run_id),
             ).fetchall()
+
+        has_shot_block_duel = False
+        for n in nodes:
+            nid_u = str(n["node_id"]).upper()
+            lbl_u = str(n["label"]).upper()
+            if "BLOCK" in nid_u or "BLOQUE" in lbl_u:
+                has_shot_block_duel = True
+                break
 
         in_pos: Dict[str, float] = {}
         in_neg: Dict[str, float] = {}
@@ -639,14 +659,20 @@ class PonyHypergraphDB:
             else:
                 in_neg[v] = in_neg.get(v, 0.0) + w
 
-        support: Dict[str, Dict[str, Any]] = {}
+        support: Dict[str, Dict[str, Any]] = {
+            "__meta__": {"has_shot_block_duel": has_shot_block_duel, "total_edges": len(edges)}
+        }
         for v, count in n_edges.items():
             pos = in_pos.get(v, 0.0)
             neg = in_neg.get(v, 0.0)
             two_hop = 0.5 * sum(w * min(1.0, in_pos.get(u, 0.0) / 2.0) for u, w in incoming_pos_edges.get(v, []))
             raw = pos + two_hop - neg
+            if raw >= 0.0:
+                g_sup = min(0.98, max(0.05, 0.55 + 0.43 * math.tanh(0.85 * raw)))
+            else:
+                g_sup = min(0.55, max(0.05, 0.55 * math.exp(1.15 * raw)))
             support[v] = {
-                "graph_support": round(1.0 / (1.0 + math.exp(-1.2 * raw)), 4),
+                "graph_support": round(g_sup, 4),
                 "direct_pos": round(pos, 4),
                 "direct_neg": round(neg, 4),
                 "two_hop_flow": round(two_hop, 4),
@@ -655,10 +681,16 @@ class PonyHypergraphDB:
             }
         return support
 
-    def export_graphify_json(self, fixture_id: str, run_id: str, out_path: Path) -> Dict[str, int]:
+    def export_graphify_json(
+        self,
+        fixture_id: str,
+        run_id: str,
+        out_path: Path,
+        extra_out_paths: Optional[List[Path]] = None,
+    ) -> Dict[str, int]:
         """
-        Exports the run's causal hypergraph in Graphify-Labs/graphify node-link format so that
-        `graphify explain/path/query --graph <out_path>` and `graphify-mcp <out_path>` work on the match graph.
+        Exports the run's causal hypergraph in Graphify-Labs/graphify node-link format in a single DB query.
+        Writes to `out_path` and any `extra_out_paths`.
         """
         with self._connect() as conn:
             nodes = conn.execute(
@@ -712,10 +744,34 @@ class PonyHypergraphDB:
                 }
             )
         payload = {"directed": True, "multigraph": False, "graph": {"fixture_id": fixture_id, "run_id": run_id}, "nodes": g_nodes, "links": g_links}
-        out_path = Path(out_path)
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+        serialized = json.dumps(payload, indent=2, ensure_ascii=False)
+        for p in [Path(out_path)] + [Path(x) for x in (extra_out_paths or [])]:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(serialized, encoding="utf-8")
         return {"nodes": len(g_nodes), "links": len(g_links)}
+
+    def explain_node(self, fixture_id: str, node_id: str, run_id: Optional[str] = None) -> Dict[str, Any]:
+        """Returns node metadata plus all incoming and outgoing causal edges."""
+        with self._connect() as conn:
+            node_row = conn.execute(
+                "SELECT node_id, node_type, label, epistemic_tag, payload_json FROM nodes WHERE fixture_id = ? AND node_id = ?",
+                (fixture_id, node_id),
+            ).fetchone()
+            if run_id:
+                edges = conn.execute(
+                    "SELECT source_node_id, target_node_id, relation, weight, polarity, epistemic_tag, mechanism_why, counter_hypothesis FROM causal_edges WHERE fixture_id = ? AND run_id = ? AND (source_node_id = ? OR target_node_id = ?)",
+                    (fixture_id, run_id, node_id, node_id),
+                ).fetchall()
+            else:
+                edges = conn.execute(
+                    "SELECT source_node_id, target_node_id, relation, weight, polarity, epistemic_tag, mechanism_why, counter_hypothesis FROM causal_edges WHERE fixture_id = ? AND (source_node_id = ? OR target_node_id = ?)",
+                    (fixture_id, node_id, node_id),
+                ).fetchall()
+        return {
+            "node": dict(node_row) if node_row else {"node_id": node_id, "status": "IMPLICIT_OR_MARKET_NODE"},
+            "incoming": [dict(e) for e in edges if e["target_node_id"] == node_id],
+            "outgoing": [dict(e) for e in edges if e["source_node_id"] == node_id],
+        }
 
     def persist_run_outputs(
         self,

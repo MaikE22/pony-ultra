@@ -339,7 +339,7 @@ class TestPonyUltraEngineV31(unittest.TestCase):
         digest = format_rtk_compact_digest(sample_receipt)
         lines = digest.strip().splitlines()
         self.assertLessEqual(len(lines), 40)
-        self.assertIn("RTK COMPACT DIGEST | PONY-ULTRA 3.2", digest)
+        self.assertIn("RTK COMPACT DIGEST | PONY-ULTRA 3.3", digest)
         self.assertIn("BT_CR=0.0", digest)
 
     def test_level_8_graph_to_selector_bridge_and_graphify_export(self) -> None:
@@ -420,6 +420,39 @@ class TestPonyUltraEngineV31(unittest.TestCase):
 
         t_res = handle_tool_call("pony_temporal_check", {"as_of_utc": "2026-11-09T13:30:00Z", "kickoff_utc": "2026-11-09T14:30:00Z"})
         self.assertEqual(t_res["temporal_regime"], "OFFICIAL_XI_WINDOW")
+
+    def test_level_10_v33_graph_orphan_phi_collinearity_and_2phase_sim(self) -> None:
+        from pony_engine.simulator_ft90 import apply_causal_graph_to_params
+
+        home = TeamParams(name="Koln", expected_goals=1.35, expected_corners=6.0, opponent_block_rate=0.25)
+        away = TeamParams(name="Leipzig", expected_goals=1.95, expected_corners=5.8, opponent_block_rate=0.22)
+        nodes = [
+            {"node_id": "N_ORBAN_LUKEBA_SHOT_BLOCK", "node_type": "TACTICAL_DUEL", "label": "Bloqueo Orban/Lukeba"},
+            {"node_id": "N_TACTIC_WIDE_FUNNEL_CORNERS", "node_type": "TACTICAL_MECHANISM", "label": "Embudo exterior"},
+            {"node_id": "N_RBL_AWAY_FRAGILITY", "node_type": "CONTEXT_RISK", "label": "Leipzig fatiga visitante"},
+        ]
+        mod_res = apply_causal_graph_to_params(home, away, nodes, [])
+        self.assertEqual(mod_res["applied_count"], 3)
+        self.assertGreater(home.opponent_block_rate, 0.25)
+        self.assertGreater(home.expected_corners, 6.0)
+        self.assertLess(away.expected_goals, 1.95)
+
+    def test_level_11_vendor_only_high_star_repos(self) -> None:
+        vendor_dir = Path(r"D:\GOAL\vendor")
+        allowed_1000plus = {
+            "Agent-Reach",
+            "caveman",
+            "codegraph",
+            "Continuous-Claude-v3",
+            "graphify",
+            "i-have-adhd",
+            "ponytail",
+            "rtk",
+            "skills",
+            "superpowers",
+        }
+        actual_dirs = {d.name for d in vendor_dir.iterdir() if d.is_dir()}
+        self.assertEqual(actual_dirs, allowed_1000plus)
 
 
 if __name__ == "__main__":

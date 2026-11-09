@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """
-Deterministic Lifecycle Hook Gate for PONY-ULTRA 3.2 (D:\\GOAL\\scripts\\hook_gate.py).
+Deterministic Lifecycle Hook Gate for PONY-ULTRA 3.3 (D:\\GOAL\\scripts\\hook_gate.py).
 Integrates:
 - SessionStart: Injects Temporal-Core UTC timestamp, SQLite Hypergraph stats, active Instincts,
   and confirms RTK + Graphify + pony-ultra-mcp status.
-- PreToolUse (run_command | write_file):
+- PreToolUse (run_command | write_file | edit_file):
   * Blocks destructive shell commands.
-  * Validates `input_bundle.json` BEFORE disk write: blocks forbidden periods (1T/2T/HT-FT),
-    invalid category IDs outside 01..40, or malformed JSON.
+  * Validates `input_bundle.json` BEFORE disk write/edit: blocks forbidden periods (1T/2T/HT-FT),
+    invalid category IDs outside 01..40, missing player_profiles for Categories 17/24, or malformed JSON.
 - Zero wasted PostToolUse process spawns.
 """
 import json
@@ -41,7 +41,7 @@ def get_instincts_summary() -> str:
 
     if not DB_PATH.exists():
         return (
-            f"PONY-ULTRA 3.2 Hypergraph listo | UTC: {now_utc} | {tools_tag} | "
+            f"PONY-ULTRA 3.3 Hypergraph listo | UTC: {now_utc} | {tools_tag} | "
             "Escribe 'Equipo A vs Equipo B' para iniciar Fases 0-7."
         )
     try:
@@ -63,12 +63,12 @@ def get_instincts_summary() -> str:
             [f"[{k} ({c:.2f})]: {r}" for k, r, c in instincts]
         ) if instincts else "Sin instintos adicionales aún."
         return (
-            f"PONY-ULTRA 3.2 Activo en D:\\GOAL | UTC: {now_utc} | {tools_tag} | Corridas: {runs_count} | "
+            f"PONY-ULTRA 3.3 Activo en D:\\GOAL | UTC: {now_utc} | {tools_tag} | Corridas: {runs_count} | "
             f"Grafo: {nodes_count} nodos, {edges_count} aristas causales | "
             f"Instintos activos: {inst_str}"
         )
     except Exception as exc:
-        return f"PONY-ULTRA 3.2 Activo en D:\\GOAL | UTC: {now_utc} (DB status: {exc})"
+        return f"PONY-ULTRA 3.3 Activo en D:\\GOAL | UTC: {now_utc} (DB status: {exc})"
 
 
 def handle_session_start() -> None:
@@ -79,7 +79,7 @@ def handle_session_start() -> None:
             {
                 "systemMessage": {
                     "systemMessage": (
-                        f"[AUTO-INJECT PONY-ULTRA 3.2] {summary}\n"
+                        f"[AUTO-INJECT PONY-ULTRA 3.3] {summary}\n"
                         "REGLA DE EJECUCIÓN INMEDIATA: Cuando el usuario indique un partido "
                         "(ej. 'Equipo A vs Equipo B'), ejecuta automáticamente Fases 0-7 sin pedir "
                         "confirmación previa. Usa la salida RTK Compact Digest de cli.py run-pipeline "
@@ -104,14 +104,21 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
         if req_key not in bundle:
             return False, f"input_bundle.json omite la clave obligatoria '{req_key}'."
 
+    h_profiles = set((bundle.get("home_params") or {}).get("player_profiles", {}).keys())
+    a_profiles = set((bundle.get("away_params") or {}).get("player_profiles", {}).keys())
+    all_profiles = h_profiles | a_profiles
+
     for idx, offer in enumerate(bundle.get("offers", [])):
         sel_key = str(offer.get("selection_key", f"offer_{idx}"))
         cat_id = str(offer.get("category_id", "")).zfill(2)
         period = str(offer.get("settlement_period", "FT_90"))
+        target = str(offer.get("target", ""))
         if cat_id not in CATALOG_BY_ID:
             return False, f"Oferta '{sel_key}' usa category_id='{cat_id}' fuera del catálogo canónico 01..40."
         if not is_period_allowed(period) or any(k in sel_key.lower() for k in FORBIDDEN_MARKET_KEYWORDS):
             return False, f"Oferta '{sel_key}' viola la invariante FT_90 (periodo='{period}'). Prohibidos mercados 1T/2T/HT-FT."
+        if cat_id in ("17", "24") and all_profiles and target not in all_profiles:
+            return False, f"Oferta de jugador '{sel_key}' apunta a target='{target}' no declarado en player_profiles."
     return True, "OK"
 
 
@@ -136,7 +143,7 @@ def handle_pre_tool() -> None:
                     json.dumps(
                         {
                             "decision": "deny",
-                            "reason": f"Bloqueado por guardia de seguridad PONY-ULTRA 3.2: comando destructivo detectado ({pat}).",
+                            "reason": f"Bloqueado por guardia de seguridad PONY-ULTRA 3.3: comando destructivo detectado ({pat}).",
                         }
                     )
                 )
@@ -152,11 +159,29 @@ def handle_pre_tool() -> None:
                     json.dumps(
                         {
                             "decision": "deny",
-                            "reason": f"Bloqueado por PreToolUse Gate PONY-ULTRA 3.2: {msg}",
+                            "reason": f"Bloqueado por PreToolUse Gate PONY-ULTRA 3.3: {msg}",
                         }
                     )
                 )
                 return
+
+    elif tool_name == "edit_file":
+        target_path = str(args.get("Path", "")).replace("/", "\\").lower()
+        if target_path.endswith("input_bundle.json"):
+            replacement = str(args.get("Replacement", "")).lower()
+            from pony_engine.catalog_40 import FORBIDDEN_MARKET_KEYWORDS
+
+            for kw in FORBIDDEN_MARKET_KEYWORDS:
+                if f'"{kw}"' in replacement or f"_{kw}_" in replacement:
+                    print(
+                        json.dumps(
+                            {
+                                "decision": "deny",
+                                "reason": f"Bloqueado por PreToolUse Gate PONY-ULTRA 3.3: edición en input_bundle.json introduce término prohibido no-FT_90 ({kw}).",
+                            }
+                        )
+                    )
+                    return
 
     print(json.dumps({"decision": "allow"}))
 

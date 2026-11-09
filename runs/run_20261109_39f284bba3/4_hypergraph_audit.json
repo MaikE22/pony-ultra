@@ -98,8 +98,12 @@
     }
   ],
   "market_graph_support": {
+    "__meta__": {
+      "has_shot_block_duel": true,
+      "total_edges": 16
+    },
     "N_PLAYER_EL_MALA": {
-      "graph_support": 0.7555,
+      "graph_support": 0.8353,
       "direct_pos": 0.94,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
@@ -107,7 +111,7 @@
       "n_edges": 1
     },
     "mkt_17_player_shots_elmala_over_2.5": {
-      "graph_support": 0.8034,
+      "graph_support": 0.877,
       "direct_pos": 0.95,
       "direct_neg": 0.0,
       "two_hop_flow": 0.2232,
@@ -115,7 +119,7 @@
       "n_edges": 1
     },
     "mkt_16_shots_total_alt_over_24.5": {
-      "graph_support": 0.939,
+      "graph_support": 0.9625,
       "direct_pos": 1.85,
       "direct_neg": 0.0,
       "two_hop_flow": 0.4278,
@@ -123,7 +127,7 @@
       "n_edges": 2
     },
     "N_PLAYER_NUSA": {
-      "graph_support": 0.7488,
+      "graph_support": 0.8291,
       "direct_pos": 0.91,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
@@ -131,7 +135,7 @@
       "n_edges": 1
     },
     "N_TACTIC_WIDE_FUNNEL_CORNERS": {
-      "graph_support": 0.9758,
+      "graph_support": 0.9754,
       "direct_pos": 2.67,
       "direct_neg": 0.0,
       "two_hop_flow": 0.4093,
@@ -139,7 +143,7 @@
       "n_edges": 3
     },
     "mkt_07_corners_over_9.5": {
-      "graph_support": 0.9367,
+      "graph_support": 0.9615,
       "direct_pos": 1.78,
       "direct_neg": 0.0,
       "two_hop_flow": 0.465,
@@ -147,7 +151,7 @@
       "n_edges": 2
     },
     "mkt_24_player_sot_elmala_over_0.5": {
-      "graph_support": 0.5616,
+      "graph_support": 0.6246,
       "direct_pos": 0.75,
       "direct_neg": 0.72,
       "two_hop_flow": 0.1762,
@@ -155,7 +159,7 @@
       "n_edges": 2
     },
     "mkt_01_1x2_away": {
-      "graph_support": 0.47,
+      "graph_support": 0.4903,
       "direct_pos": 0.78,
       "direct_neg": 0.88,
       "two_hop_flow": 0.0,
@@ -163,13 +167,22 @@
       "n_edges": 2
     },
     "mkt_17_player_shots_baumgartner_over_2.5": {
-      "graph_support": 0.4197,
+      "graph_support": 0.4032,
       "direct_pos": 0.65,
       "direct_neg": 0.92,
       "two_hop_flow": 0.0,
       "raw_signal": -0.27,
       "n_edges": 2
     }
+  },
+  "graph_param_modulations": {
+    "applied_count": 3,
+    "modulations": [
+      "Graph node 'N_TACTIC_WIDE_FUNNEL_CORNERS' -> corners boost (6.2,5.9) -> (6.386,6.077)",
+      "Graph node 'N_ORBAN_LUKEBA_SHOT_BLOCK' -> home.opponent_block_rate 0.25 -> 0.307",
+      "Graph node 'N_RBL_AWAY_FRAGILITY' (inst_04_multicomp_rest) -> away.expected_goals 1.85 -> 1.779, away.xi_uncertainty=0.085"
+    ],
+    "nodes_inspected": 15
   },
   "graphify_export": {
     "nodes": 17,

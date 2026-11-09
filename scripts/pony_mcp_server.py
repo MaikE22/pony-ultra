@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-PONY-ULTRA 3.2 Native Stdio MCP Server (D:\\GOAL\\scripts\\pony_mcp_server.py).
+PONY-ULTRA 3.3 Native Stdio MCP Server (D:\\GOAL\\scripts\\pony_mcp_server.py).
 Implements the Model Context Protocol (JSON-RPC 2.0 over stdio) using Python stdlib only.
 Exposes 6 deterministic tools connected directly to D:\\GOAL\\pony_engine:
 1. pony_init_run
@@ -10,7 +10,6 @@ Exposes 6 deterministic tools connected directly to D:\\GOAL\\pony_engine:
 5. pony_temporal_check
 6. pony_post_mortem
 """
-import hashlib
 import json
 import sys
 from datetime import datetime, timezone
@@ -24,26 +23,16 @@ if str(BASE_DIR) not in sys.path:
 from pony_engine.catalog_40 import (
     CATALOG_BY_ID,
     FORBIDDEN_MARKET_KEYWORDS,
-    build_default_40_inventory_status,
-    get_settlement_definition,
     is_period_allowed,
-    validate_catalog_exact_40,
 )
-from pony_engine.cli import format_rtk_compact_digest
 from pony_engine.hypergraph_db import PonyHypergraphDB, compute_temporal_context
 from pony_engine.instinct_dream import record_post_mortem_and_dream
-from pony_engine.selector_k import evaluate_universal_eligibility, generate_comparisons_and_select_top3
-from pony_engine.simulator_ft90 import (
-    evaluate_offer_on_simulations,
-    simulate_fixture_ft90,
-    team_params_from_config,
-)
 
 
 TOOLS_SCHEMA: List[Dict[str, Any]] = [
     {
         "name": "pony_init_run",
-        "description": "Initialize a PONY-ULTRA 3.2 match run in SQLite Hypergraph with Temporal-Core regime and active Instincts.",
+        "description": "Initialize a PONY-ULTRA 3.3 match run in SQLite Hypergraph with Temporal-Core regime and active Instincts.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -59,7 +48,7 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
     },
     {
         "name": "pony_run_pipeline",
-        "description": "Run the complete deterministic PONY-ULTRA 3.2 FT_90 pipeline (Graphify + Dixon-Coles + 5,000 sims + Pareto 4D + Bradley-Terry MLE + K2 Certificate) and return the RTK Compact Digest.",
+        "description": "Run the complete deterministic PONY-ULTRA 3.3 FT_90 pipeline (Graphify + Causal Param Modulation + 2-Phase 45'+45' Sims + Pareto 4D + Bradley-Terry MLE + Phi/POPCNT + K2 Certificate) and return the RTK Compact Digest.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -71,19 +60,20 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
     },
     {
         "name": "pony_query_hypergraph",
-        "description": "Query the SQLite Causal Hypergraph for God Nodes, Sheaf contradictions, market graph support, recent runs, or active Instincts.",
+        "description": "Query the SQLite Causal Hypergraph for God Nodes, Sheaf contradictions, market graph support, node explanation (`explain_node`), recent runs, or active Instincts.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "fixture_id": {"type": "string", "description": "Fixture ID to inspect"},
                 "run_id": {"type": "string", "description": "Run ID to inspect"},
+                "node_id": {"type": "string", "description": "Optional specific node_id to explain incoming/outgoing causal edges"},
                 "top_k": {"type": "integer", "default": 5},
             },
         },
     },
     {
         "name": "pony_validate_bundle",
-        "description": "Validate an input_bundle.json against all PONY-ULTRA 3.2 invariants (40 canonical markets, FT_90 only, Nutmeg settlement rules, graph node/edge integrity).",
+        "description": "Validate an input_bundle.json against all PONY-ULTRA 3.3 invariants (40 canonical markets, FT_90 only, Nutmeg settlement rules, player_profiles integrity, and graph orphan detection).",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -127,6 +117,7 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
             errors.append(f"Missing required top-level key: '{req_key}'")
 
     node_ids = {n.get("node_id") for n in bundle.get("nodes", []) if isinstance(n, dict)}
+    edge_targets = set()
     for idx, edge in enumerate(bundle.get("causal_edges", [])):
         src = edge.get("source")
         tgt = edge.get("target")
@@ -134,15 +125,30 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
             warnings.append(f"Edge #{idx} source '{src}' not declared in nodes[]")
         if not tgt:
             errors.append(f"Edge #{idx} missing target")
+        else:
+            edge_targets.add(str(tgt))
 
+    h_profiles = set((bundle.get("home_params") or {}).get("player_profiles", {}).keys())
+    a_profiles = set((bundle.get("away_params") or {}).get("player_profiles", {}).keys())
+    all_profiles = h_profiles | a_profiles
+
+    orphan_offers: List[str] = []
     for idx, offer in enumerate(bundle.get("offers", [])):
-        sel_key = offer.get("selection_key", f"offer_{idx}")
+        sel_key = str(offer.get("selection_key", f"offer_{idx}"))
         cat_id = str(offer.get("category_id", "")).zfill(2)
-        period = offer.get("settlement_period", "FT_90")
+        period = str(offer.get("settlement_period", "FT_90"))
+        target = str(offer.get("target", ""))
         if cat_id not in CATALOG_BY_ID:
             errors.append(f"Offer '{sel_key}' has invalid category_id '{cat_id}' (must be 01..40)")
-        if not is_period_allowed(period) or any(k in str(sel_key).lower() for k in FORBIDDEN_MARKET_KEYWORDS):
+        if not is_period_allowed(period) or any(k in sel_key.lower() for k in FORBIDDEN_MARKET_KEYWORDS):
             errors.append(f"Offer '{sel_key}' violates FT_90 invariant (period='{period}')")
+        if cat_id in ("17", "24") and all_profiles and target not in all_profiles:
+            errors.append(f"Player offer '{sel_key}' references target '{target}' missing from player_profiles")
+        if edge_targets and sel_key not in edge_targets:
+            orphan_offers.append(sel_key)
+
+    if orphan_offers:
+        warnings.append(f"{len(orphan_offers)} offer(s) have 0 incoming causal_edges (will receive Graph Orphan penalty in K1): {orphan_offers[:6]}")
 
     return {
         "valid": len(errors) == 0,
@@ -151,6 +157,7 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
         "offers_count": len(bundle.get("offers", [])),
         "nodes_count": len(bundle.get("nodes", [])),
         "edges_count": len(bundle.get("causal_edges", [])),
+        "orphan_offers_count": len(orphan_offers),
     }
 
 
@@ -185,6 +192,7 @@ def handle_tool_call(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
     if name == "pony_query_hypergraph":
         fid = args.get("fixture_id")
         rid = args.get("run_id")
+        nid = args.get("node_id")
         top_k = int(args.get("top_k", 5))
         out: Dict[str, Any] = {
             "active_instincts": db.get_active_instincts(),
@@ -195,17 +203,18 @@ def handle_tool_call(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
         if fid and rid:
             out["sheaf_contradictions"] = db.detect_sheaf_contradictions(fid, rid)
             out["market_graph_support"] = db.compute_market_graph_support(fid, rid)
+        if fid and nid:
+            out["node_explanation"] = db.explain_node(fid, nid, run_id=rid)
         return out
 
     if name == "pony_run_pipeline":
         run_id = args["run_id"]
         run_dir = BASE_DIR / "runs" / run_id
         bundle_path = Path(args["input_bundle_path"]) if args.get("input_bundle_path") else (run_dir / "input_bundle.json")
-        # Delegate to cli.py cmd_run_pipeline logic via subprocess or direct call
         import argparse as _ap
-        from pony_engine.cli import cmd_run_pipeline
         import io
         from contextlib import redirect_stdout
+        from pony_engine.cli import cmd_run_pipeline
 
         buf = io.StringIO()
         ns = _ap.Namespace(run_id=run_id, input_bundle=str(bundle_path), full_json=False)
@@ -245,7 +254,6 @@ def main() -> None:
         method = req.get("method", "")
         req_id = req.get("id")
 
-        # Notifications have no id
         if req_id is None:
             continue
 
@@ -256,7 +264,7 @@ def main() -> None:
                 "result": {
                     "protocolVersion": "2024-11-05",
                     "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "pony-ultra-mcp", "version": "3.2.0"},
+                    "serverInfo": {"name": "pony-ultra-mcp", "version": "3.3.0"},
                 },
             }
         elif method == "tools/list":

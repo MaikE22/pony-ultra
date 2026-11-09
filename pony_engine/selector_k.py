@@ -1,7 +1,8 @@
 """
-Sistema K v3.1 — Elegibilidad Universal, Frontera de Pareto Multi-Objetivo,
-Torneo Bradley-Terry MLE con Auditoría de Consistencia (CR < 0.10),
-Matriz de Dependencias Conjuntas P(A ∧ B) y Certificado de Cobertura 100% K2.
+Sistema K v3.3 — Elegibilidad Universal Conectada al Grafo Causal (Penalización a Huérfanos + Instinto Bloqueos),
+Frontera de Pareto Multi-Objetivo Ortogonal 4D, Torneo Bradley-Terry MLE Calibrado (CR < 0.10),
+Filtro de Colinealidad por Correlación Pearson-Bernoulli Phi + Bitmask POPCNT O(1),
+Matriz de Dependencias Conjuntas P(A ^ B) y Certificado de Cobertura 100% K2.
 Integra:
 - coin-or/frontier & inity13/decisionmatrix-mcp (Multi-objective Pareto non-dominated screening)
 - JamalMansuri/fried-catfish & deliberative-calibration (Bradley-Terry MM/MLE tournament + Consistency Ratio)
@@ -15,22 +16,22 @@ from .catalog_40 import CATALOG_BY_ID, get_settlement_definition, is_period_allo
 
 def _pareto_dominates(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     """
-    Returns True if candidate A Pareto-dominates candidate B across the 4 structural axes:
-    1. ci_95_low (higher is better)
-    2. probability (higher is better)
-    3. tactical_support_score (higher is better)
-    4. stress_test_survival - frustration_penalty (higher is better)
+    Returns True if candidate A Pareto-dominates candidate B across the 4 orthogonal structural axes:
+    1. ci_95_low (lower confidence bound of probability incorporating XI & sample uncertainty)
+    2. tactical_support_score (causal graph + 2-hop flow + tactical verification)
+    3. tail_safety (z-buffer safety distance between E[stat] and threshold line)
+    4. stress_test_survival - frustration_penalty (endogenous adverse-script survival minus Sheaf conflict)
     """
     axes_a = (
         a["ci_95_low"],
-        a["probability"],
         a["tactical_support_score"],
+        a.get("tail_safety", 0.70),
         a["stress_test_survival"] - a["frustration_penalty"],
     )
     axes_b = (
         b["ci_95_low"],
-        b["probability"],
         b["tactical_support_score"],
+        b.get("tail_safety", 0.70),
         b["stress_test_survival"] - b["frustration_penalty"],
     )
     at_least_as_good = all(xa >= xb - 1e-9 for xa, xb in zip(axes_a, axes_b))
@@ -64,6 +65,8 @@ def fit_bradley_terry_mle(
     Runs an iterative Zermelo / Hunter MM algorithm to compute Maximum Likelihood
     Bradley-Terry strengths pi_i > 0 from pairwise multi-criteria comparisons,
     plus a transitivity Consistency Ratio (CR).
+    Eliminates double-counting of tactical_support_score so probability, CI_95_low,
+    tail_safety, and causal graph support are balanced accurately.
     """
     m = len(candidates)
     if m == 0:
@@ -78,11 +81,13 @@ def fit_bradley_terry_mle(
             a = candidates[i]
             b = candidates[j]
             delta = (
-                4.5 * (a["universal_robustness_score"] - b["universal_robustness_score"])
-                + 2.5 * (a["ci_95_low"] - b["ci_95_low"])
-                + 1.5 * (a["tactical_support_score"] - b["tactical_support_score"])
-                + 1.0 * (a["stress_test_survival"] - b["stress_test_survival"])
-                - 2.0 * (a["frustration_penalty"] - b["frustration_penalty"])
+                3.8 * (a["universal_robustness_score"] - b["universal_robustness_score"])
+                + 2.4 * (a["ci_95_low"] - b["ci_95_low"])
+                + 1.6 * (a["probability"] - b["probability"])
+                + 1.0 * (a.get("tail_safety", 0.70) - b.get("tail_safety", 0.70))
+                + 0.9 * (a["tactical_support_score"] - b["tactical_support_score"])
+                + 0.8 * (a["stress_test_survival"] - b["stress_test_survival"])
+                - 2.2 * (a["frustration_penalty"] - b["frustration_penalty"])
             )
             # Logistic link function for pairwise tournament win rate
             p_ij = 1.0 / (1.0 + math.exp(-max(-20.0, min(20.0, delta * 12.0))))
@@ -118,6 +123,52 @@ def fit_bradley_terry_mle(
     return bt_map, round(cr, 4)
 
 
+def _compute_joint_stats(
+    cand_a: Dict[str, Any],
+    cand_b: Dict[str, Any],
+) -> Optional[Dict[str, float]]:
+    """
+    Computes joint probability P(A ^ B), conditional probability P(B | A),
+    independence lift, and Pearson-Bernoulli correlation phi(A, B) in O(1)
+    via integer bitmask POPCNT (`bit_count()`), falling back to `hit_vector` if needed.
+    """
+    p_a = float(cand_a["probability"])
+    p_b = float(cand_b["probability"])
+    mask_a = cand_a.get("hit_mask")
+    mask_b = cand_b.get("hit_mask")
+    n_sims = int(cand_a.get("n_sims", 0))
+
+    joint_hits: Optional[int] = None
+    if isinstance(mask_a, int) and isinstance(mask_b, int) and n_sims > 0:
+        joint_hits = (mask_a & mask_b).bit_count()
+    else:
+        vec_a = cand_a.get("hit_vector", [])
+        vec_b = cand_b.get("hit_vector", [])
+        if vec_a and vec_b and len(vec_a) == len(vec_b):
+            n_sims = len(vec_a)
+            joint_hits = sum(1 for va, vb in zip(vec_a, vec_b) if va == 1 and vb == 1)
+
+    if joint_hits is None or n_sims <= 0:
+        return None
+
+    p_ab = joint_hits / n_sims
+    indep_p = p_a * p_b
+    lift = p_ab / max(indep_p, 1e-9)
+    p_b_given_a = p_ab / max(p_a, 1e-9)
+    denom_phi = math.sqrt(max(1e-12, p_a * (1.0 - p_a) * p_b * (1.0 - p_b)))
+    phi = (p_ab - indep_p) / denom_phi
+
+    return {
+        "p_a": p_a,
+        "p_b": p_b,
+        "p_ab": p_ab,
+        "p_b_given_a": p_b_given_a,
+        "indep_p": indep_p,
+        "lift": lift,
+        "phi": phi,
+    }
+
+
 def evaluate_universal_eligibility(
     offers: List[Dict[str, Any]],
     evaluated_sim_map: Dict[str, Dict[str, Any]],
@@ -125,14 +176,21 @@ def evaluate_universal_eligibility(
     graph_support_by_node: Optional[Dict[str, Dict[str, Any]]] = None,
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     """
-    Sistema K1 v3.2: Todo elemento del inventario J recibe evaluación universal.
-    Conecta el Grafo Causal (Graphify + Causal-Memory + xT 2-hop flow) directamente al
-    `tactical_support_score` de cada candidata y aplica la regla Nutmeg.
+    Sistema K1 v3.3: Todo elemento del inventario J recibe evaluación universal.
+    - Conecta el Grafo Causal (Graphify + Causal-Memory + xT 2-hop flow) al `tactical_support_score`.
+    - Penaliza huérfanos del grafo (`n_edges == 0`) para que ninguna línea sin respaldo causal
+      supere artificialmente a mercados respaldados por cadenas causales verificadas.
+    - Aplica `inst_06_blocked_shots_split` cuando existen duelos de bloqueo de tiros en el grafo:
+      bonifica Remates Totales / Córners y penaliza SOT (donde tiros bloqueados no cuentan según Opta).
+    - Integra `computed_stress_survival` endógeno y `tail_safety` (z-buffer).
     """
     eligible: List[Dict[str, Any]] = []
     rejected: List[Dict[str, Any]] = []
     seen_canonical_keys = set()
     graph_map = graph_support_by_node or {}
+    meta_info = graph_map.get("__meta__", {}) if isinstance(graph_map, dict) else {}
+    has_shot_block_duel = bool(meta_info.get("has_shot_block_duel", False))
+    has_active_graph = any(k != "__meta__" for k in graph_map.keys())
 
     for offer in offers:
         sel_key = offer.get("selection_key", "")
@@ -174,26 +232,55 @@ def evaluate_universal_eligibility(
         else:
             frustration_penalty = 0.0
 
-        prob = sim_res["probability"]
-        ci_low = sim_res["ci_95_low"]
+        prob = float(sim_res["probability"])
+        ci_low = float(sim_res["ci_95_low"])
+        tail_safety = float(sim_res.get("tail_safety", 0.70))
         raw_tactical_support = float(offer.get("tactical_support_score", 0.70))
         g_info = graph_map.get(sel_key)
+
         if g_info and g_info.get("n_edges", 0) > 0:
             graph_causal_support = float(g_info["graph_support"])
             two_hop_flow = float(g_info.get("two_hop_flow", 0.0))
-            tactical_support = 0.50 * raw_tactical_support + 0.50 * graph_causal_support
+            tactical_support = min(
+                0.98,
+                0.50 * raw_tactical_support
+                + 0.50 * graph_causal_support
+                + min(0.04, 0.12 * two_hop_flow),
+            )
+            graph_orphan = False
+        elif has_active_graph:
+            # Penalize orphan candidates that lack explicit causal edges when a fixture graph is active
+            graph_causal_support = 0.55
+            two_hop_flow = 0.0
+            tactical_support = min(raw_tactical_support, 0.76) * 0.65 + 0.35 * 0.55
+            graph_orphan = True
         else:
             graph_causal_support = round(raw_tactical_support, 4)
             two_hop_flow = 0.0
             tactical_support = raw_tactical_support
-        stress_robustness = float(offer.get("stress_test_survival", 0.75))
+            graph_orphan = False
+
+        # Apply inst_06_blocked_shots_split when tactical block/funnel duel is present in the graph
+        direction = str(offer.get("direction", "OVER")).upper()
+        if has_shot_block_duel and direction == "OVER":
+            if cat_id in {"07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17"}:
+                tactical_support = min(0.98, tactical_support + 0.025)
+            elif cat_id in {"18", "19", "20", "21", "22", "23", "24"}:
+                tactical_support = max(0.05, tactical_support - 0.045)
+
+        comp_stress = float(sim_res.get("computed_stress_survival", prob))
+        if "stress_test_survival" in offer and offer["stress_test_survival"] is not None:
+            stress_robustness = 0.75 * comp_stress + 0.25 * float(offer["stress_test_survival"])
+        else:
+            stress_robustness = comp_stress
 
         universal_score = (
-            0.50 * ci_low
-            + 0.25 * prob
+            0.42 * ci_low
+            + 0.23 * prob
             + 0.15 * tactical_support
             + 0.10 * stress_robustness
-            - 0.25 * frustration_penalty
+            + 0.10 * tail_safety
+            - 0.30 * frustration_penalty
         )
 
         seen_canonical_keys.add(dedup_sig)
@@ -208,7 +295,9 @@ def evaluate_universal_eligibility(
                 "tactical_support_score": round(tactical_support, 4),
                 "graph_causal_support": round(graph_causal_support, 4),
                 "graph_two_hop_flow": round(two_hop_flow, 4),
+                "graph_orphan": graph_orphan,
                 "stress_test_survival": round(stress_robustness, 4),
+                "tail_safety": round(tail_safety, 4),
                 "universal_robustness_score": round(universal_score, 5),
             }
         )
@@ -220,13 +309,16 @@ def generate_comparisons_and_select_top3(
     eligible_candidates: List[Dict[str, Any]],
     min_robustness_threshold: float = 0.52,
     max_correlation_lift: float = 1.35,
+    max_phi_same_family: float = 0.42,
+    max_phi_coupled_volume: float = 0.45,
 ) -> Dict[str, Any]:
     """
-    Sistema K2–K7 v3.1:
-    1. Cribado de Dominancia de Pareto sobre el 100% de las elegibles (coin-or/frontier).
+    Sistema K2–K7 v3.3:
+    1. Cribado de Dominancia de Pareto 4D sobre el 100% de las elegibles (coin-or/frontier).
     2. Torneo Par-a-Par Bradley-Terry MLE sobre toda la frontera competitiva (fried-catfish).
-    3. Selección de Pick 1, Pick 2, Pick 3 con filtro anti-trampa (Más/Menos mismo conteo) y control de colinealidad.
-    4. Cálculo de Matriz Conjunta P(A ∧ B) y Certificado de Cobertura K2.
+    3. Selección de Pick 1, Pick 2, Pick 3 con filtro anti-trampa (Más/Menos mismo conteo) y
+       control de colinealidad dual: Lift <= max_correlation_lift Y Pearson-Bernoulli phi <= max_phi.
+    4. Cálculo O(1) por POPCNT de Matriz Conjunta P(A ^ B), phi(A, B) y Certificado de Cobertura K2.
     """
     total_eligibles = len(eligible_candidates)
     if total_eligibles == 0:
@@ -317,8 +409,8 @@ def generate_comparisons_and_select_top3(
                     "bt_rating_a": bt_a,
                     "bt_rating_b": bt_b,
                     "supporting_evidence": (
-                        f"BT_A={bt_a:.4f} (P={a['probability']:.3f}, CI_low={a['ci_95_low']:.3f}, Pareto={a['is_pareto_optimal']}) vs "
-                        f"BT_B={bt_b:.4f} (P={b['probability']:.3f}, CI_low={b['ci_95_low']:.3f}, Pareto={b['is_pareto_optimal']})"
+                        f"BT_A={bt_a:.4f} (P={a['probability']:.3f}, CI_low={a['ci_95_low']:.3f}, Tail={a.get('tail_safety', 0.7):.3f}, Graph={a['tactical_support_score']:.3f}) vs "
+                        f"BT_B={bt_b:.4f} (P={b['probability']:.3f}, CI_low={b['ci_95_low']:.3f}, Tail={b.get('tail_safety', 0.7):.3f}, Graph={b['tactical_support_score']:.3f})"
                     ),
                     "contrary_evidence": (
                         f"Penalización contradicción A={a['frustration_penalty']:.2f}, B={b['frustration_penalty']:.2f}"
@@ -327,9 +419,10 @@ def generate_comparisons_and_select_top3(
                 }
             )
 
-    # Step 3: Select Top 3 enforcing threshold, non-contradictory pairs, and collinearity cap
+    # Step 3: Select Top 3 enforcing threshold, non-contradictory pairs, and dual collinearity cap (Lift + Phi)
     selected: List[Dict[str, Any]] = []
     rejected_frontier_reasons: List[str] = []
+    coupled_volume_families = {"shots", "sot", "saves"}
 
     for cand in potential_top3:
         if len(selected) == 3:
@@ -364,50 +457,51 @@ def generate_comparisons_and_select_top3(
                 )
                 break
 
-            # Check empirical simulation collinearity lift if hit vectors exist
-            vec_a = already.get("hit_vector", [])
-            vec_b = cand.get("hit_vector", [])
-            if vec_a and vec_b and len(vec_a) == len(vec_b):
-                joint_p = sum(1 for va, vb in zip(vec_a, vec_b) if va == 1 and vb == 1) / len(vec_a)
-                indep_p = max(1e-9, already["probability"] * cand["probability"])
-                lift = joint_p / indep_p
-                if lift > max_correlation_lift and cand.get("canonical_family") == already.get("canonical_family"):
+            j_stats = _compute_joint_stats(already, cand)
+            if j_stats is not None:
+                lift = j_stats["lift"]
+                phi = j_stats["phi"]
+                fam_a = already.get("canonical_family", "")
+                fam_b = cand.get("canonical_family", "")
+                if fam_a == fam_b and (lift > max_correlation_lift or phi > max_phi_same_family):
                     is_conflicting_pair = True
                     rejected_frontier_reasons.append(
-                        f"{cand['selection_key']}: colinealidad excesiva (Lift={lift:.2f}x > {max_correlation_lift}x) dentro de la misma familia que {already['selection_key']}"
+                        f"{cand['selection_key']}: colinealidad excesiva en familia '{fam_b}' (phi={phi:.3f}, Lift={lift:.2f}x) con {already['selection_key']}"
+                    )
+                    break
+                if (
+                    {fam_a, fam_b} <= coupled_volume_families
+                    and cand.get("target") == already.get("target") == "match"
+                    and phi > max_phi_coupled_volume
+                ):
+                    is_conflicting_pair = True
+                    rejected_frontier_reasons.append(
+                        f"{cand['selection_key']}: colinealidad mecánica entre familias acopladas {fam_a}/{fam_b} (phi={phi:.3f} > {max_phi_coupled_volume}) con {already['selection_key']}"
                     )
                     break
 
         if not is_conflicting_pair:
             selected.append(cand)
 
-    # Step 4: Compute Joint Dependency Matrix P(A), P(B), P(A ∧ B), P(B | A)
+    # Step 4: Compute Joint Dependency Matrix P(A), P(B), P(A ^ B), P(B | A), phi(A, B)
     dependency_matrix: List[Dict[str, Any]] = []
     for i in range(len(selected)):
         for j in range(i + 1, len(selected)):
             pa_cand = selected[i]
             pb_cand = selected[j]
-            vec_a = pa_cand.get("hit_vector", [])
-            vec_b = pb_cand.get("hit_vector", [])
-            if vec_a and vec_b and len(vec_a) == len(vec_b):
-                n_sims = len(vec_a)
-                joint_hits = sum(1 for va, vb in zip(vec_a, vec_b) if va == 1 and vb == 1)
-                p_a = pa_cand["probability"]
-                p_b = pb_cand["probability"]
-                p_ab = joint_hits / n_sims
-                p_b_given_a = p_ab / max(p_a, 1e-9)
-                indep_p = p_a * p_b
-                lift = p_ab / max(indep_p, 1e-9)
+            j_stats = _compute_joint_stats(pa_cand, pb_cand)
+            if j_stats is not None:
                 dependency_matrix.append(
                     {
                         "pick_a": pa_cand["selection_key"],
                         "pick_b": pb_cand["selection_key"],
-                        "p_a": round(p_a, 4),
-                        "p_b": round(p_b, 4),
-                        "p_a_and_b": round(p_ab, 4),
-                        "p_b_given_a": round(p_b_given_a, 4),
-                        "independence_baseline": round(indep_p, 4),
-                        "correlation_lift": round(lift, 3),
+                        "p_a": round(j_stats["p_a"], 4),
+                        "p_b": round(j_stats["p_b"], 4),
+                        "p_a_and_b": round(j_stats["p_ab"], 4),
+                        "p_b_given_a": round(j_stats["p_b_given_a"], 4),
+                        "independence_baseline": round(j_stats["indep_p"], 4),
+                        "correlation_lift": round(j_stats["lift"], 3),
+                        "phi_correlation": round(j_stats["phi"], 4),
                         "mechanical_relation": _explain_mechanical_dependency(pa_cand, pb_cand),
                     }
                 )
@@ -422,7 +516,7 @@ def generate_comparisons_and_select_top3(
 
     clean_selected = []
     for idx, s in enumerate(selected, start=1):
-        copy_s = {k: v for k, v in s.items() if k != "hit_vector"}
+        copy_s = {k: v for k, v in s.items() if k not in ("hit_vector", "hit_mask")}
         copy_s["pick_rank"] = idx
         clean_selected.append(copy_s)
 
@@ -450,6 +544,9 @@ def generate_comparisons_and_select_top3(
                 "category_id": c["category_id"],
                 "probability": c["probability"],
                 "ci_95_low": c["ci_95_low"],
+                "tail_safety": c.get("tail_safety", 0.70),
+                "tactical_support": c["tactical_support_score"],
+                "graph_orphan": c.get("graph_orphan", False),
                 "universal_score": c["universal_robustness_score"],
                 "bt_rating": c["bradley_terry_rating"],
                 "is_pareto_optimal": c["is_pareto_optimal"],
