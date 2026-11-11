@@ -1,0 +1,294 @@
+{
+  "god_nodes": [
+    {
+      "node_id": "N_PLAYER_YEISON_GUZMAN_HUB",
+      "node_type": "player_profile",
+      "label": "Yeison Guzman (26% share, 38% SOT, balon parado) y Tomas Angel (23% share, 37% SOT) lideran el ataque de America de Cali",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 5,
+      "excitatory_mass": 7.01,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 11.7344,
+      "god_node_score": 13.8998
+    },
+    {
+      "node_id": "N_AMERICA_ROSERO_TOVAR_BLOCK",
+      "node_type": "tactical_mechanism",
+      "label": "Muro central de America (Dany Rosero + Cristian Tovar / Marlon Torres) con alta tasa de bloqueo frontal (block_rate=0.30) ante tiros exteriores locales",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 5,
+      "excitatory_mass": 7.06,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 11.6184,
+      "god_node_score": 13.8834
+    },
+    {
+      "node_id": "N_COACH_VALINO_DIRECT_WING_VOLUME",
+      "node_type": "tactical_system",
+      "label": "Internacional de Bogota (4-2-3-1, Ricardo Valino): presion en Techo (PPDA 10.6), amplitud con Cristian Dajome y Fabricio Sanguinetti y remate de media distancia de Facundo Bone",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 5,
+      "excitatory_mass": 6.95,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 11.495,
+      "god_node_score": 13.768
+    },
+    {
+      "node_id": "N_CTX_ALTITUDE_TECHO_2640M",
+      "node_type": "context_environmental",
+      "label": "Altitud Bogota 2.640 msnm (Estadio Metropolitano de Techo, 14C): menor resistencia aerodinamica (+19% tiros lejanos) y desgaste visitante en el 2T",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 5,
+      "excitatory_mass": 6.97,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 3.735,
+      "god_node_score": 10.676
+    },
+    {
+      "node_id": "N_REFEREE_JOSE_ORTIZ_CARDS",
+      "node_type": "context_referee",
+      "label": "Arbitro Jose Ortiz (Norte de Santander, 22.8 faltas/p, 5.8 amarillas/p, 0.31 rojas/p): perfil riguroso de tarjetas en duelo eliminatorio/liguero en Techo",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 3,
+      "excitatory_mass": 4.27,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 2.385,
+      "god_node_score": 6.516
+    }
+  ],
+  "sheaf_contradictions": [],
+  "market_graph_support": {
+    "__meta__": {
+      "has_shot_block_duel": true,
+      "total_edges": 27
+    },
+    "N_COACH_VALINO_DIRECT_WING_VOLUME": {
+      "graph_support": 0.9071,
+      "direct_pos": 1.4,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.4,
+      "n_edges": 1
+    },
+    "N_AMERICA_ROSERO_TOVAR_BLOCK": {
+      "graph_support": 0.9452,
+      "direct_pos": 1.38,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.483,
+      "raw_signal": 1.863,
+      "n_edges": 1
+    },
+    "cat_08_corners_home_over_4.5": {
+      "graph_support": 0.9478,
+      "direct_pos": 1.42,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4899,
+      "raw_signal": 1.9099,
+      "n_edges": 1
+    },
+    "cat_07_corners_over_8.5": {
+      "graph_support": 0.9464,
+      "direct_pos": 1.4,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.483,
+      "raw_signal": 1.883,
+      "n_edges": 1
+    },
+    "cat_14_shots_alt_home_over_10.5": {
+      "graph_support": 0.9492,
+      "direct_pos": 1.44,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4968,
+      "raw_signal": 1.9368,
+      "n_edges": 1
+    },
+    "cat_11_shots_home_over_11.5": {
+      "graph_support": 0.9452,
+      "direct_pos": 1.38,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.483,
+      "raw_signal": 1.863,
+      "n_edges": 1
+    },
+    "cat_16_shots_alt_total_over_20.5": {
+      "graph_support": 0.9105,
+      "direct_pos": 1.43,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.43,
+      "n_edges": 1
+    },
+    "cat_13_shots_total_over_21.5": {
+      "graph_support": 0.906,
+      "direct_pos": 1.39,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.39,
+      "n_edges": 1
+    },
+    "cat_23_sot_alt_total_under_9.5": {
+      "graph_support": 0.9478,
+      "direct_pos": 1.42,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4899,
+      "raw_signal": 1.9099,
+      "n_edges": 1
+    },
+    "cat_30_gkicks_away_over_7.5": {
+      "graph_support": 0.8551,
+      "direct_pos": 1.0425,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.0425,
+      "n_edges": 1
+    },
+    "cat_17_shots_dajome_over_1.5": {
+      "graph_support": 0.9083,
+      "direct_pos": 1.41,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.41,
+      "n_edges": 1
+    },
+    "cat_24_sot_duarte_over_0.5": {
+      "graph_support": 0.9037,
+      "direct_pos": 1.37,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.37,
+      "n_edges": 1
+    },
+    "cat_25_saves_away_over_2.5": {
+      "graph_support": 0.9048,
+      "direct_pos": 1.38,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.38,
+      "n_edges": 1
+    },
+    "N_PLAYER_YEISON_GUZMAN_HUB": {
+      "graph_support": 0.9105,
+      "direct_pos": 1.43,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.43,
+      "n_edges": 1
+    },
+    "cat_17_shots_guzman_over_1.5": {
+      "graph_support": 0.9487,
+      "direct_pos": 1.42,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.5076,
+      "raw_signal": 1.9276,
+      "n_edges": 1
+    },
+    "cat_24_sot_guzman_over_0.5": {
+      "graph_support": 0.9473,
+      "direct_pos": 1.4,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.5005,
+      "raw_signal": 1.9005,
+      "n_edges": 1
+    },
+    "cat_15_shots_alt_away_over_9.5": {
+      "graph_support": 0.9458,
+      "direct_pos": 1.38,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4933,
+      "raw_signal": 1.8733,
+      "n_edges": 1
+    },
+    "cat_05_goals_under_3.5": {
+      "graph_support": 0.9116,
+      "direct_pos": 1.44,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.44,
+      "n_edges": 1
+    },
+    "cat_02_dc_1x": {
+      "graph_support": 0.9025,
+      "direct_pos": 1.36,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.36,
+      "n_edges": 1
+    },
+    "cat_02_dc_x2": {
+      "graph_support": 0.9025,
+      "direct_pos": 1.36,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.36,
+      "n_edges": 1
+    },
+    "cat_09_cards_total_over_4.5": {
+      "graph_support": 0.9137,
+      "direct_pos": 1.46,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.46,
+      "n_edges": 1
+    },
+    "cat_10_cards_home_over_2.5": {
+      "graph_support": 0.9071,
+      "direct_pos": 1.4,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.4,
+      "n_edges": 1
+    },
+    "cat_26_fouls_total_over_23.5": {
+      "graph_support": 0.9083,
+      "direct_pos": 1.41,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.41,
+      "n_edges": 1
+    },
+    "cat_38_passes_home_over_355.5": {
+      "graph_support": 0.9475,
+      "direct_pos": 1.41,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4935,
+      "raw_signal": 1.9035,
+      "n_edges": 1
+    },
+    "cat_39_passes_away_over_405.5": {
+      "graph_support": 0.9083,
+      "direct_pos": 1.41,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.41,
+      "n_edges": 1
+    },
+    "cat_21_sot_alt_home_over_2.5": {
+      "graph_support": 0.9452,
+      "direct_pos": 1.38,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.483,
+      "raw_signal": 1.863,
+      "n_edges": 1
+    },
+    "cat_22_sot_alt_away_over_2.5": {
+      "graph_support": 0.9458,
+      "direct_pos": 1.38,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4933,
+      "raw_signal": 1.8733,
+      "n_edges": 1
+    }
+  },
+  "graph_param_modulations": {
+    "applied_count": 2,
+    "modulations": [
+      "Graph node 'N_CTX_ALTITUDE_TECHO_2640M' (altitude_hypoxia) -> shots (12.6,11.4)->(12.978,11.628), away.expected_goals 1.18->1.1387",
+      "Graph node 'N_COACH_GONZALEZ_COMPACT_MIDBLOCK' -> home.opponent_block_rate 0.3 -> 0.355"
+    ],
+    "nodes_inspected": 32
+  },
+  "graphify_export": {
+    "nodes": 32,
+    "links": 27
+  }
+}

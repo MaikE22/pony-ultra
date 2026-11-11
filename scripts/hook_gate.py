@@ -125,6 +125,8 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
             return False, f"Oferta '{sel_key}' viola la invariante FT_90 (periodo='{period}'). Prohibidos mercados 1T/2T/HT-FT."
         if cat_id in ("17", "24") and all_profiles and target not in all_profiles:
             return False, f"Oferta de jugador '{sel_key}' apunta a target='{target}' no declarado en player_profiles."
+        if cat_id in ("17", "24", "25") and offer.get("dnp_rule_verified") is False:
+            return False, f"Oferta de jugador/arquero '{sel_key}' (Cat {cat_id}) tiene dnp_rule_verified=False."
     return True, "OK"
 
 

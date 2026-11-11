@@ -1,0 +1,29 @@
+=== [RTK COMPACT DIGEST | PONY-ULTRA 3.4] run_id=run_20261110_4e3278f576 | fixture=fix_real_madrid_women_vs_paris_fc_women_2026-11-10 ===
+SIMS=5000 (2-Phase 45'+45') | INVARIANTS_OK=True | LAMBDA_SHRUNK=(1.9696, 1.0538) | DC_RHO=-0.07 | TEMPORAL=MATCHDAY_24H (xi_floor=0.05)
+K2_CERT: eligibles=48/48 | pareto_opt=5 | frontier=13 | pairs=78 | BT_CR=0.0 | unresolved=0 | VERIFIED=True
+GRAPH->SIM_MODS: actions=1 [Graph node 'N_COACH_SOUBEYRAND_MIDLOW_BLOCK' -> home.opponent_block_rate 0.29 -> 0.345] | RECEIPT_SHA256=a710bafc827857b0128426b4b59770e21410723f750893c369d54f767e90abf8
+--- GOD NODES (Graphify + xT 2-Hop Flow Bridge) ---
+  * N_COACH_PAU_QUESADA_WIDE_SIEGE [tactical_system|EXTRACTED] deg=8 exc=11.06 flow_bridge=28.5768 :: Real Madrid W (4-2-3-1, Pau Quesada): posesion dominante (~61%, 505 pases/90, PPDA 8.6) y sobrecarga exterior con Olga Carmona, Linda Caicedo y Athenea
+  * N_ABS_CLARA_MATEO_SUSPENDED [player_profile|EXTRACTED] deg=5 exc=6.98 flow_bridge=3.74 :: Baja por sancion de Clara Mateo (delantera/creadora #1 de Paris FC, roja vs Hacken) reduciendo -14% xG y concentrando tiros en Dufour/Bussy
+  * N_PFC_CENTRAL_SHOT_BLOCK [tactical_mechanism|EXTRACTED] deg=4 exc=5.65 flow_bridge=8.9676 :: Muro central de Paris FC (Ould Hocine + Greboval + Korosec) con alta tasa de bloqueo frontal (block_rate=0.29) y despejes a banda/fondo
+  * N_PLAYER_WEIR_BRUUN_AXIS [player_profile|EXTRACTED] deg=3 exc=4.18 flow_bridge=2.34 :: Caroline Weir (22% cuota de tiro, 42% SOT, balon parado) y Signe Bruun (20% cuota, 41% SOT en area) lideran el volumen rematador local
+--- SHEAF CONTRADICTIONS (Recall H^1 Frustrated Cycles) ---
+  * NONE (0 frustrated cycles)
+--- PARETO FRONTIER & BRADLEY-TERRY TOP 8 ---
+  #1 cat_10_cards_home_under_2.5 (Cat 10) | BT=0.5655 | Score=0.8259 | P=86.8% [CI95_low=78.6%] | Tail=0.871 | Graph=0.803 (orphan=False) | Pareto=True
+  #2 cat_09_cards_total_under_4.5 (Cat 09) | BT=0.2394 | Score=0.7972 | P=83.9% [CI95_low=75.2%] | Tail=0.836 | Graph=0.802 (orphan=False) | Pareto=False
+  #3 cat_21_sot_alt_home_over_3.5 (Cat 21) | BT=0.1072 | Score=0.7708 | P=79.4% [CI95_low=70.5%] | Tail=0.815 | Graph=0.823 (orphan=False) | Pareto=True
+  #4 cat_08_corners_home_over_4.5 (Cat 08) | BT=0.0428 | Score=0.7489 | P=75.8% [CI95_low=66.5%] | Tail=0.782 | Graph=0.890 (orphan=False) | Pareto=True
+  #5 cat_39_passes_away_under_395.5 (Cat 39) | BT=0.0253 | Score=0.7391 | P=76.3% [CI95_low=66.9%] | Tail=0.775 | Graph=0.805 (orphan=False) | Pareto=False
+  #6 cat_22_sot_alt_away_under_4.5 (Cat 22) | BT=0.0121 | Score=0.7283 | P=75.9% [CI95_low=66.4%] | Tail=0.750 | Graph=0.806 (orphan=False) | Pareto=False
+  #7 cat_24_sot_weir_over_0.5 (Cat 24) | BT=0.0030 | Score=0.7068 | P=73.2% [CI95_low=62.9%] | Tail=0.778 | Graph=0.760 (orphan=False) | Pareto=False
+  #8 cat_38_passes_home_over_445.5 (Cat 38) | BT=0.0022 | Score=0.7064 | P=71.6% [CI95_low=61.9%] | Tail=0.735 | Graph=0.869 (orphan=False) | Pareto=False
+--- SELECTED TOP 3 (COMPLETE_TOP_3) ---
+  [PICK 1] cat_10_cards_home_under_2.5 | Cat=10 | Title='Tarjetas Real Madrid - Menos de 2.5' | OddsID=1.55 | P=86.76% | E[stat]=1.181 (SD=1.211, z=1.0892) | CI95=[78.6% - 94.9%] | BT=0.5655 | GraphSup=0.8035 (orphan=False, frust=0.0) | Stress=0.8856 | n=10 | Rule=Betano Official Settlement
+  [PICK 2] cat_21_sot_alt_home_over_3.5 | Cat=21 | Title='Tiros al Arco Alt Real Madrid - Mas de 3.5' | OddsID=1.45 | P=79.42% | E[stat]=6.229 (SD=3.228, z=0.8454) | CI95=[70.5% - 88.4%] | BT=0.1072 | GraphSup=0.8226 (orphan=False, frust=0.0) | Stress=0.8735 | n=10 | Rule=Opta / Betano Standard
+  [PICK 3] cat_08_corners_home_over_4.5 | Cat=08 | Title='Corners Real Madrid - Mas de 4.5' | OddsID=1.45 | P=75.82% | E[stat]=6.604 (SD=2.879, z=0.7307) | CI95=[66.5% - 85.1%] | BT=0.0428 | GraphSup=0.89 (orphan=False, frust=0.0) | Stress=0.8343 | n=10 | Rule=Opta / Betano Standard
+--- JOINT DEPENDENCY MATRIX P(A ^ B) & PHI CORRELATION ---
+  * cat_10_cards_home_under_2.5 ^ cat_21_sot_alt_home_over_3.5: P(A)=86.76%, P(B)=79.42% -> P(A^B)=69.08% | P(B|A)=79.62% | Indep=68.90% | Lift=1.003x | phi=0.013 | Dependencia moderada vía factor latente de ritmo/posesiones del partido.
+  * cat_10_cards_home_under_2.5 ^ cat_08_corners_home_over_4.5: P(A)=86.76%, P(B)=75.82% -> P(A^B)=65.62% | P(B|A)=75.63% | Indep=65.78% | Lift=0.998x | phi=-0.011 | Dependencia moderada vía factor latente de ritmo/posesiones del partido.
+  * cat_21_sot_alt_home_over_3.5 ^ cat_08_corners_home_over_4.5: P(A)=79.42%, P(B)=75.82% -> P(A^B)=61.56% | P(B|A)=77.51% | Indep=60.22% | Lift=1.022x | phi=0.078 | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).
+--- FILTERED IN FRONTIER: cat_09_cards_total_under_4.5: colinealidad excesiva en familia 'cards' (phi=0.501, Lift=1.09x) con cat_10_cards_home_under_2.5 ---

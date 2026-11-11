@@ -1,0 +1,29 @@
+=== [RTK COMPACT DIGEST | PONY-ULTRA 3.4] run_id=run_20261109_207e86c6d2 | fixture=fix_mushuc_runa_vs_delfin_2026-11-09 ===
+SIMS=5000 (2-Phase 45'+45') | INVARIANTS_OK=True | LAMBDA_SHRUNK=(1.5154, 0.8784) | DC_RHO=-0.07 | TEMPORAL=MATCHDAY_24H (xi_floor=0.05)
+K2_CERT: eligibles=60/60 | pareto_opt=3 | frontier=10 | pairs=45 | BT_CR=0.0 | unresolved=0 | VERIFIED=True
+GRAPH->SIM_MODS: actions=3 [Graph node 'N_CONTEXT_ALTITUDE' (altitude_hypoxia) -> shots (14.8,8.6)->(15.244,8.772), away.expected_goals 0.78->0.7527; Graph node 'N_CONTEXT_DELFIN_FATIGUE' (inst_04_multicomp_rest) -> away.expected_goals 0.7527 -> 0.7238, away.xi_uncertainty=0.115; Graph node 'N_TACTIC_WIDE_FUNNEL_CORNERS' -> corners boost (6.4,3.4) -> (6.592,3.502)] | RECEIPT_SHA256=15d1beeee9796bacff85243a81031035875ba6ae01594ed18df14588f55b4045
+--- GOD NODES (Graphify + xT 2-Hop Flow Bridge) ---
+  * N_CONTEXT_ALTITUDE [context_environmental|EXTRACTED] deg=2 exc=1.91 flow_bridge=1.205 :: Altitud extrema Echaleche (3.250 msnm, 690 hPa): acelera balística del balón y reduce consumo VO2 máx
+  * N_TACTIC_WIDE_FUNNEL_CORNERS [tactical_mechanism|EXTRACTED] deg=2 exc=1.87 flow_bridge=1.185 :: Desdoblamiento exterior Gracia/Montaño: centros tensos y desvíos a córner de la zaga visitante
+  * N_H2H_ECHALECHE_DOMINANCE [historical_precedent|EXTRACTED] deg=2 exc=1.86 flow_bridge=1.18 :: Dominio histórico en Echaleche: victorias 1-0 (2026), 2-0 (2025) y 5-0 (2024) de Mushuc Runa sobre Delfín
+  * N_CONTEXT_DELFIN_FATIGUE [context_fatigue|EXTRACTED] deg=2 exc=1.85 flow_bridge=1.175 :: Fatiga y desventaja fisiológica Delfín: equipo costero (6 msnm), 4 PJ en 14d, solo 3 días de descanso post Copa Ecuador vs IDV
+--- SHEAF CONTRADICTIONS (Recall H^1 Frustrated Cycles) ---
+  * NONE (0 frustrated cycles)
+--- PARETO FRONTIER & BRADLEY-TERRY TOP 8 ---
+  #1 cat_08_corners_home_over_4.5 (Cat 08) | BT=0.6773 | Score=0.7690 | P=78.2% [CI95_low=68.8%] | Tail=0.805 | Graph=0.889 (orphan=False) | Pareto=True
+  #2 cat_22_sot_alt_away_under_4.5 (Cat 22) | BT=0.1865 | Score=0.6220 | P=84.6% [CI95_low=75.8%] | Tail=0.845 | Graph=0.511 (orphan=True) | Pareto=True
+  #3 cat_14_shots_alt_home_over_11.5 (Cat 14) | BT=0.0610 | Score=0.6966 | P=68.9% [CI95_low=58.9%] | Tail=0.732 | Graph=0.895 (orphan=False) | Pareto=True
+  #4 cat_19_sot_away_under_3.5 (Cat 19) | BT=0.0582 | Score=0.6985 | P=71.5% [CI95_low=61.2%] | Tail=0.682 | Graph=0.866 (orphan=False) | Pareto=False
+  #5 cat_08_corners_home_over_5.5 (Cat 08) | BT=0.0119 | Score=0.6600 | P=65.3% [CI95_low=55.0%] | Tail=0.693 | Graph=0.866 (orphan=False) | Pareto=False
+  #6 cat_05_goals_under_3.5 (Cat 05) | BT=0.0037 | Score=0.5472 | P=77.6% [CI95_low=67.8%] | Tail=0.763 | Graph=0.473 (orphan=True) | Pareto=False
+  #7 cat_12_shots_away_under_9.5 (Cat 12) | BT=0.0008 | Score=0.6221 | P=62.2% [CI95_low=51.5%] | Tail=0.581 | Graph=0.872 (orphan=False) | Pareto=False
+  #8 cat_17_shots_carrillo_over_2.5 (Cat 17) | BT=0.0004 | Score=0.6128 | P=59.6% [CI95_low=47.9%] | Tail=0.663 | Graph=0.871 (orphan=False) | Pareto=False
+--- SELECTED TOP 3 (COMPLETE_TOP_3) ---
+  [PICK 1] cat_08_corners_home_over_4.5 | Cat=08 | Title='Córners Mushuc Runa - Más de 4.5' | OddsID=1.45 | P=78.16% | E[stat]=6.852 (SD=2.909, z=0.8086) | CI95=[68.8% - 87.5%] | BT=0.6773 | GraphSup=0.8886 (orphan=False, frust=0.0) | Stress=0.8655 | n=10 | Rule=Opta / Betano Standard
+  [PICK 2] cat_14_shots_alt_home_over_11.5 | Cat=14 | Title='Remates Alternativos Mushuc Runa - Más de 11.5' | OddsID=1.42 | P=68.92% | E[stat]=15.242 (SD=6.524, z=0.5736) | CI95=[58.9% - 79.0%] | BT=0.0610 | GraphSup=0.8946 (orphan=False, frust=0.0) | Stress=0.8343 | n=10 | Rule=Opta / Betano Standard
+  [PICK 3] cat_19_sot_away_under_3.5 | Cat=19 | Title='Tiros al Arco Delfín SC - Menos de 3.5' | OddsID=1.65 | P=71.46% | E[stat]=2.682 (SD=1.878, z=0.4354) | CI95=[61.2% - 81.7%] | BT=0.0582 | GraphSup=0.8656 (orphan=False, frust=0.0) | Stress=0.7916 | n=10 | Rule=Opta / Betano Standard
+--- JOINT DEPENDENCY MATRIX P(A ^ B) & PHI CORRELATION ---
+  * cat_08_corners_home_over_4.5 ^ cat_14_shots_alt_home_over_11.5: P(A)=78.16%, P(B)=68.92% -> P(A^B)=58.38% | P(B|A)=74.69% | Indep=53.87% | Lift=1.084x | phi=0.236 | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).
+  * cat_08_corners_home_over_4.5 ^ cat_19_sot_away_under_3.5: P(A)=78.16%, P(B)=71.46% -> P(A^B)=54.76% | P(B|A)=70.06% | Indep=55.85% | Lift=0.98x | phi=-0.059 | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).
+  * cat_14_shots_alt_home_over_11.5 ^ cat_19_sot_away_under_3.5: P(A)=68.92%, P(B)=71.46% -> P(A^B)=48.50% | P(B|A)=70.37% | Indep=49.25% | Lift=0.985x | phi=-0.036 | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).
+--- FILTERED IN FRONTIER: cat_22_sot_alt_away_under_4.5: vetado del Top 3 por orfandad causal (0 aristas en Graphify) ---

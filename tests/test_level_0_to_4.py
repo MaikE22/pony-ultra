@@ -339,7 +339,7 @@ class TestPonyUltraEngineV31(unittest.TestCase):
         digest = format_rtk_compact_digest(sample_receipt)
         lines = digest.strip().splitlines()
         self.assertLessEqual(len(lines), 40)
-        self.assertIn("RTK COMPACT DIGEST | PONY-ULTRA 3.3", digest)
+        self.assertIn("RTK COMPACT DIGEST | PONY-ULTRA 3.4", digest)
         self.assertIn("BT_CR=0.0", digest)
 
     def test_level_8_graph_to_selector_bridge_and_graphify_export(self) -> None:
@@ -497,7 +497,7 @@ class TestPonyUltraEngineV31(unittest.TestCase):
         top_keys = [p["selection_key"] for p in sel_res["selected_picks"]]
         self.assertNotIn("orphan_high", top_keys)
 
-        # 3. Langfuse batch construction
+        # 3. Langfuse OTLP v4 + Scores batch construction
         batch_info = build_run_ingestion_batch(
             {
                 "run_id": "run_test_lf",
@@ -517,7 +517,11 @@ class TestPonyUltraEngineV31(unittest.TestCase):
                 "sheaf_contradictions": [],
             }
         )
-        self.assertGreaterEqual(batch_info["events_count"], 12)
+        self.assertEqual(len(batch_info["trace_id"]), 32)
+        self.assertEqual(len(batch_info["root_span_id"]), 16)
+        self.assertGreaterEqual(batch_info["spans_count"], 10)
+        self.assertGreaterEqual(batch_info["scores_count"], 13)
+        self.assertIn("resourceSpans", batch_info["otlp_payload"])
 
 
 if __name__ == "__main__":

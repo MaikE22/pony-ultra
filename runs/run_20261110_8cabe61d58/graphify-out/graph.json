@@ -1,0 +1,527 @@
+{
+  "directed": true,
+  "multigraph": false,
+  "graph": {
+    "fixture_id": "fix_hacken_women_vs_chelsea_women_2026-11-10",
+    "run_id": "run_20261110_8cabe61d58"
+  },
+  "nodes": [
+    {
+      "id": "N_CTX_SYNTHETIC_TURF_BRAVIDA",
+      "label": "Bravida Arena Gotemburgo (Cesped sintetico + 6C): bote rapido incrementa tiros perimetrales, corners y saques de meta locales",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "context_environmental",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_ABS_RAMIREZ_JAMES_OUT",
+      "label": "Bajas confirmadas de Mayra Ramirez y Lauren James en Chelsea -> Aggie Beever-Jones (23% cuota) y Sjoeke Nusken (17% cuota) asumen el volumen ofensivo",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "player_profile",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_COACH_BOMPASTOR_WIDE_SIEGE",
+      "label": "Chelsea W (3-2-4-1, Sonia Bompastor): 63% posesion (~560 pases/90, PPDA 7.9), sobrecarga exterior con Sandy Baltimore y Alyssa Thompson y 0 goles encajados en UWCL",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "tactical_system",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_COACH_SADIKU_541_LOW_BLOCK",
+      "label": "BK Hacken W (5-4-1, Elena Sadiku): bloque medio-bajo compacto (37% posesion, ~365 pases/90, PPDA 13.8) enfocado en proteger el carril central tras ganar la Damallsvenskan",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "tactical_system",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_HACKEN_CENTRAL_SHOT_BLOCK",
+      "label": "Muro de 3 centrales de Hacken (Luik + Rybrink + Larsen) con alta tasa de bloqueo frontal (block_rate=0.31) que desvia remates a corner",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "tactical_mechanism",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_PLAYER_BEEVER_JONES_NUSKEN_AXIS",
+      "label": "Aggie Beever-Jones (23% share, 38% SOT) y Sjoeke Nusken (17% share, 35% SOT) concentran el 40% de los 17.6 remates proyectados del Chelsea",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "player_profile",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_PLAYER_FALK_SAVES_LOAD",
+      "label": "Jennifer Falk (GK Hacken) sometida a alto volumen de tiros al arco rivales (~6.7 SOT esperados de Chelsea)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "player_profile",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_REFEREE_FABIENNE_MICHEL",
+      "label": "Arbitra Fabienne Michel (GER, 21.8 faltas/p, 2.25 amarillas/p): umbral conservador de tarjetas en competicion europea femenina",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "context_referee",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "cat_01_1x2_away",
+      "label": "1X2 - Chelsea Women",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_02_dc_x2",
+      "label": "Doble Oportunidad - Empate o Chelsea (X2)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_04_btts_no",
+      "label": "Ambos Equipos Marcan - No",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_07_corners_over_8.5",
+      "label": "Corners Totales - Mas de 8.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_08_corners_away_over_5.5",
+      "label": "Corners Chelsea - Mas de 5.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_09_cards_total_under_3.5",
+      "label": "Tarjetas Totales - Menos de 3.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_10_cards_away_under_1.5",
+      "label": "Tarjetas Chelsea - Menos de 1.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_11_shots_home_under_10.5",
+      "label": "Remates Hacken - Menos de 10.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_12_shots_away_over_15.5",
+      "label": "Remates Chelsea - Mas de 15.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_14_shots_alt_home_under_11.5",
+      "label": "Remates Alt Hacken - Menos de 11.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_15_shots_alt_away_over_14.5",
+      "label": "Remates Alt Chelsea - Mas de 14.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_17_shots_beever_jones_over_2.5",
+      "label": "Remates Aggie Beever-Jones - Mas de 2.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_18_sot_home_under_3.5",
+      "label": "Tiros al Arco Hacken - Menos de 3.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_21_sot_alt_home_under_4.5",
+      "label": "Tiros al Arco Alt Hacken - Menos de 4.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_22_sot_alt_away_over_4.5",
+      "label": "Tiros al Arco Alt Chelsea - Mas de 4.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_24_sot_beever_jones_over_0.5",
+      "label": "Tiros al Arco Aggie Beever-Jones - Mas de 0.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_24_sot_nusken_over_0.5",
+      "label": "Tiros al Arco Sjoeke Nusken - Mas de 0.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_25_saves_home_over_3.5",
+      "label": "Atajadas Jennifer Falk (Hacken) - Mas de 3.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_26_fouls_total_under_23.5",
+      "label": "Faltas Totales - Menos de 23.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_29_gkicks_home_over_7.5",
+      "label": "Saques de Meta Hacken - Mas de 7.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_38_passes_home_under_405.5",
+      "label": "Pases Hacken - Menos de 405.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_39_passes_away_over_505.5",
+      "label": "Pases Chelsea - Mas de 505.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    }
+  ],
+  "links": [
+    {
+      "source": "N_COACH_BOMPASTOR_WIDE_SIEGE",
+      "target": "cat_39_passes_away_over_505.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "weight": 1.45,
+      "polarity": 1,
+      "rationale": "El 3-2-4-1 de Sonia Bompastor monopoliza el 63% de la posesion (~560 pases/90) frente al repliegue 5-4-1 de Elena Sadiku",
+      "counter_hypothesis": "Ventaja de 0-3 en el 1T que reduzca el ritmo asociativo"
+    },
+    {
+      "source": "N_COACH_SADIKU_541_LOW_BLOCK",
+      "target": "cat_38_passes_home_under_405.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "weight": 1.43,
+      "polarity": 1,
+      "rationale": "BK Hacken cede la iniciativa (37% posesion, ~365 pases esperados) y busca envios verticales rapidos sobre cesped sintetico hacia Anvegard y Tindell",
+      "counter_hypothesis": "Hacken monopolizando el balon ante la presion alta del Chelsea"
+    },
+    {
+      "source": "N_COACH_BOMPASTOR_WIDE_SIEGE",
+      "target": "N_HACKEN_CENTRAL_SHOT_BLOCK",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "weight": 1.4,
+      "polarity": 1,
+      "rationale": "El asedio posicional del Chelsea empuja a Hacken a defender con 5 en el area (Luik, Rybrink y Larsen)",
+      "counter_hypothesis": "Defensa adelantada sueca con espacios a la espalda"
+    },
+    {
+      "source": "N_HACKEN_CENTRAL_SHOT_BLOCK",
+      "target": "cat_08_corners_away_over_5.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "weight": 1.44,
+      "polarity": 1,
+      "rationale": "El 31% de bloqueo frontal de Luik/Rybrink/Larsen mas los desbordes de Baltimore y Thompson proyectan 7.2+ corners del Chelsea",
+      "counter_hypothesis": "Baja produccion por bandas visitantes"
+    },
+    {
+      "source": "N_CTX_SYNTHETIC_TURF_BRAVIDA",
+      "target": "cat_07_corners_over_8.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "weight": 1.38,
+      "polarity": 1,
+      "rationale": "El bote rapido del cesped artificial de Bravida Arena acelera centros y rechaces a linea de fondo (10.6 corners totales proyectados)",
+      "counter_hypothesis": "Juego trabado en mediocampo sin profundidad exterior"
+    },
+    {
+      "source": "N_HACKEN_CENTRAL_SHOT_BLOCK",
+      "target": "cat_15_shots_alt_away_over_14.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "weight": 1.43,
+      "polarity": 1,
+      "rationale": "Instinto 06: los remates bloqueados cuentan en Remates Totales Opta, sosteniendo los 17.6 tiros esperados del Chelsea (>14.5)",
+      "counter_hypothesis": "Posesion horizontal sin finalizacion"
+    },
+    {
+      "source": "N_COACH_BOMPASTOR_WIDE_SIEGE",
+      "target": "cat_12_shots_away_over_15.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "weight": 1.38,
+      "polarity": 1,
+      "rationale": "Asedio constante del Chelsea (17.6 tiros/90) con segunda jugada garantizada por Cuthbert y Kaptein",
+      "counter_hypothesis": "Rotacion masiva temprana pensando en el Man City"
+    },
+    {
+      "source": "N_CTX_SYNTHETIC_TURF_BRAVIDA",
+      "target": "cat_29_gkicks_home_over_7.5",
+      "relation": "caused",
+      "confidence": "INFERRED",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "weight": 1.38,
+      "polarity": 1,
+      "rationale": "El bote rapido del sintetico sumado a los 17.6 tiros visitantes genera ~8.9 saques de meta para Jennifer Falk",
+      "counter_hypothesis": "Precision extrema al arco sin balones desviados"
+    },
+    {
+      "source": "N_ABS_RAMIREZ_JAMES_OUT",
+      "target": "N_PLAYER_BEEVER_JONES_NUSKEN_AXIS",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "weight": 1.42,
+      "polarity": 1,
+      "rationale": "Las bajas de Mayra Ramirez y Lauren James concentran la referencia de area en Aggie Beever-Jones (23% share) y las llegadas de Sjoeke Nusken (17% share)",
+      "counter_hypothesis": "Reparto atomizado de tiros entre defensas centrales"
+    },
+    {
+      "source": "N_PLAYER_BEEVER_JONES_NUSKEN_AXIS",
+      "target": "cat_17_shots_beever_jones_over_2.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "weight": 1.4,
+      "polarity": 1,
+      "rationale": "Beever-Jones como #9 titular proyecta ~4.0 remates totales (incluyendo bloqueados Opta)",
+      "counter_hypothesis": "Sustitucion al descanso"
+    },
+    {
+      "source": "N_PLAYER_BEEVER_JONES_NUSKEN_AXIS",
+      "target": "cat_24_sot_beever_jones_over_0.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "weight": 1.41,
+      "polarity": 1,
+      "rationale": "Beever-Jones registra 38% de punteria al arco (~1.5 SOT esperados)",
+      "counter_hypothesis": "Cero remates entre los tres palos"
+    },
+    {
+      "source": "N_PLAYER_BEEVER_JONES_NUSKEN_AXIS",
+      "target": "cat_24_sot_nusken_over_0.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "weight": 1.37,
+      "polarity": 1,
+      "rationale": "Sjoeke Nusken llega desde segunda linea atacando centros de Baltimore y Thompson (35% SOT)",
+      "counter_hypothesis": "Rol estrictamente defensivo en el doble pivote"
+    },
+    {
+      "source": "N_COACH_BOMPASTOR_WIDE_SIEGE",
+      "target": "N_PLAYER_FALK_SAVES_LOAD",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "weight": 1.39,
+      "polarity": 1,
+      "rationale": "El volumen ofensivo del Chelsea (~6.7 SOT) exige al maximo a la portera local Jennifer Falk",
+      "counter_hypothesis": "Todos los tiros del Chelsea son bloqueados antes del arco"
+    },
+    {
+      "source": "N_PLAYER_FALK_SAVES_LOAD",
+      "target": "cat_25_saves_home_over_3.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "weight": 1.38,
+      "polarity": 1,
+      "rationale": "Instinto 05: ante ~6.7 SOT rivales del Chelsea, Jennifer Falk proyecta ~4.5 atajadas en 90 minutos",
+      "counter_hypothesis": "Baja punteria visitante (<3 SOT)"
+    },
+    {
+      "source": "N_COACH_BOMPASTOR_WIDE_SIEGE",
+      "target": "cat_22_sot_alt_away_over_4.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "weight": 1.39,
+      "polarity": 1,
+      "rationale": "Chelsea promedia ~6.7 SOT por partido, superando con margen la linea alternativa de 4.5 SOT",
+      "counter_hypothesis": "Bloqueo total de la zaga sueca"
+    },
+    {
+      "source": "N_COACH_BOMPASTOR_WIDE_SIEGE",
+      "target": "cat_21_sot_alt_home_under_4.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "weight": 1.44,
+      "polarity": 1,
+      "rationale": "La defensa rest-defense del Chelsea (0 goles encajados en 3 partidos UWCL, PPDA 7.9) limita a Hacken a ~3.0 SOT esperados",
+      "counter_hypothesis": "Mas de 5 tiros a puerta locales en transicion"
+    },
+    {
+      "source": "N_COACH_BOMPASTOR_WIDE_SIEGE",
+      "target": "cat_18_sot_home_under_3.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "weight": 1.36,
+      "polarity": 1,
+      "rationale": "Solidez defensiva de Bronze, Buchanan y Buurman restringiendo los remates claros de Anvegard y Tindell",
+      "counter_hypothesis": "Descontrol defensivo visitante"
+    },
+    {
+      "source": "N_COACH_SADIKU_541_LOW_BLOCK",
+      "target": "cat_14_shots_alt_home_under_11.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "weight": 1.41,
+      "polarity": 1,
+      "rationale": "El repliegue 5-4-1 de Hacken (37% posesion) limita su volumen ofensivo a ~8.8 remates totales (<11.5)",
+      "counter_hypothesis": "Hacken volcado al ataque todo el segundo tiempo"
+    },
+    {
+      "source": "N_COACH_SADIKU_541_LOW_BLOCK",
+      "target": "cat_11_shots_home_under_10.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "weight": 1.35,
+      "polarity": 1,
+      "rationale": "Escasa frecuencia de llegada local ante la presion tras perdida del Chelsea",
+      "counter_hypothesis": "Alto volumen de tiros lejanos de Sanvig y Palmadottir"
+    },
+    {
+      "source": "N_COACH_BOMPASTOR_WIDE_SIEGE",
+      "target": "cat_02_dc_x2",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "weight": 1.45,
+      "polarity": 1,
+      "rationale": "Chelsea invicto (2V-1E-0D, 0 goles encajados) con diferencial neto de +1.36 xG sobre BK Hacken (1 pt)",
+      "counter_hypothesis": "Victoria sorpresa de Hacken"
+    },
+    {
+      "source": "N_COACH_BOMPASTOR_WIDE_SIEGE",
+      "target": "cat_01_1x2_away",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "weight": 1.39,
+      "polarity": 1,
+      "rationale": "Superioridad de plantilla y volumen ofensivo (xG 2.28 vs 0.92) a favor del Chelsea buscando el Top-4 directo",
+      "counter_hypothesis": "Empate cerrado en cesped sintetico"
+    },
+    {
+      "source": "N_COACH_BOMPASTOR_WIDE_SIEGE",
+      "target": "cat_04_btts_no",
+      "relation": "enabled",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "weight": 1.34,
+      "polarity": 1,
+      "rationale": "Chelsea suma 3 porterias a cero consecutivas en UWCL (incluyendo visita al Lyon)",
+      "counter_hypothesis": "Gol de Anvegard en contragolpe"
+    },
+    {
+      "source": "N_REFEREE_FABIENNE_MICHEL",
+      "target": "cat_09_cards_total_under_3.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "weight": 1.42,
+      "polarity": 1,
+      "rationale": "Fabienne Michel promedia solo 2.25 amarillas/partido y ambos equipos suman apenas 2.3 tarjetas base esperadas",
+      "counter_hypothesis": "Partido bronco con multiples entradas duras"
+    },
+    {
+      "source": "N_REFEREE_FABIENNE_MICHEL",
+      "target": "cat_10_cards_away_under_1.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "weight": 1.43,
+      "polarity": 1,
+      "rationale": "Chelsea con 63% de posesion promedia 1.0 tarjeta/90 y Fabienne Michel aplica un umbral disciplinario muy permisivo (0.88x)",
+      "counter_hypothesis": "Dos amarillas tacticas seguidas del Chelsea"
+    },
+    {
+      "source": "N_REFEREE_FABIENNE_MICHEL",
+      "target": "cat_26_fouls_total_under_23.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_8cabe61d58/input_bundle.json",
+      "weight": 1.37,
+      "polarity": 1,
+      "rationale": "Media combinada de 20.8 faltas esperadas (10.6 Hacken + 10.2 Chelsea) bajo arbitraje fluido de Michel (21.8 faltas/p)",
+      "counter_hypothesis": "Interrupciones constantes en el segundo tiempo"
+    }
+  ]
+}

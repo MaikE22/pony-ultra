@@ -7,22 +7,6 @@
   },
   "nodes": [
     {
-      "id": "N_DUEL_MIDFIELD_FRICTION",
-      "label": "Choque en medio-espacios: Tom Krauß (3.11 entradas/p) y Sosa (2.67 entradas/p) vs Ezechiel Banzuzi (2.25 entradas/p, 1.92 faltas/p)",
-      "file_type": "concept",
-      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
-      "node_type": "TACTICAL_DUEL",
-      "epistemic_tag": "EXTRACTED"
-    },
-    {
-      "id": "mkt_25_saves_home_over_3.5",
-      "label": "Atajadas Marvin Schwäbe (FC Köln) - Más de 3.5",
-      "file_type": "concept",
-      "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
-      "node_type": "MARKET",
-      "epistemic_tag": "CALCULATED"
-    },
-    {
       "id": "N_PLAYER_NUSA",
       "label": "Antonio Nusa (RB Leipzig #7 - Extremo Izquierdo 1v1: 2.31 tiros/p, 1.08 SOT/p, 2.08 KP/p)",
       "file_type": "concept",

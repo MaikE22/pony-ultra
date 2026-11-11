@@ -1,0 +1,261 @@
+{
+  "god_nodes": [
+    {
+      "node_id": "N_COACH_PAU_QUESADA_WIDE_SIEGE",
+      "node_type": "tactical_system",
+      "label": "Real Madrid W (4-2-3-1, Pau Quesada): posesion dominante (~61%, 505 pases/90, PPDA 8.6) y sobrecarga exterior con Olga Carmona, Linda Caicedo y Athenea",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 8,
+      "excitatory_mass": 11.06,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 28.5768,
+      "god_node_score": 26.0667
+    },
+    {
+      "node_id": "N_ABS_CLARA_MATEO_SUSPENDED",
+      "node_type": "player_profile",
+      "label": "Baja por sancion de Clara Mateo (delantera/creadora #1 de Paris FC, roja vs Hacken) reduciendo -14% xG y concentrando tiros en Dufour/Bussy",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 5,
+      "excitatory_mass": 6.98,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 3.74,
+      "god_node_score": 10.684
+    },
+    {
+      "node_id": "N_PFC_CENTRAL_SHOT_BLOCK",
+      "node_type": "tactical_mechanism",
+      "label": "Muro central de Paris FC (Ould Hocine + Greboval + Korosec) con alta tasa de bloqueo frontal (block_rate=0.29) y despejes a banda/fondo",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 4,
+      "excitatory_mass": 5.65,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 8.9676,
+      "god_node_score": 10.977
+    },
+    {
+      "node_id": "N_PLAYER_WEIR_BRUUN_AXIS",
+      "node_type": "player_profile",
+      "label": "Caroline Weir (22% cuota de tiro, 42% SOT, balon parado) y Signe Bruun (20% cuota, 41% SOT en area) lideran el volumen rematador local",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 3,
+      "excitatory_mass": 4.18,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 2.34,
+      "god_node_score": 6.444
+    },
+    {
+      "node_id": "N_REFEREE_EMILY_HEASLIP",
+      "node_type": "context_referee",
+      "label": "Arbitra Emily Heaslip (ENG, 21.2 faltas/p, 2.85 amarillas/p): criterio fluido europeo con baja tasa de interrupcion",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 3,
+      "excitatory_mass": 4.14,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 2.32,
+      "god_node_score": 6.412
+    }
+  ],
+  "sheaf_contradictions": [],
+  "market_graph_support": {
+    "__meta__": {
+      "has_shot_block_duel": true,
+      "total_edges": 24
+    },
+    "N_COACH_PAU_QUESADA_WIDE_SIEGE": {
+      "graph_support": 0.9719,
+      "direct_pos": 2.74,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 2.74,
+      "n_edges": 2
+    },
+    "cat_38_passes_home_over_445.5": {
+      "graph_support": 0.9587,
+      "direct_pos": 1.44,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.72,
+      "raw_signal": 2.16,
+      "n_edges": 1
+    },
+    "cat_39_passes_away_under_395.5": {
+      "graph_support": 0.9094,
+      "direct_pos": 1.42,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.42,
+      "n_edges": 1
+    },
+    "N_PFC_CENTRAL_SHOT_BLOCK": {
+      "graph_support": 0.9553,
+      "direct_pos": 1.38,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.69,
+      "raw_signal": 2.07,
+      "n_edges": 1
+    },
+    "cat_08_corners_home_over_4.5": {
+      "graph_support": 0.9499,
+      "direct_pos": 1.45,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.5002,
+      "raw_signal": 1.9503,
+      "n_edges": 1
+    },
+    "cat_08_corners_home_over_5.5": {
+      "graph_support": 0.9448,
+      "direct_pos": 1.38,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4761,
+      "raw_signal": 1.8561,
+      "n_edges": 1
+    },
+    "cat_07_corners_over_8.5": {
+      "graph_support": 0.954,
+      "direct_pos": 1.36,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.68,
+      "raw_signal": 2.04,
+      "n_edges": 1
+    },
+    "cat_14_shots_alt_home_over_12.5": {
+      "graph_support": 0.9492,
+      "direct_pos": 1.44,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4968,
+      "raw_signal": 1.9368,
+      "n_edges": 1
+    },
+    "cat_11_shots_home_over_13.5": {
+      "graph_support": 0.9564,
+      "direct_pos": 1.4,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.7,
+      "raw_signal": 2.1,
+      "n_edges": 1
+    },
+    "cat_30_gkicks_away_over_7.5": {
+      "graph_support": 0.9206,
+      "direct_pos": 1.02,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.51,
+      "raw_signal": 1.53,
+      "n_edges": 1
+    },
+    "cat_17_shots_weir_over_2.5": {
+      "graph_support": 0.9071,
+      "direct_pos": 1.4,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.4,
+      "n_edges": 1
+    },
+    "cat_24_sot_weir_over_0.5": {
+      "graph_support": 0.9094,
+      "direct_pos": 1.42,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.42,
+      "n_edges": 1
+    },
+    "cat_24_sot_bruun_over_0.5": {
+      "graph_support": 0.9025,
+      "direct_pos": 1.36,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.36,
+      "n_edges": 1
+    },
+    "cat_22_sot_alt_away_under_4.5": {
+      "graph_support": 0.9126,
+      "direct_pos": 1.45,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.45,
+      "n_edges": 1
+    },
+    "cat_19_sot_away_under_3.5": {
+      "graph_support": 0.9013,
+      "direct_pos": 1.35,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.35,
+      "n_edges": 1
+    },
+    "cat_15_shots_alt_away_under_11.5": {
+      "graph_support": 0.9071,
+      "direct_pos": 1.4,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.4,
+      "n_edges": 1
+    },
+    "cat_12_shots_away_under_10.5": {
+      "graph_support": 0.9001,
+      "direct_pos": 1.34,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.34,
+      "n_edges": 1
+    },
+    "cat_02_dc_1x": {
+      "graph_support": 0.9116,
+      "direct_pos": 1.44,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.44,
+      "n_edges": 1
+    },
+    "cat_01_1x2_home": {
+      "graph_support": 0.9048,
+      "direct_pos": 1.38,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.38,
+      "n_edges": 1
+    },
+    "cat_21_sot_alt_home_over_3.5": {
+      "graph_support": 0.9553,
+      "direct_pos": 1.38,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.69,
+      "raw_signal": 2.07,
+      "n_edges": 1
+    },
+    "cat_26_fouls_total_under_24.5": {
+      "graph_support": 0.9025,
+      "direct_pos": 1.36,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.36,
+      "n_edges": 1
+    },
+    "cat_09_cards_total_under_4.5": {
+      "graph_support": 0.9048,
+      "direct_pos": 1.38,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.38,
+      "n_edges": 1
+    },
+    "cat_10_cards_home_under_2.5": {
+      "graph_support": 0.9071,
+      "direct_pos": 1.4,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.4,
+      "n_edges": 1
+    }
+  },
+  "graph_param_modulations": {
+    "applied_count": 1,
+    "modulations": [
+      "Graph node 'N_COACH_SOUBEYRAND_MIDLOW_BLOCK' -> home.opponent_block_rate 0.29 -> 0.345"
+    ],
+    "nodes_inspected": 29
+  },
+  "graphify_export": {
+    "nodes": 29,
+    "links": 24
+  }
+}

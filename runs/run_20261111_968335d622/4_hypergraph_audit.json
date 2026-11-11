@@ -1,0 +1,319 @@
+{
+  "god_nodes": [
+    {
+      "node_id": "N_COACH_NACIONAL_WIDE_OVERLOAD",
+      "node_type": "tactical_system",
+      "label": "Atletico Nacional (4-2-3-1, Efrain Juarez / Diego Arias): 53% posesion (~445 pases/90, PPDA 9.8), amplitud profunda con Andres Roman y Marino Hinestroza y creacion de Edwin Cardona",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 9,
+      "excitatory_mass": 12.52,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 6.51,
+      "god_node_score": 19.116
+    },
+    {
+      "node_id": "N_PLAYER_MORELOS_CARDONA_AXIS",
+      "node_type": "player_profile",
+      "label": "Alfredo Morelos (27% share, 38% SOT) y Edwin Cardona (21% share, 35% SOT, balon parado) concentran el 48% de los 14.0 remates proyectados de Nacional",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 5,
+      "excitatory_mass": 7.06,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 11.7465,
+      "god_node_score": 13.9346
+    },
+    {
+      "node_id": "N_COACH_HERRERA_DIRECT_VOLUME",
+      "node_type": "tactical_system",
+      "label": "Once Caldas (4-2-3-1, Hernan Dario Herrera): bloque compacto (PPDA 11.4, 47% posesion), transicion vertical con Michael Barrios y Jefry Zapata y descarga a Dayro Moreno",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 5,
+      "excitatory_mass": 6.93,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 3.715,
+      "god_node_score": 10.644
+    },
+    {
+      "node_id": "N_BILATERAL_CENTRAL_SHOT_BLOCK",
+      "node_type": "tactical_mechanism",
+      "label": "Doble cerrojo frontal de centrales (Tesillo + Aguirre en Nacional y Jorge Cardona + Palacios en Once Caldas, block_rate=0.28-0.29) desviando tiros a corner",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 4,
+      "excitatory_mass": 5.67,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 9.0342,
+      "god_node_score": 11.0157
+    },
+    {
+      "node_id": "N_REFEREE_ARARAT_SANTIAGO_RIGOR",
+      "node_type": "context_referee",
+      "label": "Arbitraje Dimayor (Nolberto Ararat / Bismarks Santiago, 26.8 faltas/p, 5.15 amarillas/p, 0.28 rojas/p): alto rigor disciplinario en clasico regional",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 4,
+      "excitatory_mass": 5.65,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 3.075,
+      "god_node_score": 8.62
+    }
+  ],
+  "sheaf_contradictions": [],
+  "market_graph_support": {
+    "__meta__": {
+      "has_shot_block_duel": true,
+      "total_edges": 30
+    },
+    "N_PLAYER_DAYRO_MORENO_HUB": {
+      "graph_support": 0.9094,
+      "direct_pos": 1.42,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.42,
+      "n_edges": 1
+    },
+    "N_PLAYER_MORELOS_CARDONA_AXIS": {
+      "graph_support": 0.9083,
+      "direct_pos": 1.41,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.41,
+      "n_edges": 1
+    },
+    "cat_17_shots_dayro_over_2.5": {
+      "graph_support": 0.9506,
+      "direct_pos": 1.45,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.5147,
+      "raw_signal": 1.9647,
+      "n_edges": 1
+    },
+    "cat_24_sot_dayro_over_1.5": {
+      "graph_support": 0.9456,
+      "direct_pos": 1.38,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4899,
+      "raw_signal": 1.8699,
+      "n_edges": 1
+    },
+    "cat_17_shots_morelos_over_2.5": {
+      "graph_support": 0.9476,
+      "direct_pos": 1.41,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.497,
+      "raw_signal": 1.907,
+      "n_edges": 1
+    },
+    "cat_24_sot_morelos_over_0.5": {
+      "graph_support": 0.9484,
+      "direct_pos": 1.42,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.5005,
+      "raw_signal": 1.9205,
+      "n_edges": 1
+    },
+    "cat_17_shots_cardona_over_1.5": {
+      "graph_support": 0.9491,
+      "direct_pos": 1.43,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.5041,
+      "raw_signal": 1.9341,
+      "n_edges": 1
+    },
+    "N_BILATERAL_CENTRAL_SHOT_BLOCK": {
+      "graph_support": 0.906,
+      "direct_pos": 1.39,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.39,
+      "n_edges": 1
+    },
+    "cat_07_corners_over_8.5": {
+      "graph_support": 0.9494,
+      "direct_pos": 1.44,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.5004,
+      "raw_signal": 1.9404,
+      "n_edges": 1
+    },
+    "cat_08_corners_away_over_4.5": {
+      "graph_support": 0.9083,
+      "direct_pos": 1.41,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.41,
+      "n_edges": 1
+    },
+    "cat_16_shots_alt_total_over_21.5": {
+      "graph_support": 0.9494,
+      "direct_pos": 1.44,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.5004,
+      "raw_signal": 1.9404,
+      "n_edges": 1
+    },
+    "cat_13_shots_total_over_23.5": {
+      "graph_support": 0.9465,
+      "direct_pos": 1.4,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4865,
+      "raw_signal": 1.8865,
+      "n_edges": 1
+    },
+    "cat_14_shots_alt_home_over_10.5": {
+      "graph_support": 0.9094,
+      "direct_pos": 1.42,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.42,
+      "n_edges": 1
+    },
+    "cat_11_shots_home_over_11.5": {
+      "graph_support": 0.9048,
+      "direct_pos": 1.38,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.38,
+      "n_edges": 1
+    },
+    "cat_15_shots_alt_away_over_10.5": {
+      "graph_support": 0.9105,
+      "direct_pos": 1.43,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.43,
+      "n_edges": 1
+    },
+    "cat_12_shots_away_over_12.5": {
+      "graph_support": 0.906,
+      "direct_pos": 1.39,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.39,
+      "n_edges": 1
+    },
+    "cat_22_sot_alt_away_over_3.5": {
+      "graph_support": 0.9083,
+      "direct_pos": 1.41,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.41,
+      "n_edges": 1
+    },
+    "cat_21_sot_alt_home_over_3.5": {
+      "graph_support": 0.9048,
+      "direct_pos": 1.38,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.38,
+      "n_edges": 1
+    },
+    "cat_25_saves_home_over_3.5": {
+      "graph_support": 0.9462,
+      "direct_pos": 1.39,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.49,
+      "raw_signal": 1.88,
+      "n_edges": 1
+    },
+    "cat_02_dc_x2": {
+      "graph_support": 0.9048,
+      "direct_pos": 1.38,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.38,
+      "n_edges": 1
+    },
+    "cat_04_btts_yes": {
+      "graph_support": 0.9037,
+      "direct_pos": 1.37,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.37,
+      "n_edges": 1
+    },
+    "cat_09_cards_total_over_4.5": {
+      "graph_support": 0.9126,
+      "direct_pos": 1.45,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.45,
+      "n_edges": 1
+    },
+    "cat_10_cards_away_over_2.5": {
+      "graph_support": 0.906,
+      "direct_pos": 1.39,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.39,
+      "n_edges": 1
+    },
+    "cat_26_fouls_total_over_25.5": {
+      "graph_support": 0.9094,
+      "direct_pos": 1.42,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.42,
+      "n_edges": 1
+    },
+    "cat_29_gkicks_home_over_7.5": {
+      "graph_support": 0.8523,
+      "direct_pos": 1.0275,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.0275,
+      "n_edges": 1
+    },
+    "cat_34_throwins_total_over_38.5": {
+      "graph_support": 0.9048,
+      "direct_pos": 1.38,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.38,
+      "n_edges": 1
+    },
+    "cat_37_tackles_total_over_31.5": {
+      "graph_support": 0.906,
+      "direct_pos": 1.39,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.39,
+      "n_edges": 1
+    },
+    "cat_38_passes_home_over_380.5": {
+      "graph_support": 0.9025,
+      "direct_pos": 1.36,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.36,
+      "n_edges": 1
+    },
+    "cat_39_passes_away_over_435.5": {
+      "graph_support": 0.9048,
+      "direct_pos": 1.38,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.38,
+      "n_edges": 1
+    },
+    "cat_40_passes_total_over_815.5": {
+      "graph_support": 0.9037,
+      "direct_pos": 1.37,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.37,
+      "n_edges": 1
+    }
+  },
+  "graph_param_modulations": {
+    "applied_count": 3,
+    "modulations": [
+      "Graph node 'N_CTX_PALOGRANDE_2160M_GUARNE_PARITY' (altitude_aerodynamics) -> shots (13.0,14.0)->(13.39,14.28)",
+      "Graph node 'N_BILATERAL_CENTRAL_SHOT_BLOCK' (bilateral) -> home.opponent_block_rate 0.29 -> 0.3312",
+      "Graph node 'N_BILATERAL_CENTRAL_SHOT_BLOCK' (bilateral) -> away.opponent_block_rate 0.28 -> 0.3213"
+    ],
+    "nodes_inspected": 36
+  },
+  "graphify_export": {
+    "nodes": 35,
+    "links": 30
+  }
+}

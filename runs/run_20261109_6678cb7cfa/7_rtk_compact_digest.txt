@@ -1,0 +1,28 @@
+=== [RTK COMPACT DIGEST | PONY-ULTRA 3.4] run_id=run_20261109_6678cb7cfa | fixture=fix_fratria_vs_sportist_svoge_2026-11-09 ===
+SIMS=5000 (2-Phase 45'+45') | INVARIANTS_OK=True | LAMBDA_SHRUNK=(1.4885, 0.7346) | DC_RHO=-0.07 | TEMPORAL=MATCHDAY_24H (xi_floor=0.05)
+K2_CERT: eligibles=59/59 | pareto_opt=3 | frontier=13 | pairs=78 | BT_CR=0.0 | unresolved=0 | VERIFIED=True
+GRAPH->SIM_MODS: actions=1 [Graph node 'N_COACH_SIRAKOV' -> home.opponent_block_rate 0.32 -> 0.375] | RECEIPT_SHA256=c4c9c5e680ae21a094a3ca44b96834f2d1c6eac1bc8f4a25bae85d5c73fa0348
+--- GOD NODES (Graphify + xT 2-Hop Flow Bridge) ---
+  * N_TACTIC_FRATRIA_WIDE_OVERLOAD [tactical_system|EXTRACTED] deg=5 exc=4.64 flow_bridge=5.9924 :: Desdoblamiento exterior Fratria con Vakula y Angelov generando centros y saques de esquina
+  * N_TACTIC_SVOGE_LOW_BLOCK [tactical_system|EXTRACTED] deg=3 exc=1.86 flow_bridge=2.0448 :: Bloque bajo Svoge con alta tasa de rechaces frontales y desvíos (opponent_block_rate 0.32)
+  * N_SVOGE_AWAY_STERILITY [context_asymmetry|EXTRACTED] deg=3 exc=2.82 flow_bridge=1.66 :: Esterilidad ofensiva fuera de casa de Svoge: 0V-3E-4D con solo 3 goles anotados en 7 salidas
+  * N_H2H_FRATRIA_DOMINANCE [historical_precedent|EXTRACTED] deg=2 exc=1.89 flow_bridge=1.195 :: Dominio H2H absoluto Fratria: 4 victorias en 4 duelos directos oficiales (3-0, 2-1, 2-0, 1-0)
+--- SHEAF CONTRADICTIONS (Recall H^1 Frustrated Cycles) ---
+  * NONE (0 frustrated cycles)
+--- PARETO FRONTIER & BRADLEY-TERRY TOP 8 ---
+  #1 cat_14_shots_alt_home_over_9.5 (Cat 14) | BT=0.5470 | Score=0.7853 | P=78.5% [CI95_low=69.7%] | Tail=0.805 | Graph=0.959 (orphan=False) | Pareto=True
+  #2 cat_08_corners_home_over_4.5 (Cat 08) | BT=0.2349 | Score=0.7641 | P=76.1% [CI95_low=67.1%] | Tail=0.786 | Graph=0.953 (orphan=False) | Pareto=False
+  #3 cat_15_shots_alt_away_under_9.5 (Cat 15) | BT=0.1261 | Score=0.7501 | P=76.6% [CI95_low=67.3%] | Tail=0.756 | Graph=0.889 (orphan=False) | Pareto=False
+  #4 cat_22_sot_alt_away_under_3.5 (Cat 22) | BT=0.0503 | Score=0.6170 | P=83.7% [CI95_low=75.4%] | Tail=0.845 | Graph=0.511 (orphan=True) | Pareto=True
+  #5 cat_12_shots_away_under_8.5 (Cat 12) | BT=0.0175 | Score=0.6896 | P=68.2% [CI95_low=58.3%] | Tail=0.656 | Graph=0.969 (orphan=False) | Pareto=True
+  #6 cat_11_shots_home_over_11.5 (Cat 11) | BT=0.0122 | Score=0.6818 | P=66.2% [CI95_low=56.5%] | Tail=0.704 | Graph=0.941 (orphan=False) | Pareto=False
+  #7 cat_05_goals_under_3.5 (Cat 05) | BT=0.0074 | Score=0.5839 | P=81.0% [CI95_low=72.3%] | Tail=0.811 | Graph=0.489 (orphan=True) | Pareto=False
+  #8 cat_19_sot_away_under_2.5 (Cat 19) | BT=0.0027 | Score=0.6652 | P=67.0% [CI95_low=57.1%] | Tail=0.637 | Graph=0.872 (orphan=False) | Pareto=False
+--- SELECTED TOP 3 (COMPLETE_TOP_3) ---
+  [PICK 1] cat_14_shots_alt_home_over_9.5 | Cat=14 | Title='Remates Alternativos Fratria - Más de 9.5' | OddsID=1.38 | P=78.54% | E[stat]=14.643 (SD=6.337, z=0.8115) | CI95=[69.7% - 87.4%] | BT=0.5470 | GraphSup=0.9594 (orphan=False, frust=0.0) | Stress=0.8739 | n=10 | Rule=Opta / Betano Standard
+  [PICK 2] cat_08_corners_home_over_4.5 | Cat=08 | Title='Córners FC Fratria - Más de 4.5' | OddsID=1.58 | P=76.08% | E[stat]=6.617 (SD=2.845, z=0.7441) | CI95=[67.1% - 85.1%] | BT=0.2349 | GraphSup=0.9531 (orphan=False, frust=0.0) | Stress=0.8589 | n=10 | Rule=Opta / Betano Standard
+  [PICK 3] cat_15_shots_alt_away_under_9.5 | Cat=15 | Title='Remates Alternativos Svoge - Menos de 9.5' | OddsID=1.42 | P=76.58% | E[stat]=7.167 (SD=3.615, z=0.6452) | CI95=[67.3% - 85.8%] | BT=0.1261 | GraphSup=0.8886 (orphan=False, frust=0.0) | Stress=0.8233 | n=10 | Rule=Opta / Betano Standard
+--- JOINT DEPENDENCY MATRIX P(A ^ B) & PHI CORRELATION ---
+  * cat_14_shots_alt_home_over_9.5 ^ cat_08_corners_home_over_4.5: P(A)=78.54%, P(B)=76.08% -> P(A^B)=63.90% | P(B|A)=81.36% | Indep=59.75% | Lift=1.069x | phi=0.237 | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).
+  * cat_14_shots_alt_home_over_9.5 ^ cat_15_shots_alt_away_under_9.5: P(A)=78.54%, P(B)=76.58% -> P(A^B)=59.82% | P(B|A)=76.17% | Indep=60.15% | Lift=0.995x | phi=-0.019 | Misma familia estadística (shots): comparten proceso generador directo en FT_90.
+  * cat_08_corners_home_over_4.5 ^ cat_15_shots_alt_away_under_9.5: P(A)=76.08%, P(B)=76.58% -> P(A^B)=58.28% | P(B|A)=76.60% | Indep=58.26% | Lift=1.0x | phi=0.001 | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).

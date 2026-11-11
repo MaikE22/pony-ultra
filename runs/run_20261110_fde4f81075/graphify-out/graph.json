@@ -1,0 +1,565 @@
+{
+  "directed": true,
+  "multigraph": false,
+  "graph": {
+    "fixture_id": "fix_internacional_de_bogota_vs_america_de_cali_2026-11-10",
+    "run_id": "run_20261110_fde4f81075"
+  },
+  "nodes": [
+    {
+      "id": "N_CTX_ALTITUDE_TECHO_2640M",
+      "label": "Altitud Bogota 2.640 msnm (Estadio Metropolitano de Techo, 14C): menor resistencia aerodinamica (+19% tiros lejanos) y desgaste visitante en el 2T",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "context_environmental",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_ABS_CARRASCAL_MURILLO_OUT",
+      "label": "Bajas en America de Cali de Rafael Carrascal (cuadro viral), Jhon Murillo (fatiga) y Daniel Valencia -> Josen Escobar y Yeison Guzman asumen conduccion",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "player_profile",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_COACH_VALINO_DIRECT_WING_VOLUME",
+      "label": "Internacional de Bogota (4-2-3-1, Ricardo Valino): presion en Techo (PPDA 10.6), amplitud con Cristian Dajome y Fabricio Sanguinetti y remate de media distancia de Facundo Bone",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "tactical_system",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_COACH_GONZALEZ_COMPACT_MIDBLOCK",
+      "label": "America de Cali (4-2-3-1 / 4-4-1-1, David Gonzalez): bloque medio-bajo para dosificar oxigeno a 2.640m (~445 pases/90) y transiciones con Yeison Guzman, Luis Quinones y Tomas Angel",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "tactical_system",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_AMERICA_ROSERO_TOVAR_BLOCK",
+      "label": "Muro central de America (Dany Rosero + Cristian Tovar / Marlon Torres) con alta tasa de bloqueo frontal (block_rate=0.30) ante tiros exteriores locales",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "tactical_mechanism",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_PLAYER_DAJOME_DUARTE_BONE_AXIS",
+      "label": "Diego Duarte (22% share), Cristian Dajome (21% share) y Facundo Bone (17% share) concentran el 60% del volumen rematador de Internacional de Bogota",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "player_profile",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_PLAYER_YEISON_GUZMAN_HUB",
+      "label": "Yeison Guzman (26% share, 38% SOT, balon parado) y Tomas Angel (23% share, 37% SOT) lideran el ataque de America de Cali",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "player_profile",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_REFEREE_JOSE_ORTIZ_CARDS",
+      "label": "Arbitro Jose Ortiz (Norte de Santander, 22.8 faltas/p, 5.8 amarillas/p, 0.31 rojas/p): perfil riguroso de tarjetas en duelo eliminatorio/liguero en Techo",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "context_referee",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "cat_02_dc_1x",
+      "label": "Doble Oportunidad - Internacional de Bogota o Empate (1X)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_02_dc_x2",
+      "label": "Doble Oportunidad - Empate o America de Cali (X2)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_05_goals_under_3.5",
+      "label": "Goles Totales - Menos de 3.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_07_corners_over_8.5",
+      "label": "Corners Totales - Mas de 8.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_08_corners_home_over_4.5",
+      "label": "Corners Internacional de Bogota - Mas de 4.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_09_cards_total_over_4.5",
+      "label": "Tarjetas Totales - Mas de 4.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_10_cards_home_over_2.5",
+      "label": "Tarjetas Internacional de Bogota - Mas de 2.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_11_shots_home_over_11.5",
+      "label": "Remates Internacional de Bogota - Mas de 11.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_13_shots_total_over_21.5",
+      "label": "Remates Totales - Mas de 21.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_14_shots_alt_home_over_10.5",
+      "label": "Remates Alt Internacional de Bogota - Mas de 10.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_15_shots_alt_away_over_9.5",
+      "label": "Remates Alt America de Cali - Mas de 9.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_16_shots_alt_total_over_20.5",
+      "label": "Remates Alt Totales - Mas de 20.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_17_shots_dajome_over_1.5",
+      "label": "Remates Cristian Dajome - Mas de 1.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_17_shots_guzman_over_1.5",
+      "label": "Remates Yeison Guzman - Mas de 1.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_21_sot_alt_home_over_2.5",
+      "label": "Tiros al Arco Alt Internacional de Bogota - Mas de 2.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_22_sot_alt_away_over_2.5",
+      "label": "Tiros al Arco Alt America de Cali - Mas de 2.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_23_sot_alt_total_under_9.5",
+      "label": "Tiros al Arco Alt Totales - Menos de 9.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_24_sot_guzman_over_0.5",
+      "label": "Tiros al Arco Yeison Guzman - Mas de 0.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_24_sot_duarte_over_0.5",
+      "label": "Tiros al Arco Diego Duarte - Mas de 0.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_25_saves_away_over_2.5",
+      "label": "Atajadas Jean Fernandes (America) - Mas de 2.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_26_fouls_total_over_23.5",
+      "label": "Faltas Totales - Mas de 23.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_30_gkicks_away_over_7.5",
+      "label": "Saques de Meta America de Cali - Mas de 7.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_38_passes_home_over_355.5",
+      "label": "Pases Internacional de Bogota - Mas de 355.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_39_passes_away_over_405.5",
+      "label": "Pases America de Cali - Mas de 405.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    }
+  ],
+  "links": [
+    {
+      "source": "N_CTX_ALTITUDE_TECHO_2640M",
+      "target": "N_COACH_VALINO_DIRECT_WING_VOLUME",
+      "relation": "enabled",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "weight": 1.4,
+      "polarity": 1,
+      "rationale": "La menor densidad del aire en Bogota (2.640 msnm) acelera la pelota (+19% tiros de media distancia) e impulsa la presion local en el 2T",
+      "counter_hypothesis": "Ritmo congelado por posesiones largas visitantes"
+    },
+    {
+      "source": "N_COACH_VALINO_DIRECT_WING_VOLUME",
+      "target": "N_AMERICA_ROSERO_TOVAR_BLOCK",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "weight": 1.38,
+      "polarity": 1,
+      "rationale": "El asedio exterior de Dajome y Sanguinetti más los tiros frontales de Bone chocan con el bloque medio-bajo de Rosero y Tovar",
+      "counter_hypothesis": "Espacios abiertos en la zaga visitante"
+    },
+    {
+      "source": "N_AMERICA_ROSERO_TOVAR_BLOCK",
+      "target": "cat_08_corners_home_over_4.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "weight": 1.42,
+      "polarity": 1,
+      "rationale": "El 30% de bloqueo frontal visitante mas los despejes de Hurtado y Bertel proyectan 5.1+ corners de Internacional de Bogota",
+      "counter_hypothesis": "Baja produccion por bandas locales"
+    },
+    {
+      "source": "N_AMERICA_ROSERO_TOVAR_BLOCK",
+      "target": "cat_07_corners_over_8.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "weight": 1.4,
+      "polarity": 1,
+      "rationale": "Suma combinada de 9.8 corners esperados (5.1 Inter Bogota + 4.7 America) impulsada por rebotes y tiros exteriores a 2.640m",
+      "counter_hypothesis": "Juego trabado en el circulo central"
+    },
+    {
+      "source": "N_AMERICA_ROSERO_TOVAR_BLOCK",
+      "target": "cat_14_shots_alt_home_over_10.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "weight": 1.44,
+      "polarity": 1,
+      "rationale": "Instinto 06: los remates bloqueados suman en Remates Totales Opta, sosteniendo los 12.6 tiros esperados de Internacional de Bogota (>10.5)",
+      "counter_hypothesis": "Menos de 9 tiros locales"
+    },
+    {
+      "source": "N_COACH_VALINO_DIRECT_WING_VOLUME",
+      "target": "cat_11_shots_home_over_11.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "weight": 1.38,
+      "polarity": 1,
+      "rationale": "Volumen constante de media distancia y centros en Techo (12.6 remates proyectados)",
+      "counter_hypothesis": "Bloqueo de posesion local"
+    },
+    {
+      "source": "N_CTX_ALTITUDE_TECHO_2640M",
+      "target": "cat_16_shots_alt_total_over_20.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "weight": 1.43,
+      "polarity": 1,
+      "rationale": "Media combinada de 24.0 remates totales en la altura bogotana supera con amplio margen la linea alternativa de 20.5",
+      "counter_hypothesis": "Partido sin llegadas a los arcos"
+    },
+    {
+      "source": "N_CTX_ALTITUDE_TECHO_2640M",
+      "target": "cat_13_shots_total_over_21.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "weight": 1.39,
+      "polarity": 1,
+      "rationale": "Intercambio de disparos exteriores de Bone/Dajome y Guzman/Quinones proyecta 24.0 tiros totales",
+      "counter_hypothesis": "Exceso de juego horizontal"
+    },
+    {
+      "source": "N_AMERICA_ROSERO_TOVAR_BLOCK",
+      "target": "cat_23_sot_alt_total_under_9.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "weight": 1.42,
+      "polarity": 1,
+      "rationale": "Instinto 06 + dispersion balistica a 2.640m: el alto bloqueo frontal (30%->41% modulado) filtra los disparos antes de porteria (<9.5 SOT totales)",
+      "counter_hypothesis": "Mas de 10 tiros entre los tres palos"
+    },
+    {
+      "source": "N_CTX_ALTITUDE_TECHO_2640M",
+      "target": "cat_30_gkicks_away_over_7.5",
+      "relation": "caused",
+      "confidence": "INFERRED",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "weight": 1.39,
+      "polarity": 1,
+      "rationale": "Menor friccion del aire en Techo provoca que los remates lejanos salgan desviados por linea de fondo, generando ~8.4 saques de meta para Jean Fernandes",
+      "counter_hypothesis": "Alta precision entre los tres palos"
+    },
+    {
+      "source": "N_PLAYER_DAJOME_DUARTE_BONE_AXIS",
+      "target": "cat_17_shots_dajome_over_1.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "weight": 1.41,
+      "polarity": 1,
+      "rationale": "Cristian Dajome absorbe el 21% de los tiros locales (~2.65 remates esperados en 86 minutos) encarando a Omar Bertel",
+      "counter_hypothesis": "Sustitucion temprana"
+    },
+    {
+      "source": "N_PLAYER_DAJOME_DUARTE_BONE_AXIS",
+      "target": "cat_24_sot_duarte_over_0.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "weight": 1.37,
+      "polarity": 1,
+      "rationale": "Diego Duarte (22% share, 36% SOT) finaliza centros laterales en el area chica",
+      "counter_hypothesis": "Aislado entre Rosero y Tovar"
+    },
+    {
+      "source": "N_PLAYER_DAJOME_DUARTE_BONE_AXIS",
+      "target": "cat_25_saves_away_over_2.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "weight": 1.38,
+      "polarity": 1,
+      "rationale": "Instinto 05: los disparos exteriores de Bone y Dajome a 2.640m exigen al menos 3 paradas de Jean Fernandes",
+      "counter_hypothesis": "Cero tiros a puerta locales"
+    },
+    {
+      "source": "N_ABS_CARRASCAL_MURILLO_OUT",
+      "target": "N_PLAYER_YEISON_GUZMAN_HUB",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "weight": 1.43,
+      "polarity": 1,
+      "rationale": "Las bajas de Rafael Carrascal y Jhon Murillo concentran la creacion, balon parado y remate exterior de America en Yeison Guzman (26% share)",
+      "counter_hypothesis": "Guzman sin contacto con la pelota"
+    },
+    {
+      "source": "N_PLAYER_YEISON_GUZMAN_HUB",
+      "target": "cat_17_shots_guzman_over_1.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "weight": 1.42,
+      "polarity": 1,
+      "rationale": "Yeison Guzman promedia ~3.0 remates totales por partido (incluyendo tiros libres directos y bloqueados Opta)",
+      "counter_hypothesis": "Marcaje personal de Larry Vasquez todo el partido"
+    },
+    {
+      "source": "N_PLAYER_YEISON_GUZMAN_HUB",
+      "target": "cat_24_sot_guzman_over_0.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "weight": 1.4,
+      "polarity": 1,
+      "rationale": "Guzman registra 38% de precision al arco (~1.14 SOT esperados)",
+      "counter_hypothesis": "Disparos desviados por la altura"
+    },
+    {
+      "source": "N_PLAYER_YEISON_GUZMAN_HUB",
+      "target": "cat_15_shots_alt_away_over_9.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "weight": 1.38,
+      "polarity": 1,
+      "rationale": "Guzman, Tomas Angel y Luis Quinones sostienen 11.4 remates visitantes esperados (>9.5)",
+      "counter_hypothesis": "Ahogo fisico total de America desde el 1T"
+    },
+    {
+      "source": "N_COACH_GONZALEZ_COMPACT_MIDBLOCK",
+      "target": "cat_05_goals_under_3.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "weight": 1.44,
+      "polarity": 1,
+      "rationale": "Tencion tactica de eliminatoria/Liga en Techo con bloques compactos (xG 1.22 vs 1.24) mantiene el marcador bajo 3.5 goles",
+      "counter_hypothesis": "Festival de goles tempranos en el primer cuarto de hora"
+    },
+    {
+      "source": "N_CTX_ALTITUDE_TECHO_2640M",
+      "target": "cat_02_dc_1x",
+      "relation": "enabled",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "weight": 1.36,
+      "polarity": 1,
+      "rationale": "La fortaleza de Internacional de Bogota a 2.640m sumada a la baja de Carrascal en America respalda el 1X local",
+      "counter_hypothesis": "Jerarquia individual de Guzman y Quinones define el 2"
+    },
+    {
+      "source": "N_COACH_GONZALEZ_COMPACT_MIDBLOCK",
+      "target": "cat_02_dc_x2",
+      "relation": "enabled",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "weight": 1.36,
+      "polarity": 1,
+      "rationale": "Jerarquia de plantilla de America de Cali con Jean Fernandes, Rosero, Guzman y Angel",
+      "counter_hypothesis": "Victoria local en el segundo tiempo por ahogo visitante"
+    },
+    {
+      "source": "N_REFEREE_JOSE_ORTIZ_CARDS",
+      "target": "cat_09_cards_total_over_4.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "weight": 1.46,
+      "polarity": 1,
+      "rationale": "El arbitro Jose Ortiz promedia 5.8 amarillas y 0.31 rojas por partido (multiplicador 1.18x) sobre una base de 5.7 tarjetas combinadas",
+      "counter_hypothesis": "Partido amistoso sin roces ni protestas"
+    },
+    {
+      "source": "N_REFEREE_JOSE_ORTIZ_CARDS",
+      "target": "cat_10_cards_home_over_2.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "weight": 1.4,
+      "polarity": 1,
+      "rationale": "Larry Vasquez, Dannovi Quinones e Irazoque cortan las transiciones de Guzman y Quinones bajo el criterio estricto de Jose Ortiz",
+      "counter_hypothesis": "Menos de 2 amarillas locales"
+    },
+    {
+      "source": "N_REFEREE_JOSE_ORTIZ_CARDS",
+      "target": "cat_26_fouls_total_over_23.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "weight": 1.41,
+      "polarity": 1,
+      "rationale": "Friccion en mediocampo (25.6 faltas combinadas esperadas) + fatiga en altura en el 2T superan la linea de 23.5 faltas",
+      "counter_hypothesis": "Fluidez continua sin interrupciones"
+    },
+    {
+      "source": "N_COACH_VALINO_DIRECT_WING_VOLUME",
+      "target": "cat_38_passes_home_over_355.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "weight": 1.41,
+      "polarity": 1,
+      "rationale": "Internacional de Bogota con 52% de posesion en Techo proyecta ~395 pases ante el repliegue medio de America (>355.5)",
+      "counter_hypothesis": "Juego exclusivamente de pelotazo largo"
+    },
+    {
+      "source": "N_COACH_GONZALEZ_COMPACT_MIDBLOCK",
+      "target": "cat_39_passes_away_over_405.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "weight": 1.41,
+      "polarity": 1,
+      "rationale": "America de Cali administra el oxigeno en Bogota mediante posesiones largas de seguridad entre Rosero, Tovar, Escobar y Guzman (~445 pases)",
+      "counter_hypothesis": "Perdida inmediata de balon visitante"
+    },
+    {
+      "source": "N_COACH_VALINO_DIRECT_WING_VOLUME",
+      "target": "cat_21_sot_alt_home_over_2.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "weight": 1.38,
+      "polarity": 1,
+      "rationale": "Internacional de Bogota proyecta ~4.3 SOT en Techo, superando la linea alternativa de 2.5 tiros al arco",
+      "counter_hypothesis": "Cero punteria local"
+    },
+    {
+      "source": "N_PLAYER_YEISON_GUZMAN_HUB",
+      "target": "cat_22_sot_alt_away_over_2.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_fde4f81075/input_bundle.json",
+      "weight": 1.38,
+      "polarity": 1,
+      "rationale": "America de Cali proyecta ~4.0 SOT con Guzman, Angel y Quinones (>2.5 SOT)",
+      "counter_hypothesis": "Menos de 2 tiros al arco visitantes"
+    }
+  ]
+}

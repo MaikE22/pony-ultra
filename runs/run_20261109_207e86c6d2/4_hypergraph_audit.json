@@ -1,0 +1,167 @@
+{
+  "god_nodes": [
+    {
+      "node_id": "N_CONTEXT_ALTITUDE",
+      "node_type": "context_environmental",
+      "label": "Altitud extrema Echaleche (3.250 msnm, 690 hPa): acelera balística del balón y reduce consumo VO2 máx",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 2,
+      "excitatory_mass": 1.91,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 1.205,
+      "god_node_score": 3.628
+    },
+    {
+      "node_id": "N_TACTIC_WIDE_FUNNEL_CORNERS",
+      "node_type": "tactical_mechanism",
+      "label": "Desdoblamiento exterior Gracia/Montaño: centros tensos y desvíos a córner de la zaga visitante",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 2,
+      "excitatory_mass": 1.87,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 1.185,
+      "god_node_score": 3.596
+    },
+    {
+      "node_id": "N_H2H_ECHALECHE_DOMINANCE",
+      "node_type": "historical_precedent",
+      "label": "Dominio histórico en Echaleche: victorias 1-0 (2026), 2-0 (2025) y 5-0 (2024) de Mushuc Runa sobre Delfín",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 2,
+      "excitatory_mass": 1.86,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 1.18,
+      "god_node_score": 3.588
+    },
+    {
+      "node_id": "N_CONTEXT_DELFIN_FATIGUE",
+      "node_type": "context_fatigue",
+      "label": "Fatiga y desventaja fisiológica Delfín: equipo costero (6 msnm), 4 PJ en 14d, solo 3 días de descanso post Copa Ecuador vs IDV",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 2,
+      "excitatory_mass": 1.85,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 1.175,
+      "god_node_score": 3.58
+    },
+    {
+      "node_id": "cat_14_shots_alt_home_over_11.5",
+      "node_type": "market_target",
+      "label": "Remates Alternativos Mushuc Runa - Más de 11.5",
+      "epistemic_tag": "CALCULATED",
+      "degree": 1,
+      "excitatory_mass": 0.96,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 0.73,
+      "god_node_score": 1.868
+    }
+  ],
+  "sheaf_contradictions": [],
+  "market_graph_support": {
+    "__meta__": {
+      "has_shot_block_duel": false,
+      "total_edges": 11
+    },
+    "cat_11_shots_home_over_13.5": {
+      "graph_support": 0.8373,
+      "direct_pos": 0.95,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 0.95,
+      "n_edges": 1
+    },
+    "cat_14_shots_alt_home_over_11.5": {
+      "graph_support": 0.8393,
+      "direct_pos": 0.96,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 0.96,
+      "n_edges": 1
+    },
+    "cat_08_corners_home_over_5.5": {
+      "graph_support": 0.8312,
+      "direct_pos": 0.92,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 0.92,
+      "n_edges": 1
+    },
+    "cat_08_corners_home_over_4.5": {
+      "graph_support": 0.8373,
+      "direct_pos": 0.95,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 0.95,
+      "n_edges": 1
+    },
+    "cat_12_shots_away_under_9.5": {
+      "graph_support": 0.8332,
+      "direct_pos": 0.93,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 0.93,
+      "n_edges": 1
+    },
+    "cat_19_sot_away_under_3.5": {
+      "graph_support": 0.8312,
+      "direct_pos": 0.92,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 0.92,
+      "n_edges": 1
+    },
+    "cat_17_shots_carrillo_over_2.5": {
+      "graph_support": 0.8312,
+      "direct_pos": 0.92,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 0.92,
+      "n_edges": 1
+    },
+    "cat_17_shots_gracia_over_1.5": {
+      "graph_support": 0.8269,
+      "direct_pos": 0.9,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 0.9,
+      "n_edges": 1
+    },
+    "cat_01_1x2_home": {
+      "graph_support": 0.8291,
+      "direct_pos": 0.91,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 0.91,
+      "n_edges": 1
+    },
+    "cat_02_double_chance_1x": {
+      "graph_support": 0.8373,
+      "direct_pos": 0.95,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 0.95,
+      "n_edges": 1
+    },
+    "cat_25_saves_heras_over_3.5": {
+      "graph_support": 0.8291,
+      "direct_pos": 0.91,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 0.91,
+      "n_edges": 1
+    }
+  },
+  "graph_param_modulations": {
+    "applied_count": 3,
+    "modulations": [
+      "Graph node 'N_CONTEXT_ALTITUDE' (altitude_hypoxia) -> shots (14.8,8.6)->(15.244,8.772), away.expected_goals 0.78->0.7527",
+      "Graph node 'N_CONTEXT_DELFIN_FATIGUE' (inst_04_multicomp_rest) -> away.expected_goals 0.7527 -> 0.7238, away.xi_uncertainty=0.115",
+      "Graph node 'N_TACTIC_WIDE_FUNNEL_CORNERS' -> corners boost (6.4,3.4) -> (6.592,3.502)"
+    ],
+    "nodes_inspected": 23
+  },
+  "graphify_export": {
+    "nodes": 18,
+    "links": 11
+  }
+}

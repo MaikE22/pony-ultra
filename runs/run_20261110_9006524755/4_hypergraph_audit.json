@@ -1,0 +1,224 @@
+{
+  "god_nodes": [
+    {
+      "node_id": "N_TACTIC_WIDE_FUNNEL_CORNERS",
+      "node_type": "tactical_mechanism",
+      "label": "Embudo exterior de Manu Fuster, Miyashiro y Pezzolesi generando centros, desvios a corner (5.5 locales) y saques de meta rivales",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 4,
+      "excitatory_mass": 5.34,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 8.172,
+      "god_node_score": 10.4728
+    },
+    {
+      "node_id": "N_SERRADELL_RECIO_SHOT_BLOCK",
+      "node_type": "tactical_mechanism",
+      "label": "Muro central Alex Serradell + Iker Recio + Justin Smith bloqueando tiros frontales de Las Palmas (block_rate=0.29)",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 3,
+      "excitatory_mass": 4.03,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 5.883,
+      "god_node_score": 7.7712
+    },
+    {
+      "node_id": "N_CTX_INSULAR_FATIGUE_ELDENSE",
+      "node_type": "context_environmental",
+      "label": "Desplazamiento aereo Alicante-Gran Canaria + 24h extra de espera por Borrasca Bruna erosiona la transicion ofensiva visitante en 2T",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 3,
+      "excitatory_mass": 4.12,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 2.31,
+      "god_node_score": 6.396
+    },
+    {
+      "node_id": "N_COACH_CALLEJA_LOW_BLOCK",
+      "node_type": "tactical_system",
+      "label": "CD Eldense (Javi Calleja 4-4-2): bloque medio-bajo reactivo (~38% posesion, 335 pases/90) tras viaje insular de 2.000 km y aplazamiento de 24h",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 3,
+      "excitatory_mass": 4.08,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 2.29,
+      "god_node_score": 6.364
+    },
+    {
+      "node_id": "N_PLAYER_KIRIAN_ORGANIZER",
+      "node_type": "player_profile",
+      "label": "Kirian Rodriguez (CM organizador Las Palmas): eje de circulacion con >85 toques por partido y llegada desde segunda linea",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 2,
+      "excitatory_mass": 2.8,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 3.6075,
+      "god_node_score": 5.123
+    }
+  ],
+  "sheaf_contradictions": [],
+  "market_graph_support": {
+    "__meta__": {
+      "has_shot_block_duel": true,
+      "total_edges": 18
+    },
+    "N_PLAYER_KIRIAN_ORGANIZER": {
+      "graph_support": 0.9013,
+      "direct_pos": 1.35,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.35,
+      "n_edges": 1
+    },
+    "cat_38_passes_home_over_445.5": {
+      "graph_support": 0.9493,
+      "direct_pos": 1.45,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4894,
+      "raw_signal": 1.9394,
+      "n_edges": 1
+    },
+    "cat_39_passes_away_under_375.5": {
+      "graph_support": 0.9013,
+      "direct_pos": 1.35,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.35,
+      "n_edges": 1
+    },
+    "N_SERRADELL_RECIO_SHOT_BLOCK": {
+      "graph_support": 0.9013,
+      "direct_pos": 1.35,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.35,
+      "n_edges": 1
+    },
+    "N_TACTIC_WIDE_FUNNEL_CORNERS": {
+      "graph_support": 0.8955,
+      "direct_pos": 0.975,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.3291,
+      "raw_signal": 1.3041,
+      "n_edges": 1
+    },
+    "cat_08_corners_home_over_4.5": {
+      "graph_support": 0.9393,
+      "direct_pos": 1.42,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.3461,
+      "raw_signal": 1.7661,
+      "n_edges": 1
+    },
+    "cat_07_corners_total_over_8.5": {
+      "graph_support": 0.9303,
+      "direct_pos": 1.32,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.3218,
+      "raw_signal": 1.6418,
+      "n_edges": 1
+    },
+    "cat_30_gk_kicks_away_over_7.5": {
+      "graph_support": 0.8829,
+      "direct_pos": 0.975,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.2377,
+      "raw_signal": 1.2127,
+      "n_edges": 1
+    },
+    "cat_14_shots_alt_home_over_10.5": {
+      "graph_support": 0.9442,
+      "direct_pos": 1.38,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4657,
+      "raw_signal": 1.8457,
+      "n_edges": 1
+    },
+    "cat_22_sot_alt_away_under_4.5": {
+      "graph_support": 0.9071,
+      "direct_pos": 1.4,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.4,
+      "n_edges": 1
+    },
+    "cat_15_shots_alt_away_under_10.5": {
+      "graph_support": 0.9048,
+      "direct_pos": 1.38,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.38,
+      "n_edges": 1
+    },
+    "cat_12_shots_away_under_9.5": {
+      "graph_support": 0.9001,
+      "direct_pos": 1.34,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.34,
+      "n_edges": 1
+    },
+    "cat_02_dc_1x": {
+      "graph_support": 0.9071,
+      "direct_pos": 1.4,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.4,
+      "n_edges": 1
+    },
+    "cat_05_goals_under_3.5": {
+      "graph_support": 0.9048,
+      "direct_pos": 1.38,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.38,
+      "n_edges": 1
+    },
+    "cat_09_cards_total_over_4.5": {
+      "graph_support": 0.9013,
+      "direct_pos": 1.35,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.35,
+      "n_edges": 1
+    },
+    "cat_10_cards_away_over_2.5": {
+      "graph_support": 0.9013,
+      "direct_pos": 1.35,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.35,
+      "n_edges": 1
+    },
+    "cat_17_shots_jese_over_1.5": {
+      "graph_support": 0.9001,
+      "direct_pos": 1.34,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.34,
+      "n_edges": 1
+    },
+    "cat_17_shots_fuster_over_1.5": {
+      "graph_support": 0.8976,
+      "direct_pos": 1.32,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.32,
+      "n_edges": 1
+    }
+  },
+  "graph_param_modulations": {
+    "applied_count": 4,
+    "modulations": [
+      "Graph node 'N_COACH_CALLEJA_LOW_BLOCK' -> home.opponent_block_rate 0.29 -> 0.345",
+      "Graph node 'N_SERRADELL_RECIO_SHOT_BLOCK' -> away.opponent_block_rate 0.22 -> 0.275",
+      "Graph node 'N_TACTIC_WIDE_FUNNEL_CORNERS' -> corners boost (5.5,3.2) -> (5.665,3.296)",
+      "Graph node 'N_CTX_INSULAR_FATIGUE_ELDENSE' (inst_04_multicomp_rest) -> away.expected_goals 0.78 -> 0.75, away.xi_uncertainty=0.08"
+    ],
+    "nodes_inspected": 23
+  },
+  "graphify_export": {
+    "nodes": 23,
+    "links": 18
+  }
+}

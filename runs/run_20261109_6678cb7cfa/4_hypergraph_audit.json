@@ -1,0 +1,189 @@
+{
+  "god_nodes": [
+    {
+      "node_id": "N_TACTIC_FRATRIA_WIDE_OVERLOAD",
+      "node_type": "tactical_system",
+      "label": "Desdoblamiento exterior Fratria con Vakula y Angelov generando centros y saques de esquina",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 5,
+      "excitatory_mass": 4.64,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 5.9924,
+      "god_node_score": 10.181
+    },
+    {
+      "node_id": "N_TACTIC_SVOGE_LOW_BLOCK",
+      "node_type": "tactical_system",
+      "label": "Bloque bajo Svoge con alta tasa de rechaces frontales y desvíos (opponent_block_rate 0.32)",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 3,
+      "excitatory_mass": 1.86,
+      "inhibitory_mass": 0.93,
+      "flow_bridge_score": 2.0448,
+      "god_node_score": 5.4919
+    },
+    {
+      "node_id": "N_SVOGE_AWAY_STERILITY",
+      "node_type": "context_asymmetry",
+      "label": "Esterilidad ofensiva fuera de casa de Svoge: 0V-3E-4D con solo 3 goles anotados en 7 salidas",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 3,
+      "excitatory_mass": 2.82,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 1.66,
+      "god_node_score": 5.356
+    },
+    {
+      "node_id": "N_H2H_FRATRIA_DOMINANCE",
+      "node_type": "historical_precedent",
+      "label": "Dominio H2H absoluto Fratria: 4 victorias en 4 duelos directos oficiales (3-0, 2-1, 2-0, 1-0)",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 2,
+      "excitatory_mass": 1.89,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 1.195,
+      "god_node_score": 3.612
+    },
+    {
+      "node_id": "cat_12_shots_away_under_8.5",
+      "node_type": "market_target",
+      "label": "Remates Sportist Svoge - Menos de 8.5",
+      "epistemic_tag": "CALCULATED",
+      "degree": 2,
+      "excitatory_mass": 1.86,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 1.18,
+      "god_node_score": 3.588
+    }
+  ],
+  "sheaf_contradictions": [],
+  "market_graph_support": {
+    "__meta__": {
+      "has_shot_block_duel": true,
+      "total_edges": 16
+    },
+    "N_TACTIC_FRATRIA_WIDE_OVERLOAD": {
+      "graph_support": 0.8312,
+      "direct_pos": 0.92,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 0.92,
+      "n_edges": 1
+    },
+    "N_TACTIC_SVOGE_LOW_BLOCK": {
+      "graph_support": 0.8353,
+      "direct_pos": 0.94,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 0.94,
+      "n_edges": 1
+    },
+    "cat_12_shots_away_under_8.5": {
+      "graph_support": 0.9555,
+      "direct_pos": 1.86,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.2162,
+      "raw_signal": 2.0762,
+      "n_edges": 2
+    },
+    "cat_19_sot_away_under_2.5": {
+      "graph_support": 0.8332,
+      "direct_pos": 0.93,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 0.93,
+      "n_edges": 1
+    },
+    "cat_08_corners_home_over_4.5": {
+      "graph_support": 0.8743,
+      "direct_pos": 0.94,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.2162,
+      "raw_signal": 1.1562,
+      "n_edges": 1
+    },
+    "cat_08_corners_home_over_5.5": {
+      "graph_support": 0.8684,
+      "direct_pos": 0.91,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.2093,
+      "raw_signal": 1.1193,
+      "n_edges": 1
+    },
+    "cat_11_shots_home_over_11.5": {
+      "graph_support": 0.8704,
+      "direct_pos": 0.92,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.2116,
+      "raw_signal": 1.1316,
+      "n_edges": 1
+    },
+    "cat_14_shots_alt_home_over_9.5": {
+      "graph_support": 0.8763,
+      "direct_pos": 0.95,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.2185,
+      "raw_signal": 1.1685,
+      "n_edges": 1
+    },
+    "cat_15_shots_alt_away_under_9.5": {
+      "graph_support": 0.8373,
+      "direct_pos": 0.95,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 0.95,
+      "n_edges": 1
+    },
+    "cat_17_shots_vakula_over_2.5": {
+      "graph_support": 0.8312,
+      "direct_pos": 0.92,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 0.92,
+      "n_edges": 1
+    },
+    "cat_17_shots_trifonov_over_2.5": {
+      "graph_support": 0.8312,
+      "direct_pos": 0.92,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 0.92,
+      "n_edges": 1
+    },
+    "cat_01_1x2_home": {
+      "graph_support": 0.9421,
+      "direct_pos": 1.81,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.81,
+      "n_edges": 2
+    },
+    "cat_02_double_chance_1x": {
+      "graph_support": 0.8393,
+      "direct_pos": 0.96,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 0.96,
+      "n_edges": 1
+    },
+    "cat_01_1x2_away": {
+      "graph_support": 0.1887,
+      "direct_pos": 0.0,
+      "direct_neg": 0.93,
+      "two_hop_flow": 0.0,
+      "raw_signal": -0.93,
+      "n_edges": 1
+    }
+  },
+  "graph_param_modulations": {
+    "applied_count": 1,
+    "modulations": [
+      "Graph node 'N_COACH_SIRAKOV' -> home.opponent_block_rate 0.32 -> 0.375"
+    ],
+    "nodes_inspected": 26
+  },
+  "graphify_export": {
+    "nodes": 20,
+    "links": 16
+  }
+}

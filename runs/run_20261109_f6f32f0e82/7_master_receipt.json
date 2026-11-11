@@ -1,9 +1,32 @@
 {
-  "schema_version": "pony-3.0",
+  "schema_version": "pony-3.4",
   "run_id": "run_20261109_f6f32f0e82",
   "fixture_id": "fix_atlético_de_madrid_vs_fc_barcelona_2026-11-09",
   "n_sims": 5000,
+  "temporal_core": {
+    "as_of_utc": "2026-11-09T13:39:32Z",
+    "kickoff_utc": "UNSPECIFIED",
+    "hours_to_kickoff": null,
+    "temporal_regime": "STANDARD_PRE_MATCH",
+    "recommended_xi_uncertainty_floor": 0.065,
+    "lineup_expectation": "PROJECTED_STARTER"
+  },
+  "graph_param_modulations": {
+    "applied_count": 2,
+    "modulations": [
+      "Graph node 'node_atleti_120m_ucl_fatigue' -> home.expected_goals 1.52 -> 1.4616",
+      "Graph node 'node_simeone_low_block_funnel' -> home.opponent_block_rate 0.25 -> 0.305"
+    ],
+    "nodes_inspected": 13
+  },
+  "shrunk_lambda_home": 1.4554,
+  "shrunk_lambda_away": 1.9828,
+  "dixon_coles_rho": -0.07,
   "invariants_ok": true,
+  "ignored_team_param_keys": {
+    "home": [],
+    "away": []
+  },
   "god_nodes": [
     {
       "node_id": "node_alvarez_giuliano_transitions",
@@ -11,8 +34,10 @@
       "label": "Transiciones quirúrgicas de Julián Álvarez (2.65 Sh/90, 1.10 SoT/90) y Giuliano Simeone a la espalda de Balde/Íñigo (4/5 y 7/8 SOT en H2Hs)",
       "epistemic_tag": "EXTRACTED",
       "degree": 4,
-      "excitatory_mass": 3.0700000000000003,
-      "inhibitory_mass": 0
+      "excitatory_mass": 3.07,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 3.738,
+      "god_node_score": 7.3372
     },
     {
       "node_id": "node_yamal_raphinha_wide_overload",
@@ -21,7 +46,9 @@
       "epistemic_tag": "EXTRACTED",
       "degree": 3,
       "excitatory_mass": 2.81,
-      "inhibitory_mass": 0
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 1.655,
+      "god_node_score": 5.348
     },
     {
       "node_id": "cat_15_shots_alt_away_over_11.5",
@@ -30,16 +57,9 @@
       "epistemic_tag": "CALCULATED",
       "degree": 3,
       "excitatory_mass": 2.76,
-      "inhibitory_mass": 0
-    },
-    {
-      "node_id": "node_atleti_120m_ucl_fatigue",
-      "node_type": "context_fatigue",
-      "label": "Fatiga crítica Atlético: 120 min + penaltis vs Real Madrid 93.5h antes (5 PJ en 19d) vs 118h de descanso del Barça (inst_04_multicomp_rest)",
-      "epistemic_tag": "EXTRACTED",
-      "degree": 3,
-      "excitatory_mass": 1.8,
-      "inhibitory_mass": 0.92
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 1.63,
+      "god_node_score": 5.308
     },
     {
       "node_id": "node_simeone_low_block_funnel",
@@ -48,7 +68,20 @@
       "epistemic_tag": "EXTRACTED",
       "degree": 3,
       "excitatory_mass": 2.51,
-      "inhibitory_mass": 0
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 1.505,
+      "god_node_score": 5.108
+    },
+    {
+      "node_id": "node_atleti_120m_ucl_fatigue",
+      "node_type": "context_fatigue",
+      "label": "Fatiga crítica Atlético: 120 min + penaltis vs Real Madrid 93.5h antes (5 PJ en 19d) vs 118h de descanso del Barça (inst_04_multicomp_rest)",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 3,
+      "excitatory_mass": 1.8,
+      "inhibitory_mass": 0.92,
+      "flow_bridge_score": 1.15,
+      "god_node_score": 5.092
     }
   ],
   "sheaf_contradictions": [
@@ -92,7 +125,117 @@
       "status": "CRITICAL_CONFLICT"
     }
   ],
+  "graphify_export": {
+    "nodes": 13,
+    "links": 15
+  },
   "selection_status": "COMPLETE_TOP_3",
+  "pareto_frontier_top8": [
+    {
+      "selection_key": "cat_15_shots_alt_away_over_11.5",
+      "category_id": "15",
+      "probability": 0.7626,
+      "ci_95_low": 0.6972,
+      "tail_safety": 0.7918,
+      "tactical_support": 0.98,
+      "graph_orphan": false,
+      "universal_score": 0.78111,
+      "bt_rating": 0.686129,
+      "is_pareto_optimal": true,
+      "frustration_penalty": 0.0
+    },
+    {
+      "selection_key": "cat_08_corners_away_over_4.5",
+      "category_id": "08",
+      "probability": 0.7454,
+      "ci_95_low": 0.679,
+      "tail_safety": 0.7762,
+      "tactical_support": 0.9567,
+      "graph_orphan": false,
+      "universal_score": 0.76306,
+      "bt_rating": 0.229202,
+      "is_pareto_optimal": false,
+      "frustration_penalty": 0.0
+    },
+    {
+      "selection_key": "cat_17_shots_yamal_over_2.5",
+      "category_id": "17",
+      "probability": 0.7236,
+      "ci_95_low": 0.6469,
+      "tail_safety": 0.7581,
+      "tactical_support": 0.9077,
+      "graph_orphan": false,
+      "universal_score": 0.73454,
+      "bt_rating": 0.064003,
+      "is_pareto_optimal": false,
+      "frustration_penalty": 0.0
+    },
+    {
+      "selection_key": "cat_04_btts_yes",
+      "category_id": "04",
+      "probability": 0.6318,
+      "ci_95_low": 0.5591,
+      "tail_safety": 0.6173,
+      "tactical_support": 0.9503,
+      "graph_orphan": false,
+      "universal_score": 0.6634,
+      "bt_rating": 0.016374,
+      "is_pareto_optimal": false,
+      "frustration_penalty": 0.0
+    },
+    {
+      "selection_key": "cat_17_shots_julian_alvarez_over_1.5",
+      "category_id": "17",
+      "probability": 0.7306,
+      "ci_95_low": 0.6546,
+      "tail_safety": 0.7705,
+      "tactical_support": 0.4925,
+      "graph_orphan": true,
+      "universal_score": 0.53637,
+      "bt_rating": 0.003014,
+      "is_pareto_optimal": false,
+      "frustration_penalty": 0.0
+    },
+    {
+      "selection_key": "cat_22_sot_alt_away_over_4.5",
+      "category_id": "22",
+      "probability": 0.7138,
+      "ci_95_low": 0.6456,
+      "tail_safety": 0.7461,
+      "tactical_support": 0.45,
+      "graph_orphan": true,
+      "universal_score": 0.5214,
+      "bt_rating": 0.000598,
+      "is_pareto_optimal": false,
+      "frustration_penalty": 0.0
+    },
+    {
+      "selection_key": "cat_02_double_chance_x2",
+      "category_id": "02",
+      "probability": 0.7176,
+      "ci_95_low": 0.6477,
+      "tail_safety": 0.6997,
+      "tactical_support": 0.473,
+      "graph_orphan": true,
+      "universal_score": 0.51977,
+      "bt_rating": 0.00038,
+      "is_pareto_optimal": false,
+      "frustration_penalty": 0.0
+    },
+    {
+      "selection_key": "cat_23_sot_alt_total_over_8.5",
+      "category_id": "23",
+      "probability": 0.7082,
+      "ci_95_low": 0.6396,
+      "tail_safety": 0.7399,
+      "tactical_support": 0.4445,
+      "graph_orphan": true,
+      "universal_score": 0.51581,
+      "bt_rating": 0.000299,
+      "is_pareto_optimal": false,
+      "frustration_penalty": 0.0
+    }
+  ],
   "selected_picks": [
     {
       "selection_key": "cat_15_shots_alt_away_over_11.5",
@@ -109,23 +252,35 @@
       "model_status": "MODEL_READY",
       "is_synthetic_test": false,
       "dnp_rule_verified": true,
-      "tactical_support_score": 0.94,
-      "stress_test_survival": 0.92,
+      "tactical_support_score": 0.98,
+      "stress_test_survival": 0.867,
+      "starter_confirmed": true,
       "odds_identification_only": 1.44,
-      "probability": 0.7644,
+      "probability": 0.7626,
       "push_probability": 0.0,
-      "expected_stat": 16.864,
-      "ci_95_low": 0.6916,
-      "ci_95_high": 0.8372,
+      "expected_stat": 16.631,
+      "std_stat": 6.722,
+      "z_buffer": 0.7633,
+      "tail_safety": 0.7918,
+      "computed_stress_survival": 0.8494,
+      "ci_95_low": 0.6972,
+      "ci_95_high": 0.828,
       "uncertainty_bands": {
-        "monte_carlo_se": 0.006,
+        "monte_carlo_se": 0.00602,
         "parameter_estimation_se": 0.1387,
-        "xi_role_uncertainty": 0.05,
+        "xi_role_uncertainty": 0.0471,
         "sample_n": 26
       },
       "canonical_family": "shots",
+      "settlement_rule": "Opta / Betano Standard",
       "frustration_penalty": 0.0,
-      "universal_robustness_score": 0.7699,
+      "graph_causal_support": 0.9722,
+      "graph_two_hop_flow": 0.0,
+      "graph_orphan": false,
+      "universal_robustness_score": 0.78111,
+      "dominated_by_count": 0,
+      "is_pareto_optimal": true,
+      "bradley_terry_rating": 0.686129,
       "pick_rank": 1
     },
     {
@@ -143,23 +298,35 @@
       "model_status": "MODEL_READY",
       "is_synthetic_test": false,
       "dnp_rule_verified": true,
-      "tactical_support_score": 0.92,
-      "stress_test_survival": 0.9,
+      "tactical_support_score": 0.9567,
+      "stress_test_survival": 0.8532,
+      "starter_confirmed": true,
       "odds_identification_only": 1.75,
-      "probability": 0.751,
+      "probability": 0.7454,
       "push_probability": 0.0,
-      "expected_stat": 6.425,
-      "ci_95_low": 0.678,
-      "ci_95_high": 0.824,
+      "expected_stat": 6.458,
+      "std_stat": 2.756,
+      "z_buffer": 0.7107,
+      "tail_safety": 0.7762,
+      "computed_stress_survival": 0.8376,
+      "ci_95_low": 0.679,
+      "ci_95_high": 0.8118,
       "uncertainty_bands": {
-        "monte_carlo_se": 0.00612,
+        "monte_carlo_se": 0.00616,
         "parameter_estimation_se": 0.1387,
-        "xi_role_uncertainty": 0.05,
+        "xi_role_uncertainty": 0.0471,
         "sample_n": 26
       },
       "canonical_family": "corners",
+      "settlement_rule": "Opta / Betano Standard",
       "frustration_penalty": 0.0,
-      "universal_robustness_score": 0.75475,
+      "graph_causal_support": 0.9433,
+      "graph_two_hop_flow": 0.0,
+      "graph_orphan": false,
+      "universal_robustness_score": 0.76306,
+      "dominated_by_count": 1,
+      "is_pareto_optimal": false,
+      "bradley_terry_rating": 0.229202,
       "pick_rank": 2
     },
     {
@@ -179,23 +346,35 @@
       "is_synthetic_test": false,
       "dnp_rule_verified": true,
       "starter_projected": true,
-      "tactical_support_score": 0.93,
-      "stress_test_survival": 0.91,
+      "tactical_support_score": 0.9077,
+      "stress_test_survival": 0.8446,
+      "starter_confirmed": true,
       "odds_identification_only": 1.75,
-      "probability": 0.7174,
+      "probability": 0.7236,
       "push_probability": 0.0,
-      "expected_stat": 4.115,
-      "ci_95_low": 0.6439,
-      "ci_95_high": 0.7909,
+      "expected_stat": 4.071,
+      "std_stat": 2.407,
+      "z_buffer": 0.6527,
+      "tail_safety": 0.7581,
+      "computed_stress_survival": 0.8228,
+      "ci_95_low": 0.6469,
+      "ci_95_high": 0.8003,
       "uncertainty_bands": {
-        "monte_carlo_se": 0.00637,
+        "monte_carlo_se": 0.00632,
         "parameter_estimation_se": 0.1387,
-        "xi_role_uncertainty": 0.05,
+        "xi_role_uncertainty": 0.0834,
         "sample_n": 26
       },
       "canonical_family": "shots_player",
+      "settlement_rule": "Opta / Betano Player Props",
       "frustration_penalty": 0.0,
-      "universal_robustness_score": 0.7318,
+      "graph_causal_support": 0.8353,
+      "graph_two_hop_flow": 0.0,
+      "graph_orphan": false,
+      "universal_robustness_score": 0.73454,
+      "dominated_by_count": 2,
+      "is_pareto_optimal": false,
+      "bradley_terry_rating": 0.064003,
       "pick_rank": 3
     }
   ],
@@ -203,47 +382,52 @@
     {
       "pick_a": "cat_15_shots_alt_away_over_11.5",
       "pick_b": "cat_08_corners_away_over_4.5",
-      "p_a": 0.7644,
-      "p_b": 0.751,
-      "p_a_and_b": 0.6238,
-      "p_b_given_a": 0.8161,
-      "independence_baseline": 0.5741,
-      "correlation_lift": 1.087,
+      "p_a": 0.7626,
+      "p_b": 0.7454,
+      "p_a_and_b": 0.6014,
+      "p_b_given_a": 0.7886,
+      "independence_baseline": 0.5684,
+      "correlation_lift": 1.058,
+      "phi_correlation": 0.1778,
       "mechanical_relation": "Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner)."
     },
     {
       "pick_a": "cat_15_shots_alt_away_over_11.5",
       "pick_b": "cat_17_shots_yamal_over_2.5",
-      "p_a": 0.7644,
-      "p_b": 0.7174,
-      "p_a_and_b": 0.6354,
-      "p_b_given_a": 0.8312,
-      "independence_baseline": 0.5484,
-      "correlation_lift": 1.159,
+      "p_a": 0.7626,
+      "p_b": 0.7236,
+      "p_a_and_b": 0.637,
+      "p_b_given_a": 0.8353,
+      "independence_baseline": 0.5518,
+      "correlation_lift": 1.154,
+      "phi_correlation": 0.4477,
       "mechanical_relation": "Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner)."
     },
     {
       "pick_a": "cat_08_corners_away_over_4.5",
       "pick_b": "cat_17_shots_yamal_over_2.5",
-      "p_a": 0.751,
-      "p_b": 0.7174,
-      "p_a_and_b": 0.572,
-      "p_b_given_a": 0.7617,
-      "independence_baseline": 0.5388,
-      "correlation_lift": 1.062,
+      "p_a": 0.7454,
+      "p_b": 0.7236,
+      "p_a_and_b": 0.5636,
+      "p_b_given_a": 0.7561,
+      "independence_baseline": 0.5394,
+      "correlation_lift": 1.045,
+      "phi_correlation": 0.1244,
       "mechanical_relation": "Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner)."
     }
   ],
   "coverage_certificate": {
     "total_elegibles": 48,
     "evaluadas_universalmente": 48,
-    "potenciales_top3": 16,
-    "comparadas_a_fondo": 16,
-    "pairwise_comparisons_count": 120,
+    "pareto_optimal_count": 1,
+    "potenciales_top3": 8,
+    "comparadas_a_fondo": 8,
+    "pairwise_comparisons_count": 28,
+    "bradley_terry_consistency_ratio": 0.0,
     "no_resueltas": 0,
     "unexamined_capable_of_beating_pick3": 0,
     "coverage_verified": true,
     "razones_y_limites": []
   },
-  "receipt_sha256": "ea8f444be691acd235e78042df0ba0cc94e0c857d634b7c03c12de8515f8940e"
+  "receipt_sha256": "08616ef1d556057d8d58f2baf1cfc874bf43eeb51e9f532bc4f84e4573bf35bf"
 }

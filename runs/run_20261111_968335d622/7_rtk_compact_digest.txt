@@ -1,0 +1,28 @@
+=== [RTK COMPACT DIGEST | PONY-ULTRA 3.4] run_id=run_20261111_968335d622 | fixture=fix_once_caldas_vs_atletico_nacional_2026-11-11 ===
+SIMS=5000 (2-Phase 45'+45') | INVARIANTS_OK=True | LAMBDA_SHRUNK=(1.3231, 1.4077) | DC_RHO=-0.07 | TEMPORAL=OFFICIAL_XI_WINDOW (xi_floor=0.015)
+K2_CERT: eligibles=48/48 | pareto_opt=3 | frontier=13 | pairs=78 | BT_CR=0.0 | unresolved=0 | VERIFIED=True
+GRAPH->SIM_MODS: actions=3 [Graph node 'N_CTX_PALOGRANDE_2160M_GUARNE_PARITY' (altitude_aerodynamics) -> shots (13.0,14.0)->(13.39,14.28); Graph node 'N_BILATERAL_CENTRAL_SHOT_BLOCK' (bilateral) -> home.opponent_block_rate 0.29 -> 0.3312; Graph node 'N_BILATERAL_CENTRAL_SHOT_BLOCK' (bilateral) -> away.opponent_block_rate 0.28 -> 0.3213] | RECEIPT_SHA256=887dc11f109f2c96332fe38338b55a901c5519f7342128fed79ee3248d00f89a
+--- GOD NODES (Graphify + xT 2-Hop Flow Bridge) ---
+  * N_COACH_NACIONAL_WIDE_OVERLOAD [tactical_system|EXTRACTED] deg=9 exc=12.52 flow_bridge=6.51 :: Atletico Nacional (4-2-3-1, Efrain Juarez / Diego Arias): 53% posesion (~445 pases/90, PPDA 9.8), amplitud profunda con Andres Roman y Marino Hinestroza y creacion de Edwin Cardona
+  * N_PLAYER_MORELOS_CARDONA_AXIS [player_profile|EXTRACTED] deg=5 exc=7.06 flow_bridge=11.7465 :: Alfredo Morelos (27% share, 38% SOT) y Edwin Cardona (21% share, 35% SOT, balon parado) concentran el 48% de los 14.0 remates proyectados de Nacional
+  * N_COACH_HERRERA_DIRECT_VOLUME [tactical_system|EXTRACTED] deg=5 exc=6.93 flow_bridge=3.715 :: Once Caldas (4-2-3-1, Hernan Dario Herrera): bloque compacto (PPDA 11.4, 47% posesion), transicion vertical con Michael Barrios y Jefry Zapata y descarga a Dayro Moreno
+  * N_BILATERAL_CENTRAL_SHOT_BLOCK [tactical_mechanism|EXTRACTED] deg=4 exc=5.67 flow_bridge=9.0342 :: Doble cerrojo frontal de centrales (Tesillo + Aguirre en Nacional y Jorge Cardona + Palacios en Once Caldas, block_rate=0.28-0.29) desviando tiros a corner
+--- SHEAF CONTRADICTIONS (Recall H^1 Frustrated Cycles) ---
+  * NONE (0 frustrated cycles)
+--- PARETO FRONTIER & BRADLEY-TERRY TOP 8 ---
+  #1 cat_16_shots_alt_total_over_21.5 (Cat 16) | BT=0.4233 | Score=0.7579 | P=76.9% [CI95_low=67.7%] | Tail=0.788 | Graph=0.890 (orphan=False) | Pareto=True
+  #2 cat_07_corners_over_8.5 (Cat 07) | BT=0.3893 | Score=0.7565 | P=76.8% [CI95_low=67.6%] | Tail=0.791 | Graph=0.890 (orphan=False) | Pareto=True
+  #3 cat_17_shots_dayro_over_2.5 (Cat 17) | BT=0.0895 | Score=0.7237 | P=73.2% [CI95_low=62.7%] | Tail=0.766 | Graph=0.890 (orphan=False) | Pareto=True
+  #4 cat_09_cards_total_over_4.5 (Cat 09) | BT=0.0454 | Score=0.7161 | P=74.4% [CI95_low=65.0%] | Tail=0.771 | Graph=0.831 (orphan=False) | Pareto=False
+  #5 cat_15_shots_alt_away_over_10.5 (Cat 15) | BT=0.0192 | Score=0.7051 | P=71.4% [CI95_low=61.8%] | Tail=0.751 | Graph=0.830 (orphan=False) | Pareto=False
+  #6 cat_24_sot_morelos_over_0.5 (Cat 24) | BT=0.0114 | Score=0.6992 | P=71.1% [CI95_low=60.6%] | Tail=0.765 | Graph=0.819 (orphan=False) | Pareto=False
+  #7 cat_17_shots_cardona_over_1.5 (Cat 17) | BT=0.0092 | Score=0.6981 | P=69.9% [CI95_low=59.2%] | Tail=0.747 | Graph=0.890 (orphan=False) | Pareto=False
+  #8 cat_22_sot_alt_away_over_3.5 (Cat 22) | BT=0.0089 | Score=0.6972 | P=71.7% [CI95_low=62.1%] | Tail=0.753 | Graph=0.759 (orphan=False) | Pareto=False
+--- SELECTED TOP 3 (COMPLETE_TOP_3) ---
+  [PICK 1] cat_16_shots_alt_total_over_21.5 | Cat=16 | Title='Remates Alt Totales - Mas de 21.5' | OddsID=1.5 | P=76.94% | E[stat]=28.085 (SD=8.779, z=0.7501) | CI95=[67.7% - 86.2%] | BT=0.4233 | GraphSup=0.8897 (orphan=False, frust=0.0) | Stress=0.8438 | n=10 | Rule=Opta / Betano Standard
+  [PICK 2] cat_07_corners_over_8.5 | Cat=07 | Title='Corners Totales - Mas de 8.5' | OddsID=1.62 | P=76.80% | E[stat]=11.31 (SD=3.697, z=0.7601) | CI95=[67.6% - 86.0%] | BT=0.3893 | GraphSup=0.8897 (orphan=False, frust=0.0) | Stress=0.8344 | n=10 | Rule=Opta / Betano Standard
+  [PICK 3] cat_17_shots_dayro_over_2.5 | Cat=17 | Title='Remates Dayro Moreno - Mas de 2.5' | OddsID=1.75 | P=73.18% | E[stat]=4.183 (SD=2.485, z=0.6774) | CI95=[62.7% - 83.7%] | BT=0.0895 | GraphSup=0.8903 (orphan=False, frust=0.0) | Stress=0.8183 | n=10 | Rule=Opta / Betano Player Props
+--- JOINT DEPENDENCY MATRIX P(A ^ B) & PHI CORRELATION ---
+  * cat_16_shots_alt_total_over_21.5 ^ cat_07_corners_over_8.5: P(A)=76.94%, P(B)=76.80% -> P(A^B)=64.08% | P(B|A)=83.29% | Indep=59.09% | Lift=1.084x | phi=0.281 | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).
+  * cat_16_shots_alt_total_over_21.5 ^ cat_17_shots_dayro_over_2.5: P(A)=76.94%, P(B)=73.18% -> P(A^B)=61.64% | P(B|A)=80.11% | Indep=56.30% | Lift=1.095x | phi=0.286 | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).
+  * cat_07_corners_over_8.5 ^ cat_17_shots_dayro_over_2.5: P(A)=76.80%, P(B)=73.18% -> P(A^B)=58.96% | P(B|A)=76.77% | Indep=56.20% | Lift=1.049x | phi=0.147 | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).

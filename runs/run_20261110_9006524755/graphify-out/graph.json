@@ -1,0 +1,394 @@
+{
+  "directed": true,
+  "multigraph": false,
+  "graph": {
+    "fixture_id": "fix_las_palmas_vs_eldense_2026-11-10",
+    "run_id": "run_20261110_9006524755"
+  },
+  "nodes": [
+    {
+      "id": "N_COACH_SANCHEZ_POSSESSION",
+      "label": "UD Las Palmas (Albert Sanchez 4-2-3-1): posesion asociativa (~62%) y salida limpia con Kirian y Loiodice en Gran Canaria (515 pases/90)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "node_type": "tactical_system",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_COACH_CALLEJA_LOW_BLOCK",
+      "label": "CD Eldense (Javi Calleja 4-4-2): bloque medio-bajo reactivo (~38% posesion, 335 pases/90) tras viaje insular de 2.000 km y aplazamiento de 24h",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "node_type": "tactical_system",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_SERRADELL_RECIO_SHOT_BLOCK",
+      "label": "Muro central Alex Serradell + Iker Recio + Justin Smith bloqueando tiros frontales de Las Palmas (block_rate=0.29)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "node_type": "tactical_mechanism",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_TACTIC_WIDE_FUNNEL_CORNERS",
+      "label": "Embudo exterior de Manu Fuster, Miyashiro y Pezzolesi generando centros, desvios a corner (5.5 locales) y saques de meta rivales",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "node_type": "tactical_mechanism",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_CTX_INSULAR_FATIGUE_ELDENSE",
+      "label": "Desplazamiento aereo Alicante-Gran Canaria + 24h extra de espera por Borrasca Bruna erosiona la transicion ofensiva visitante en 2T",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "node_type": "context_environmental",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_REFEREE_MALLO_FERNANDEZ",
+      "label": "Arbitro Eder Mallo Fernandez (28.1 faltas/p, 5.55 tarjetas/p) riguroso ante faltas tacticas del bloque visitante",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "node_type": "context_referee",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_PLAYER_KIRIAN_ORGANIZER",
+      "label": "Kirian Rodriguez (CM organizador Las Palmas): eje de circulacion con >85 toques por partido y llegada desde segunda linea",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "node_type": "player_profile",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_PLAYER_JESE_FUSTER_ATTACK",
+      "label": "Jese Rodriguez (22% cuota) + Manu Fuster (19% cuota) focalizan la finalizacion interior y exterior de Las Palmas",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "node_type": "player_profile",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "cat_02_dc_1x",
+      "label": "Doble Oportunidad - Las Palmas o Empate (1X)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_05_goals_under_3.5",
+      "label": "Goles Totales - Menos de 3.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_07_corners_total_over_8.5",
+      "label": "Corners Totales - Mas de 8.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_08_corners_home_over_4.5",
+      "label": "Corners Las Palmas - Mas de 4.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_09_cards_total_over_4.5",
+      "label": "Tarjetas Totales - Mas de 4.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_10_cards_away_over_2.5",
+      "label": "Tarjetas Eldense - Mas de 2.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_12_shots_away_under_9.5",
+      "label": "Remates Eldense - Menos de 9.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_14_shots_alt_home_over_10.5",
+      "label": "Remates Alt Las Palmas - Mas de 10.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_15_shots_alt_away_under_10.5",
+      "label": "Remates Alt Eldense - Menos de 10.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_17_shots_jese_over_1.5",
+      "label": "Remates Jese Rodriguez - Mas de 1.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_17_shots_fuster_over_1.5",
+      "label": "Remates Manu Fuster - Mas de 1.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_22_sot_alt_away_under_4.5",
+      "label": "Tiros al Arco Alt Eldense - Menos de 4.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_30_gk_kicks_away_over_7.5",
+      "label": "Saques de Meta Eldense - Mas de 7.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_38_passes_home_over_445.5",
+      "label": "Pases Las Palmas - Mas de 445.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_39_passes_away_under_375.5",
+      "label": "Pases Eldense - Menos de 375.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    }
+  ],
+  "links": [
+    {
+      "source": "N_COACH_SANCHEZ_POSSESSION",
+      "target": "N_PLAYER_KIRIAN_ORGANIZER",
+      "relation": "enabled",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "weight": 1.35,
+      "polarity": 1,
+      "rationale": "El modelo asociativo de Las Palmas canaliza toda la salida limpia por Kirian y Loiodice",
+      "counter_hypothesis": "Presion hombre a hombre alta"
+    },
+    {
+      "source": "N_PLAYER_KIRIAN_ORGANIZER",
+      "target": "cat_38_passes_home_over_445.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "weight": 1.45,
+      "polarity": 1,
+      "rationale": "Posesion del 62% en Gran Canaria proyecta 515 pases locales frente al bloque bajo de Eldense",
+      "counter_hypothesis": "Gol temprano local que ceda el balon"
+    },
+    {
+      "source": "N_COACH_CALLEJA_LOW_BLOCK",
+      "target": "cat_39_passes_away_under_375.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "weight": 1.35,
+      "polarity": 1,
+      "rationale": "El repliegue 4-4-2 de Calleja y el juego directo hacia Carmona/Rastrojo limitan a Eldense a ~335 pases",
+      "counter_hypothesis": "Eldense monopoliza el balon por detras en el marcador"
+    },
+    {
+      "source": "N_COACH_CALLEJA_LOW_BLOCK",
+      "target": "N_SERRADELL_RECIO_SHOT_BLOCK",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "weight": 1.35,
+      "polarity": 1,
+      "rationale": "Doble linea de 4 visitante hunde a Serradell y Recio en la frontal bloqueando ~29% de tiros",
+      "counter_hypothesis": "Defensa adelantada con espacios"
+    },
+    {
+      "source": "N_SERRADELL_RECIO_SHOT_BLOCK",
+      "target": "N_TACTIC_WIDE_FUNNEL_CORNERS",
+      "relation": "caused",
+      "confidence": "INFERRED",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "weight": 1.3,
+      "polarity": 1,
+      "rationale": "Los remates bloqueados por el muro central y el vuelco a bandas con Fuster y Miyashiro generan corners",
+      "counter_hypothesis": "Rechaces frontales limpios"
+    },
+    {
+      "source": "N_TACTIC_WIDE_FUNNEL_CORNERS",
+      "target": "cat_08_corners_home_over_4.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "weight": 1.42,
+      "polarity": 1,
+      "rationale": "Asedio exterior de Las Palmas en casa promedia 5.5+ corners ante bloques bajos",
+      "counter_hypothesis": "Ritmo pausado sin profundidad en banda"
+    },
+    {
+      "source": "N_TACTIC_WIDE_FUNNEL_CORNERS",
+      "target": "cat_07_corners_total_over_8.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "weight": 1.32,
+      "polarity": 1,
+      "rationale": "Suma de corners de Las Palmas (5.5) y contragolpes de Eldense (3.2) supera 8.5 corners",
+      "counter_hypothesis": "Juego encallado en mediocampo"
+    },
+    {
+      "source": "N_TACTIC_WIDE_FUNNEL_CORNERS",
+      "target": "cat_30_gk_kicks_away_over_7.5",
+      "relation": "caused",
+      "confidence": "INFERRED",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "weight": 1.3,
+      "polarity": 1,
+      "rationale": "Centros pasados y remates desviados de Las Palmas fuerzan 8.8 saques de meta de Ramon Vila",
+      "counter_hypothesis": "Efectividad total a porteria"
+    },
+    {
+      "source": "N_SERRADELL_RECIO_SHOT_BLOCK",
+      "target": "cat_14_shots_alt_home_over_10.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "weight": 1.38,
+      "polarity": 1,
+      "rationale": "Tiros bloqueados suman en Remates Totales Opta (Instinto 06), sosteniendo 12.6 remates locales",
+      "counter_hypothesis": "Posesion esteril sin disparo"
+    },
+    {
+      "source": "N_CTX_INSULAR_FATIGUE_ELDENSE",
+      "target": "cat_22_sot_alt_away_under_4.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "weight": 1.4,
+      "polarity": 1,
+      "rationale": "Monopolio de balon local (62%) y fatiga del viaje insular restringen a Eldense a ~2.5 SOT esperados",
+      "counter_hypothesis": "Contragolpes letales constantes"
+    },
+    {
+      "source": "N_CTX_INSULAR_FATIGUE_ELDENSE",
+      "target": "cat_15_shots_alt_away_under_10.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "weight": 1.38,
+      "polarity": 1,
+      "rationale": "Eldense promedia apenas 7.8 remates totales como visitante ante equipos de posesion alta",
+      "counter_hypothesis": "Las Palmas cede el balon en 1T"
+    },
+    {
+      "source": "N_CTX_INSULAR_FATIGUE_ELDENSE",
+      "target": "cat_12_shots_away_under_9.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "weight": 1.34,
+      "polarity": 1,
+      "rationale": "Baja produccion ofensiva visitante fuera de Elda (0.83 GF/p y 7.8 tiros/p)",
+      "counter_hypothesis": "Asedio final visitante"
+    },
+    {
+      "source": "N_COACH_SANCHEZ_POSSESSION",
+      "target": "cat_02_dc_1x",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "weight": 1.4,
+      "polarity": 1,
+      "rationale": "Control territorial de Las Palmas en Gran Canaria + desgaste logistico de Eldense respaldan el 1X",
+      "counter_hypothesis": "Sorpresa visitante a balon parado"
+    },
+    {
+      "source": "N_COACH_CALLEJA_LOW_BLOCK",
+      "target": "cat_05_goals_under_3.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "weight": 1.38,
+      "polarity": 1,
+      "rationale": "Posesion de control de Las Palmas y bloque cerrado 4-4-2 de Calleja producen marcadores bajos (<3.5 goles)",
+      "counter_hypothesis": "Festival ofensivo temprano"
+    },
+    {
+      "source": "N_REFEREE_MALLO_FERNANDEZ",
+      "target": "cat_09_cards_total_over_4.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "weight": 1.35,
+      "polarity": 1,
+      "rationale": "Eder Mallo Fernandez promedia 5.55 tarjetas/p y sanciona con rigor los cortes tacticos",
+      "counter_hypothesis": "Partido limpio sin protestas"
+    },
+    {
+      "source": "N_REFEREE_MALLO_FERNANDEZ",
+      "target": "cat_10_cards_away_over_2.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "weight": 1.35,
+      "polarity": 1,
+      "rationale": "Eldense defiende 62% del tiempo sin balon y promedia 3.1 tarjetas recibidas por partido",
+      "counter_hypothesis": "Baja intensidad defensiva visitante"
+    },
+    {
+      "source": "N_PLAYER_JESE_FUSTER_ATTACK",
+      "target": "cat_17_shots_jese_over_1.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "weight": 1.34,
+      "polarity": 1,
+      "rationale": "Jese Rodriguez absorbe el 22% de los remates de Las Palmas (esperanza ~2.8 tiros)",
+      "counter_hypothesis": "Sustitucion en el descanso"
+    },
+    {
+      "source": "N_PLAYER_JESE_FUSTER_ATTACK",
+      "target": "cat_17_shots_fuster_over_1.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_9006524755/input_bundle.json",
+      "weight": 1.32,
+      "polarity": 1,
+      "rationale": "Manu Fuster (84' esp, 19% cuota) diagonaliza desde banda izquierda para rematar en la frontal",
+      "counter_hypothesis": "Se limita a asistir sin disparar"
+    }
+  ]
+}

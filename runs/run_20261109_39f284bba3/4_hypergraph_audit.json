@@ -179,13 +179,13 @@
     "applied_count": 3,
     "modulations": [
       "Graph node 'N_TACTIC_WIDE_FUNNEL_CORNERS' -> corners boost (6.2,5.9) -> (6.386,6.077)",
-      "Graph node 'N_ORBAN_LUKEBA_SHOT_BLOCK' -> home.opponent_block_rate 0.25 -> 0.307",
+      "Graph node 'N_ORBAN_LUKEBA_SHOT_BLOCK' -> home.opponent_block_rate 0.25 -> 0.305",
       "Graph node 'N_RBL_AWAY_FRAGILITY' (inst_04_multicomp_rest) -> away.expected_goals 1.85 -> 1.779, away.xi_uncertainty=0.085"
     ],
     "nodes_inspected": 15
   },
   "graphify_export": {
-    "nodes": 17,
+    "nodes": 15,
     "links": 16
   }
 }

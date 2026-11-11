@@ -1,0 +1,167 @@
+{
+  "god_nodes": [
+    {
+      "node_id": "N_CONTEXT_ALTITUDE_BELLAVISTA",
+      "node_type": "context_environmental",
+      "label": "Altitud 2.580 msnm Bellavista de Ambato: ventaja fisiológica y balística para el Rodillo Rojo ante rival costero (Manta, 6 msnm)",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 5,
+      "excitatory_mass": 4.53,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 2.515,
+      "god_node_score": 8.724
+    },
+    {
+      "node_id": "N_TACTIC_WIDE_FUNNEL_CORNERS",
+      "node_type": "tactical_mechanism",
+      "label": "Desbordes de Estupiñán y Bocanegra forzando centros rasos y desvíos a córner",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 4,
+      "excitatory_mass": 3.63,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 5.359,
+      "god_node_score": 8.3216
+    },
+    {
+      "node_id": "N_TACTIC_USUCAR_PRESS_HIGH",
+      "node_type": "tactical_system",
+      "label": "Francisco Usúcar 4-2-3-1 de presión media-alta y circulación rápida exterior",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 2,
+      "excitatory_mass": 1.87,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 1.185,
+      "god_node_score": 3.596
+    },
+    {
+      "node_id": "cat_14_shots_alt_home_over_11.5",
+      "node_type": "market_target",
+      "label": "Remates Alternativos Técnico - Más de 11.5",
+      "epistemic_tag": "CALCULATED",
+      "degree": 1,
+      "excitatory_mass": 0.95,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 0.725,
+      "god_node_score": 1.86
+    },
+    {
+      "node_id": "N_PLAYER_ESTUPINAN_CROSS",
+      "node_type": "player_profile",
+      "label": "Luis Estupiñán (Técnico Universitario): desborde 1v1 y centros constantes desde banda derecha",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 1,
+      "excitatory_mass": 0.94,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 0.72,
+      "god_node_score": 1.852
+    }
+  ],
+  "sheaf_contradictions": [],
+  "market_graph_support": {
+    "__meta__": {
+      "has_shot_block_duel": true,
+      "total_edges": 12
+    },
+    "N_TACTIC_WIDE_FUNNEL_CORNERS": {
+      "graph_support": 0.9415,
+      "direct_pos": 1.8,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.8,
+      "n_edges": 2
+    },
+    "cat_08_corners_home_over_4.5": {
+      "graph_support": 0.8353,
+      "direct_pos": 0.94,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 0.94,
+      "n_edges": 1
+    },
+    "cat_08_corners_home_over_5.5": {
+      "graph_support": 0.8956,
+      "direct_pos": 0.9,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.405,
+      "raw_signal": 1.305,
+      "n_edges": 1
+    },
+    "cat_07_corners_over_8.5": {
+      "graph_support": 0.9011,
+      "direct_pos": 0.93,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4185,
+      "raw_signal": 1.3485,
+      "n_edges": 1
+    },
+    "cat_11_shots_home_over_13.5": {
+      "graph_support": 0.8291,
+      "direct_pos": 0.91,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 0.91,
+      "n_edges": 1
+    },
+    "cat_14_shots_alt_home_over_11.5": {
+      "graph_support": 0.8373,
+      "direct_pos": 0.95,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 0.95,
+      "n_edges": 1
+    },
+    "cat_12_shots_away_under_9.5": {
+      "graph_support": 0.8312,
+      "direct_pos": 0.92,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 0.92,
+      "n_edges": 1
+    },
+    "cat_19_sot_away_under_3.5": {
+      "graph_support": 0.8291,
+      "direct_pos": 0.91,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 0.91,
+      "n_edges": 1
+    },
+    "cat_17_shots_delgado_over_2.5": {
+      "graph_support": 0.8291,
+      "direct_pos": 0.91,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 0.91,
+      "n_edges": 1
+    },
+    "cat_01_1x2_home": {
+      "graph_support": 0.8226,
+      "direct_pos": 0.88,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 0.88,
+      "n_edges": 1
+    },
+    "cat_02_double_chance_1x": {
+      "graph_support": 0.8353,
+      "direct_pos": 0.94,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 0.94,
+      "n_edges": 1
+    }
+  },
+  "graph_param_modulations": {
+    "applied_count": 3,
+    "modulations": [
+      "Graph node 'N_CONTEXT_ALTITUDE_BELLAVISTA' (altitude_hypoxia) -> shots (14.8,8.4)->(15.244,8.568), away.expected_goals 0.85->0.8202",
+      "Graph node 'N_TACTIC_DUARTE_LOW_BLOCK' -> home.opponent_block_rate 0.28 -> 0.335",
+      "Graph node 'N_TACTIC_WIDE_FUNNEL_CORNERS' -> corners boost (6.4,3.2) -> (6.592,3.296)"
+    ],
+    "nodes_inspected": 22
+  },
+  "graphify_export": {
+    "nodes": 16,
+    "links": 12
+  }
+}

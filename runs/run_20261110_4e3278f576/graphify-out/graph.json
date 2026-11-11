@@ -1,0 +1,508 @@
+{
+  "directed": true,
+  "multigraph": false,
+  "graph": {
+    "fixture_id": "fix_real_madrid_women_vs_paris_fc_women_2026-11-10",
+    "run_id": "run_20261110_4e3278f576"
+  },
+  "nodes": [
+    {
+      "id": "N_CTX_UWCL_MD4_URGENCY",
+      "label": "Urgencia competitiva Real Madrid W (0V-3E-0D, 3 pts) obligado a lograr su primer triunfo en Valdebebas ante Paris FC W (2 pts)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "context_environmental",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_ABS_CLARA_MATEO_SUSPENDED",
+      "label": "Baja por sancion de Clara Mateo (delantera/creadora #1 de Paris FC, roja vs Hacken) reduciendo -14% xG y concentrando tiros en Dufour/Bussy",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "player_profile",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_ABS_SANDIE_TOLETTI_OUT",
+      "label": "Baja de Sandie Toletti en Real Madrid -> doble pivote Melanie Leupolz + Filippa Angeldahl de alta retencion (~88% pase)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "player_profile",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_COACH_PAU_QUESADA_WIDE_SIEGE",
+      "label": "Real Madrid W (4-2-3-1, Pau Quesada): posesion dominante (~61%, 505 pases/90, PPDA 8.6) y sobrecarga exterior con Olga Carmona, Linda Caicedo y Athenea",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "tactical_system",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_COACH_SOUBEYRAND_MIDLOW_BLOCK",
+      "label": "Paris FC W (4-5-1, Sandrine Soubeyrand): bloque medio-bajo compacto (PPDA 13.8, ~355 pases/90) que protege pasillos interiores",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "tactical_system",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_PFC_CENTRAL_SHOT_BLOCK",
+      "label": "Muro central de Paris FC (Ould Hocine + Greboval + Korosec) con alta tasa de bloqueo frontal (block_rate=0.29) y despejes a banda/fondo",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "tactical_mechanism",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_PLAYER_WEIR_BRUUN_AXIS",
+      "label": "Caroline Weir (22% cuota de tiro, 42% SOT, balon parado) y Signe Bruun (20% cuota, 41% SOT en area) lideran el volumen rematador local",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "player_profile",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_REFEREE_EMILY_HEASLIP",
+      "label": "Arbitra Emily Heaslip (ENG, 21.2 faltas/p, 2.85 amarillas/p): criterio fluido europeo con baja tasa de interrupcion",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "context_referee",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "cat_01_1x2_home",
+      "label": "1X2 - Real Madrid Femenino",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_02_dc_1x",
+      "label": "Doble Oportunidad - Real Madrid o Empate (1X)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_07_corners_over_8.5",
+      "label": "Corners Totales - Mas de 8.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_08_corners_home_over_4.5",
+      "label": "Corners Real Madrid - Mas de 4.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_08_corners_home_over_5.5",
+      "label": "Corners Real Madrid - Mas de 5.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_09_cards_total_under_4.5",
+      "label": "Tarjetas Totales - Menos de 4.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_10_cards_home_under_2.5",
+      "label": "Tarjetas Real Madrid - Menos de 2.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_11_shots_home_over_13.5",
+      "label": "Remates Real Madrid - Mas de 13.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_12_shots_away_under_10.5",
+      "label": "Remates Paris FC - Menos de 10.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_14_shots_alt_home_over_12.5",
+      "label": "Remates Alt Real Madrid - Mas de 12.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_15_shots_alt_away_under_11.5",
+      "label": "Remates Alt Paris FC - Menos de 11.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_17_shots_weir_over_2.5",
+      "label": "Remates Caroline Weir - Mas de 2.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_19_sot_away_under_3.5",
+      "label": "Tiros al Arco Paris FC - Menos de 3.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_21_sot_alt_home_over_3.5",
+      "label": "Tiros al Arco Alt Real Madrid - Mas de 3.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_22_sot_alt_away_under_4.5",
+      "label": "Tiros al Arco Alt Paris FC - Menos de 4.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_24_sot_weir_over_0.5",
+      "label": "Tiros al Arco Caroline Weir - Mas de 0.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_24_sot_bruun_over_0.5",
+      "label": "Tiros al Arco Signe Bruun - Mas de 0.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_26_fouls_total_under_24.5",
+      "label": "Faltas Totales - Menos de 24.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_30_gkicks_away_over_7.5",
+      "label": "Saques de Meta Paris FC - Mas de 7.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_38_passes_home_over_445.5",
+      "label": "Pases Real Madrid - Mas de 445.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_39_passes_away_under_395.5",
+      "label": "Pases Paris FC - Menos de 395.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    }
+  ],
+  "links": [
+    {
+      "source": "N_CTX_UWCL_MD4_URGENCY",
+      "target": "N_COACH_PAU_QUESADA_WIDE_SIEGE",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "weight": 1.4,
+      "polarity": 1,
+      "rationale": "Tres empates consecutivos en UWCL obligan al Real Madrid a monopolizar balon y atacar desde el minuto 1 en el Alfredo Di Stefano",
+      "counter_hypothesis": "Ritmo conservador especulando con el empate"
+    },
+    {
+      "source": "N_ABS_SANDIE_TOLETTI_OUT",
+      "target": "N_COACH_PAU_QUESADA_WIDE_SIEGE",
+      "relation": "enabled",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "weight": 1.34,
+      "polarity": 1,
+      "rationale": "El doble pivote Leupolz + Angeldahl incrementa la seguridad asociativa (~88% precision) en campo rival",
+      "counter_hypothesis": "Perdidas en salida de balon bajo presion"
+    },
+    {
+      "source": "N_COACH_PAU_QUESADA_WIDE_SIEGE",
+      "target": "cat_38_passes_home_over_445.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "weight": 1.44,
+      "polarity": 1,
+      "rationale": "El 61% de posesion local proyecta ~505 pases ante el repliegue 4-5-1 de Paris FC, superando con holgura la linea de 445.5",
+      "counter_hypothesis": "Ventaja 2-0 en 20 minutos que ceda la iniciativa"
+    },
+    {
+      "source": "N_COACH_SOUBEYRAND_MIDLOW_BLOCK",
+      "target": "cat_39_passes_away_under_395.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "weight": 1.42,
+      "polarity": 1,
+      "rationale": "Paris FC repliega en bloque medio-bajo (PPDA 13.8) y lanza transiciones directas a Dufour/Bussy (~355 pases esperados)",
+      "counter_hypothesis": "Paris FC monopolizando la posesion en Madrid"
+    },
+    {
+      "source": "N_COACH_PAU_QUESADA_WIDE_SIEGE",
+      "target": "N_PFC_CENTRAL_SHOT_BLOCK",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "weight": 1.38,
+      "polarity": 1,
+      "rationale": "La amplitud de Carmona/Caicedo y Athenea estira a Paris FC pero choca con el embudo central de Ould Hocine, Greboval y Korosec",
+      "counter_hypothesis": "Defensa visitante adelantada dejando pasillos interiores libres"
+    },
+    {
+      "source": "N_PFC_CENTRAL_SHOT_BLOCK",
+      "target": "cat_08_corners_home_over_4.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "weight": 1.45,
+      "polarity": 1,
+      "rationale": "El 29% de bloqueo frontal visitante mas los despejes de Bogaert/De Almeida ante Caicedo y Athenea proyectan 6.4+ corners locales",
+      "counter_hypothesis": "Baja produccion por bandas locales"
+    },
+    {
+      "source": "N_PFC_CENTRAL_SHOT_BLOCK",
+      "target": "cat_08_corners_home_over_5.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "weight": 1.38,
+      "polarity": 1,
+      "rationale": "Asedio sostenido por ambos carriles exteriores en Valdebebas impulsa la linea de 5.5 corners del Real Madrid",
+      "counter_hypothesis": "Efectividad inmediata en los primeros centros sin rechaces"
+    },
+    {
+      "source": "N_COACH_PAU_QUESADA_WIDE_SIEGE",
+      "target": "cat_07_corners_over_8.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "weight": 1.36,
+      "polarity": 1,
+      "rationale": "Media combinada de 10.0 corners esperados (6.4 Real Madrid + 3.6 Paris FC en transicion)",
+      "counter_hypothesis": "Juego trabado en el circulo central sin llegadas a linea de fondo"
+    },
+    {
+      "source": "N_PFC_CENTRAL_SHOT_BLOCK",
+      "target": "cat_14_shots_alt_home_over_12.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "weight": 1.44,
+      "polarity": 1,
+      "rationale": "Instinto 06: los tiros bloqueados cuentan como Remates Totales Opta, sosteniendo 16.4 disparos esperados del Real Madrid (>12.5)",
+      "counter_hypothesis": "Circulacion esteril sin disparos desde la frontal"
+    },
+    {
+      "source": "N_COACH_PAU_QUESADA_WIDE_SIEGE",
+      "target": "cat_11_shots_home_over_13.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "weight": 1.4,
+      "polarity": 1,
+      "rationale": "Volumen ofensivo estructural de 16.4 remates locales en el Di Stefano con Weir, Bruun, Caicedo y Athenea",
+      "counter_hypothesis": "Expulsion temprana de una jugadora local"
+    },
+    {
+      "source": "N_COACH_PAU_QUESADA_WIDE_SIEGE",
+      "target": "cat_30_gkicks_away_over_7.5",
+      "relation": "caused",
+      "confidence": "INFERRED",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "weight": 1.36,
+      "polarity": 1,
+      "rationale": "El alto volumen de tiros desviados (~10.2 fuera/bloqueados) y centros profundos locales genera ~8.8 saques de meta de Paris FC",
+      "counter_hypothesis": "Precision extrema al arco sin balones por linea de fondo"
+    },
+    {
+      "source": "N_PLAYER_WEIR_BRUUN_AXIS",
+      "target": "cat_17_shots_weir_over_2.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "weight": 1.4,
+      "polarity": 1,
+      "rationale": "Caroline Weir absorbe el 22% de los tiros del Real Madrid (~3.6 remates esperados) y ejecuta tiros libres directos",
+      "counter_hypothesis": "Marcaje individual asfixiante de Korosec todo el partido"
+    },
+    {
+      "source": "N_PLAYER_WEIR_BRUUN_AXIS",
+      "target": "cat_24_sot_weir_over_0.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "weight": 1.42,
+      "polarity": 1,
+      "rationale": "Weir promedia 42% de punteria al arco (~1.5 SOT esperados en 86 minutos)",
+      "counter_hypothesis": "Todos sus disparos son bloqueados por la defensa"
+    },
+    {
+      "source": "N_PLAYER_WEIR_BRUUN_AXIS",
+      "target": "cat_24_sot_bruun_over_0.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "weight": 1.36,
+      "polarity": 1,
+      "rationale": "Signe Bruun (20% cuota, 41% SOT) remata a bocajarro los centros laterales de Carmona y Athenea",
+      "counter_hypothesis": "Rotacion temprana al descanso por Alba Redondo"
+    },
+    {
+      "source": "N_ABS_CLARA_MATEO_SUSPENDED",
+      "target": "cat_22_sot_alt_away_under_4.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "weight": 1.45,
+      "polarity": 1,
+      "rationale": "La sancion de Clara Mateo merma la finalizacion de Paris FC (-14% xG), dejando a las visitantes en ~3.1 SOT esperados (<4.5)",
+      "counter_hypothesis": "Partido descontrolado de transiciones con 6+ tiros a puerta visitantes"
+    },
+    {
+      "source": "N_ABS_CLARA_MATEO_SUSPENDED",
+      "target": "cat_19_sot_away_under_3.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "weight": 1.35,
+      "polarity": 1,
+      "rationale": "Sin Mateo, Dufour y Bussy quedan aisladas ante Lakrar y Maria Mendez (~3.1 SOT proyectados)",
+      "counter_hypothesis": "Acierto extraordinario de media distancia visitante"
+    },
+    {
+      "source": "N_ABS_CLARA_MATEO_SUSPENDED",
+      "target": "cat_15_shots_alt_away_under_11.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "weight": 1.4,
+      "polarity": 1,
+      "rationale": "Paris FC sin su referencia ofensiva proyecta 9.2 remates totales ante la presion tras perdida del Real Madrid (PPDA 8.6)",
+      "counter_hypothesis": "Desventaja temprana obliga a Paris FC a lanzar centros constantes"
+    },
+    {
+      "source": "N_ABS_CLARA_MATEO_SUSPENDED",
+      "target": "cat_12_shots_away_under_10.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "weight": 1.34,
+      "polarity": 1,
+      "rationale": "Baja frecuencia de llegada visitante en salidas de UWCL sin Clara Mateo",
+      "counter_hypothesis": "Mas de 11 tiros lejanos en el segundo tiempo"
+    },
+    {
+      "source": "N_ABS_CLARA_MATEO_SUSPENDED",
+      "target": "cat_02_dc_1x",
+      "relation": "enabled",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "weight": 1.44,
+      "polarity": 1,
+      "rationale": "Superioridad estructural del Real Madrid en casa (xG 2.10 vs 0.98) reforzada por la baja de Mateo en Paris FC",
+      "counter_hypothesis": "Victoria sorpresa visitante por errores defensivos locales"
+    },
+    {
+      "source": "N_CTX_UWCL_MD4_URGENCY",
+      "target": "cat_01_1x2_home",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "weight": 1.38,
+      "polarity": 1,
+      "rationale": "Diferencial neto de +1.12 xG a favor del Real Madrid Femenino en Valdebebas",
+      "counter_hypothesis": "Cuarto empate consecutivo en fase de liga"
+    },
+    {
+      "source": "N_COACH_PAU_QUESADA_WIDE_SIEGE",
+      "target": "cat_21_sot_alt_home_over_3.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "weight": 1.38,
+      "polarity": 1,
+      "rationale": "Real Madrid proyecta ~6.2 tiros a puerta en 90 minutos, superando la linea alternativa de 3.5 SOT",
+      "counter_hypothesis": "Bloqueo total de Paris FC limitando al RM a <=3 SOT"
+    },
+    {
+      "source": "N_REFEREE_EMILY_HEASLIP",
+      "target": "cat_26_fouls_total_under_24.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "weight": 1.36,
+      "polarity": 1,
+      "rationale": "Emily Heaslip promedia 21.2 faltas/partido y ambos conjuntos priorizan orden posicional sobre contacto fisico",
+      "counter_hypothesis": "Final caliente con perdidas de tiempo y faltas tacticas continuas"
+    },
+    {
+      "source": "N_REFEREE_EMILY_HEASLIP",
+      "target": "cat_09_cards_total_under_4.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "weight": 1.38,
+      "polarity": 1,
+      "rationale": "Media combinada de 3.2 tarjetas esperadas bajo el arbitraje permisivo de Emily Heaslip (2.85 amarillas/p)",
+      "counter_hypothesis": "Tangana o doble amarilla temprana"
+    },
+    {
+      "source": "N_REFEREE_EMILY_HEASLIP",
+      "target": "cat_10_cards_home_under_2.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_4e3278f576/input_bundle.json",
+      "weight": 1.4,
+      "polarity": 1,
+      "rationale": "Real Madrid monopoliza el 61% de posesion (1.4 tarjetas base) y Emily Heaslip promedia 2.85 amarillas totales/partido",
+      "counter_hypothesis": "Dos amarillas tacticas seguidas en transicion"
+    }
+  ]
+}

@@ -1,0 +1,281 @@
+{
+  "directed": true,
+  "multigraph": false,
+  "graph": {
+    "fixture_id": "fix_atlético_de_madrid_vs_fc_barcelona_2026-11-09",
+    "run_id": "run_20261109_f6f32f0e82"
+  },
+  "nodes": [
+    {
+      "id": "node_barca_high_line_trap",
+      "label": "Línea adelantada extrema de Hansi Flick (48m, PPDA 8.4, 3.4 fueras de juego/90 y 67.4% posesión)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "node_type": "tactical_system",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "node_yamal_raphinha_wide_overload",
+      "label": "Sobrecarga exterior/interior Lamine Yamal (4.54 Sh/90, 1.45 SoT/90) + Raphinha (3.60 Sh/90, 1.38 SoT/90)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "node_type": "player_cluster",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "node_atleti_120m_ucl_fatigue",
+      "label": "Fatiga crítica Atlético: 120 min + penaltis vs Real Madrid 93.5h antes (5 PJ en 19d) vs 118h de descanso del Barça (inst_04_multicomp_rest)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "node_type": "context_fatigue",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "node_alvarez_giuliano_transitions",
+      "label": "Transiciones quirúrgicas de Julián Álvarez (2.65 Sh/90, 1.10 SoT/90) y Giuliano Simeone a la espalda de Balde/Íñigo (4/5 y 7/8 SOT en H2Hs)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "node_type": "tactical_mechanism",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "node_simeone_low_block_funnel",
+      "label": "Embudo 5-4-1 / 4-4-2 de Simeone cerrando Zona 14 y doblando a Yamal con Reinildo + Lino (19 y 16 tiros, 11 y 8 córners concedidos al Barça en H2Hs)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "node_type": "tactical_system",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "node_sorloth_bench_role",
+      "label": "Alexander Sørloth inicia en el banquillo (revulsivo min 65+); titularidad de Julián Álvarez + Griezmann",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "node_type": "lineup_role",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "cat_15_shots_alt_away_over_11.5",
+      "label": "Remates Barcelona Alternativo - Más de 11.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_17_shots_yamal_over_2.5",
+      "label": "Remates Lamine Yamal - Más de 2.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_08_corners_away_over_4.5",
+      "label": "Córners Barcelona - Más de 4.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_04_btts_yes",
+      "label": "Ambos Equipos Anotan - Sí",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_11_shots_home_over_12.5",
+      "label": "Remates Atlético - Más de 12.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_01_1x2_home",
+      "label": "1X2 - Atlético de Madrid",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_17_shots_sorloth_over_2.5",
+      "label": "Remates Alexander Sørloth - Más de 2.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    }
+  ],
+  "links": [
+    {
+      "source": "node_yamal_raphinha_wide_overload",
+      "target": "cat_15_shots_alt_away_over_11.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "weight": 0.95,
+      "polarity": 1,
+      "rationale": "El Barça promedia 18.2 remates/p en LaLiga y registró 19 y 16 remates en los dos H2Hs previos contra Simeone gracias al volumen de Yamal (4.54/90), Lewandowski (3.90/90) y Raphinha (3.60/90).",
+      "counter_hypothesis": "Control pasivo sin finalización tras ventaja de dos goles."
+    },
+    {
+      "source": "node_yamal_raphinha_wide_overload",
+      "target": "cat_17_shots_yamal_over_2.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "weight": 0.94,
+      "polarity": 1,
+      "rationale": "Lamine Yamal promedia 4.54 remates/90 en LaLiga y recibe aclarados constantes en 1v1 contra Reinildo Mandava cuando Pedri e Íñigo Martínez cambian de orientación.",
+      "counter_hypothesis": "Doble marca hermética de Reinildo y Lino que le obligue solo a centrar."
+    },
+    {
+      "source": "node_yamal_raphinha_wide_overload",
+      "target": "cat_08_corners_away_over_4.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "weight": 0.92,
+      "polarity": 1,
+      "rationale": "El desborde exterior de Yamal y Balde contra el bloque cerrado de Simeone produjo 11 y 8 córners a favor del Barça en los dos H2Hs de la temporada (media global de 6.5 córners/p en Liga).",
+      "counter_hypothesis": "Goles tempranos del Barça que reduzcan su urgencia ofensiva (inst_02_corners_state_dep)."
+    },
+    {
+      "source": "node_simeone_low_block_funnel",
+      "target": "cat_15_shots_alt_away_over_11.5",
+      "relation": "enabled",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "weight": 0.9,
+      "polarity": 1,
+      "rationale": "El repliegue 5-4-1 de Simeone cede el 65% de posesión y el tercio medio al Barça, habilitando disparos constantes desde la frontal de Raphinha, Olmo y Yamal.",
+      "counter_hypothesis": "Presión alta sostenida del Atlético durante los 90 minutos (improbable tras 120' en UCL)."
+    },
+    {
+      "source": "node_simeone_low_block_funnel",
+      "target": "cat_08_corners_away_over_4.5",
+      "relation": "enabled",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "weight": 0.91,
+      "polarity": 1,
+      "rationale": "La acumulación de 3 centrales y doble lateral sobre Yamal/Balde desvía los centros y tiros diagonales hacia la línea de fondo.",
+      "counter_hypothesis": "Recuperaciones limpias sin despeje a córner."
+    },
+    {
+      "source": "node_atleti_120m_ucl_fatigue",
+      "target": "cat_15_shots_alt_away_over_11.5",
+      "relation": "enabled",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "weight": 0.91,
+      "polarity": 1,
+      "rationale": "El desgaste de 120 minutos ante el Real Madrid 93.5h antes degrada las ayudas de De Paul, Barrios y Llorente a partir del minuto 60, abriendo la frontal para el asedio final del Barça.",
+      "counter_hypothesis": "Rotación masiva de 5 cambios que mantenga intacta la presión."
+    },
+    {
+      "source": "node_atleti_120m_ucl_fatigue",
+      "target": "cat_04_btts_yes",
+      "relation": "enabled",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "weight": 0.89,
+      "polarity": 1,
+      "rationale": "La fatiga defensiva tardía del Atlético frente al mejor ataque de LaLiga (71 GF en 26 PJ = 2.73 GF/p) hace casi inevitable que el Barça anote, mientras la línea alta de Flick concede transiciones claras a Julián Álvarez.",
+      "counter_hypothesis": "Actuación perfecta de ambos porteros (Oblak y Szczęsny)."
+    },
+    {
+      "source": "node_barca_high_line_trap",
+      "target": "node_alvarez_giuliano_transitions",
+      "relation": "enabled",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "weight": 0.9,
+      "polarity": 1,
+      "rationale": "La línea defensiva de Flick a 48m de Szczęsny deja autopistas a la espalda de Balde e Íñigo Martínez para las rupturas de Julián Álvarez y Giuliano Simeone (6 goles anotados por el Atleti en los 2 H2Hs previos).",
+      "counter_hypothesis": "Fueras de juego milimétricos provocados por Íñigo Martínez y Cubarsí."
+    },
+    {
+      "source": "node_alvarez_giuliano_transitions",
+      "target": "cat_04_btts_yes",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "weight": 0.9,
+      "polarity": 1,
+      "rationale": "Aunque el Atlético tira poco ante el Barça (5 y 8 tiros en los H2Hs), cada transición limpia es un 1v1 de altísimo xG (11 SOT en 13 tiros combinados en ambos H2Hs).",
+      "counter_hypothesis": "Desacierto de Julián Álvarez y Griezmann en el mano a mano."
+    },
+    {
+      "source": "node_barca_high_line_trap",
+      "target": "cat_11_shots_home_over_12.5",
+      "relation": "prevented",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "weight": 0.9,
+      "polarity": -1,
+      "rationale": "La presión tras pérdida del Barça (PPDA 8.4) y su trampa del fuera de juego (3.4 offsides/90) anulan las posesiones largas del Atlético antes del remate (dejándolo en solo 5 y 8 tiros en los dos H2Hs previos).",
+      "counter_hypothesis": "Que el Barça se adelante 0-2 en el minuto 15 y ceda el balón todo el partido."
+    },
+    {
+      "source": "node_alvarez_giuliano_transitions",
+      "target": "cat_11_shots_home_over_12.5",
+      "relation": "supports",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "weight": 0.65,
+      "polarity": 1,
+      "rationale": "El Atlético promedia 12.8 tiros/p en el global de LaLiga.",
+      "counter_hypothesis": "Contra el Barça su volumen cae a 6.5 tiros/p por estilo de bloque bajo."
+    },
+    {
+      "source": "node_simeone_low_block_funnel",
+      "target": "cat_01_1x2_home",
+      "relation": "supports",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "weight": 0.7,
+      "polarity": 1,
+      "rationale": "Atlético llega invicto como local en LaLiga (10V-3E-0D en 13 PJ en el Metropolitano).",
+      "counter_hypothesis": "Nunca enfrentó al Barça tras 120 minutos de desgaste extremo en Champions."
+    },
+    {
+      "source": "node_atleti_120m_ucl_fatigue",
+      "target": "cat_01_1x2_home",
+      "relation": "contradicts",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "weight": 0.92,
+      "polarity": -1,
+      "rationale": "El déficit de -24.5h de descanso y los 120 minutos + penaltis ante el Real Madrid hunden la capacidad del Atlético para sostener ventajas en los últimos 25 minutos ante un Barça con 5 días limpios de descanso.",
+      "counter_hypothesis": "Victoria por la mínima resistiendo todo el segundo tiempo."
+    },
+    {
+      "source": "node_alvarez_giuliano_transitions",
+      "target": "cat_17_shots_sorloth_over_2.5",
+      "relation": "supports",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "weight": 0.62,
+      "polarity": 1,
+      "rationale": "Sørloth promedia 4.60 remates por 90 minutos y marcó en los dos H2Hs anteriores entrando desde el banquillo.",
+      "counter_hypothesis": "Solo juega 20-30 minutos como suplente."
+    },
+    {
+      "source": "node_sorloth_bench_role",
+      "target": "cat_17_shots_sorloth_over_2.5",
+      "relation": "prevented",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261109_f6f32f0e82/input_bundle.json",
+      "weight": 0.92,
+      "polarity": -1,
+      "rationale": "Al no ser titular (inician Julián Álvarez y Griezmann), Sørloth entra alrededor del minuto 65-70; en 25 minutos su esperanza de tiros es ~1.4, haciendo inviable una línea de Más de 2.5 remates.",
+      "counter_hypothesis": "Titularidad sorpresa de última hora."
+    }
+  ]
+}

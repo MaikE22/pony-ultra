@@ -143,8 +143,8 @@ class PonyHypergraphDB:
                     fixture_id TEXT NOT NULL,
                     as_of_utc TEXT NOT NULL,
                     dataset_kind TEXT NOT NULL DEFAULT 'real',
-                    model_version TEXT NOT NULL DEFAULT 'pony-ultra-3.1',
-                    schema_version TEXT NOT NULL DEFAULT 'pony-3.1',
+                    model_version TEXT NOT NULL DEFAULT 'pony-ultra-3.4',
+                    schema_version TEXT NOT NULL DEFAULT 'pony-3.4',
                     seed INTEGER NOT NULL DEFAULT 42,
                     status TEXT NOT NULL DEFAULT 'INITIALIZED',
                     receipt_sha256 TEXT,
@@ -260,6 +260,16 @@ class PonyHypergraphDB:
                     confidence REAL NOT NULL DEFAULT 0.70,
                     evidence_count INTEGER NOT NULL DEFAULT 1,
                     active INTEGER NOT NULL DEFAULT 1,
+                    updated_at_utc TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS prompt_cache (
+                    prompt_name TEXT PRIMARY KEY,
+                    item_type TEXT NOT NULL DEFAULT 'prompt',
+                    source_path TEXT NOT NULL,
+                    content_sha256 TEXT NOT NULL,
+                    version_label TEXT NOT NULL DEFAULT 'v3.4',
+                    langfuse_synced INTEGER NOT NULL DEFAULT 0,
                     updated_at_utc TEXT NOT NULL
                 );
 
@@ -889,5 +899,31 @@ class PonyHypergraphDB:
                 ORDER BY r.as_of_utc DESC LIMIT ?
                 """,
                 (int(limit),),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def upsert_prompt_cache(
+        self,
+        prompt_name: str,
+        item_type: str,
+        source_path: str,
+        content_sha256: str,
+        version_label: str = "v3.4",
+        langfuse_synced: bool = True,
+    ) -> None:
+        now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO prompt_cache (prompt_name, item_type, source_path, content_sha256, version_label, langfuse_synced, updated_at_utc)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (prompt_name, item_type, source_path, content_sha256, version_label, 1 if langfuse_synced else 0, now_utc),
+            )
+
+    def list_prompt_cache(self) -> List[Dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT prompt_name, item_type, source_path, content_sha256, version_label, langfuse_synced, updated_at_utc FROM prompt_cache ORDER BY item_type, prompt_name"
             ).fetchall()
         return [dict(r) for r in rows]

@@ -33,13 +33,14 @@ from pony_engine.langfuse_bridge import (
     run_langfuse_dataset_experiment,
     sync_prompts_to_langfuse,
     sync_run_to_langfuse,
+    sync_skills_to_langfuse,
 )
 
 
 TOOLS_SCHEMA: List[Dict[str, Any]] = [
     {
         "name": "pony_init_run",
-        "description": "Initialize a PONY-ULTRA 3.3 match run in SQLite Hypergraph with Temporal-Core regime and active Instincts.",
+        "description": "Initialize a PONY-ULTRA 3.4 match run in SQLite Hypergraph with Temporal-Core regime and active Instincts.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -55,12 +56,13 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
     },
     {
         "name": "pony_run_pipeline",
-        "description": "Run the complete deterministic PONY-ULTRA 3.3 FT_90 pipeline (Graphify + Causal Param Modulation + 2-Phase 45'+45' Sims + Pareto 4D + Bradley-Terry MLE + Phi/POPCNT + K2 Certificate) and return the RTK Compact Digest.",
+        "description": "Run the complete deterministic PONY-ULTRA 3.4 FT_90 pipeline (Graphify + Causal Param Modulation + 2-Phase 45'+45' Sims + Pareto 4D + Bradley-Terry MLE + Phi/POPCNT + K2 Certificate + Langfuse OTLP v4) and return the RTK Compact Digest.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "run_id": {"type": "string", "description": "Run ID to execute"},
                 "input_bundle_path": {"type": "string", "description": "Optional path to input_bundle.json"},
+                "no_langfuse": {"type": "boolean", "default": False, "description": "Skip Langfuse OTLP v4 ingestion if True"},
             },
             "required": ["run_id"],
         },
@@ -80,7 +82,7 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
     },
     {
         "name": "pony_validate_bundle",
-        "description": "Validate an input_bundle.json against all PONY-ULTRA 3.3 invariants (40 canonical markets, FT_90 only, Nutmeg settlement rules, player_profiles integrity, and graph orphan detection).",
+        "description": "Validate an input_bundle.json against all PONY-ULTRA 3.4 invariants (40 canonical markets, FT_90 only, Nutmeg settlement rules, player_profiles integrity, and graph orphan detection).",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -114,29 +116,29 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
     },
     {
         "name": "pony_langfuse_sync_run",
-        "description": "Sync a specific run_id, all historical runs, or agent prompts to Langfuse Pro Cloud (ClickHouse v4.78).",
+        "description": "Sync a specific run_id, all historical runs, or agent prompts & skills (BETA) to Langfuse Pro Cloud (OTLP v4 + ClickHouse v4.78).",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "run_id": {"type": "string", "description": "Optional specific run_id to sync; omit to sync all runs"},
-                "sync_prompts": {"type": "boolean", "default": False, "description": "Sync the 6 subagent & Grill-Me prompts to Langfuse Prompt Management v2"},
+                "sync_prompts": {"type": "boolean", "default": False, "description": "Sync the 6 subagents + 11 skills to Langfuse Prompt Management v2 & Skills BETA"},
             },
         },
     },
     {
         "name": "pony_langfuse_run_experiment",
-        "description": "Run a <1.5s deterministic benchmark experiment across the `pony-ultra-golden-fixtures` dataset and publish Traces + Scores to Langfuse Pro Cloud.",
+        "description": "Run a <1.5s deterministic benchmark experiment across the `pony-ultra-golden-fixtures` dataset and publish OTLP v4 Traces + Scores to Langfuse Pro Cloud.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "dataset_name": {"type": "string", "default": "pony-ultra-golden-fixtures"},
-                "experiment_name": {"type": "string", "default": "v3.4.0-bugfix-verified"},
+                "experiment_name": {"type": "string", "default": "v3.4.0-otel-v4-verified"},
             },
         },
     },
     {
         "name": "pony_langfuse_query_metrics",
-        "description": "Query live Traces, Pre/Post-Match Scores, and Dataset status from Langfuse Pro Cloud ClickHouse.",
+        "description": "Query live OTLP v4 Observations, Pre/Post-Match Scores, Prompts, Skills BETA, and Dataset status from Langfuse Pro Cloud ClickHouse.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -258,7 +260,12 @@ def handle_tool_call(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
         from pony_engine.cli import cmd_run_pipeline
 
         buf = io.StringIO()
-        ns = _ap.Namespace(run_id=run_id, input_bundle=str(bundle_path), full_json=False)
+        ns = _ap.Namespace(
+            run_id=run_id,
+            input_bundle=str(bundle_path),
+            full_json=False,
+            no_langfuse=bool(args.get("no_langfuse", False)),
+        )
         with redirect_stdout(buf):
             cmd_run_pipeline(ns)
         return {"run_id": run_id, "rtk_compact_digest": buf.getvalue()}
@@ -283,7 +290,10 @@ def handle_tool_call(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
 
     if name == "pony_langfuse_sync_run":
         if args.get("sync_prompts"):
-            return sync_prompts_to_langfuse()
+            return {
+                "prompts": sync_prompts_to_langfuse(force=True),
+                "skills": sync_skills_to_langfuse(force=True),
+            }
         rid = args.get("run_id")
         if rid:
             r_dir = BASE_DIR / "runs" / rid
@@ -339,7 +349,7 @@ def main() -> None:
                 "result": {
                     "protocolVersion": "2024-11-05",
                     "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "pony-ultra-mcp", "version": "3.3.0"},
+                    "serverInfo": {"name": "pony-ultra-mcp", "version": "3.4.0"},
                 },
             }
         elif method == "tools/list":

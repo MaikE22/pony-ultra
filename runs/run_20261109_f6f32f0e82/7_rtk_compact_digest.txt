@@ -1,0 +1,30 @@
+=== [RTK COMPACT DIGEST | PONY-ULTRA 3.4] run_id=run_20261109_f6f32f0e82 | fixture=fix_atlético_de_madrid_vs_fc_barcelona_2026-11-09 ===
+SIMS=5000 (2-Phase 45'+45') | INVARIANTS_OK=True | LAMBDA_SHRUNK=(1.4554, 1.9828) | DC_RHO=-0.07 | TEMPORAL=STANDARD_PRE_MATCH (xi_floor=0.065)
+K2_CERT: eligibles=48/48 | pareto_opt=1 | frontier=8 | pairs=28 | BT_CR=0.0 | unresolved=0 | VERIFIED=True
+GRAPH->SIM_MODS: actions=2 [Graph node 'node_atleti_120m_ucl_fatigue' -> home.expected_goals 1.52 -> 1.4616; Graph node 'node_simeone_low_block_funnel' -> home.opponent_block_rate 0.25 -> 0.305] | RECEIPT_SHA256=08616ef1d556057d8d58f2baf1cfc874bf43eeb51e9f532bc4f84e4573bf35bf
+--- GOD NODES (Graphify + xT 2-Hop Flow Bridge) ---
+  * node_alvarez_giuliano_transitions [tactical_mechanism|EXTRACTED] deg=4 exc=3.07 flow_bridge=3.738 :: Transiciones quirúrgicas de Julián Álvarez (2.65 Sh/90, 1.10 SoT/90) y Giuliano Simeone a la espalda de Balde/Íñigo (4/5 y 7/8 SOT en H2Hs)
+  * node_yamal_raphinha_wide_overload [player_cluster|EXTRACTED] deg=3 exc=2.81 flow_bridge=1.655 :: Sobrecarga exterior/interior Lamine Yamal (4.54 Sh/90, 1.45 SoT/90) + Raphinha (3.60 Sh/90, 1.38 SoT/90)
+  * cat_15_shots_alt_away_over_11.5 [market_target|CALCULATED] deg=3 exc=2.76 flow_bridge=1.63 :: Remates Barcelona Alternativo - Más de 11.5
+  * node_simeone_low_block_funnel [tactical_system|EXTRACTED] deg=3 exc=2.51 flow_bridge=1.505 :: Embudo 5-4-1 / 4-4-2 de Simeone cerrando Zona 14 y doblando a Yamal con Reinildo + Lino (19 y 16 tiros, 11 y 8 córners concedidos al Barça en H2Hs)
+--- SHEAF CONTRADICTIONS (Recall H^1 Frustrated Cycles) ---
+  * cat_11_shots_home_over_12.5 [CRITICAL_CONFLICT] frust=0.4194 (+0.65/-0.9) | inhib: La presión tras pérdida del Barça (PPDA 8.4) y su trampa del fuera de juego (3.4 offsides/90) anulan las posesiones largas del Atlético antes del remate (dejándolo en solo 5 y 8 tiros en los dos H2Hs previos).
+  * cat_01_1x2_home [CRITICAL_CONFLICT] frust=0.4321 (+0.7/-0.92) | inhib: El déficit de -24.5h de descanso y los 120 minutos + penaltis ante el Real Madrid hunden la capacidad del Atlético para sostener ventajas en los últimos 25 minutos ante un Barça con 5 días limpios de descanso.
+  * cat_17_shots_sorloth_over_2.5 [CRITICAL_CONFLICT] frust=0.4026 (+0.62/-0.92) | inhib: Al no ser titular (inician Julián Álvarez y Griezmann), Sørloth entra alrededor del minuto 65-70; en 25 minutos su esperanza de tiros es ~1.4, haciendo inviable una línea de Más de 2.5 remates.
+--- PARETO FRONTIER & BRADLEY-TERRY TOP 8 ---
+  #1 cat_15_shots_alt_away_over_11.5 (Cat 15) | BT=0.6861 | Score=0.7811 | P=76.3% [CI95_low=69.7%] | Tail=0.792 | Graph=0.980 (orphan=False) | Pareto=True
+  #2 cat_08_corners_away_over_4.5 (Cat 08) | BT=0.2292 | Score=0.7631 | P=74.5% [CI95_low=67.9%] | Tail=0.776 | Graph=0.957 (orphan=False) | Pareto=False
+  #3 cat_17_shots_yamal_over_2.5 (Cat 17) | BT=0.0640 | Score=0.7345 | P=72.4% [CI95_low=64.7%] | Tail=0.758 | Graph=0.908 (orphan=False) | Pareto=False
+  #4 cat_04_btts_yes (Cat 04) | BT=0.0164 | Score=0.6634 | P=63.2% [CI95_low=55.9%] | Tail=0.617 | Graph=0.950 (orphan=False) | Pareto=False
+  #5 cat_17_shots_julian_alvarez_over_1.5 (Cat 17) | BT=0.0030 | Score=0.5364 | P=73.1% [CI95_low=65.5%] | Tail=0.770 | Graph=0.492 (orphan=True) | Pareto=False
+  #6 cat_22_sot_alt_away_over_4.5 (Cat 22) | BT=0.0006 | Score=0.5214 | P=71.4% [CI95_low=64.6%] | Tail=0.746 | Graph=0.450 (orphan=True) | Pareto=False
+  #7 cat_02_double_chance_x2 (Cat 02) | BT=0.0004 | Score=0.5198 | P=71.8% [CI95_low=64.8%] | Tail=0.700 | Graph=0.473 (orphan=True) | Pareto=False
+  #8 cat_23_sot_alt_total_over_8.5 (Cat 23) | BT=0.0003 | Score=0.5158 | P=70.8% [CI95_low=64.0%] | Tail=0.740 | Graph=0.445 (orphan=True) | Pareto=False
+--- SELECTED TOP 3 (COMPLETE_TOP_3) ---
+  [PICK 1] cat_15_shots_alt_away_over_11.5 | Cat=15 | Title='Remates Alternativos FC Barcelona - Más de 11.5' | OddsID=1.44 | P=76.26% | E[stat]=16.631 (SD=6.722, z=0.7633) | CI95=[69.7% - 82.8%] | BT=0.6861 | GraphSup=0.98 (orphan=False, frust=0.0) | Stress=0.867 | n=26 | Rule=Opta / Betano Standard
+  [PICK 2] cat_08_corners_away_over_4.5 | Cat=08 | Title='Córners FC Barcelona - Más de 4.5' | OddsID=1.75 | P=74.54% | E[stat]=6.458 (SD=2.756, z=0.7107) | CI95=[67.9% - 81.2%] | BT=0.2292 | GraphSup=0.9567 (orphan=False, frust=0.0) | Stress=0.8532 | n=26 | Rule=Opta / Betano Standard
+  [PICK 3] cat_17_shots_yamal_over_2.5 | Cat=17 | Title='Remates Lamine Yamal (FC Barcelona) - Más de 2.5' | OddsID=1.75 | P=72.36% | E[stat]=4.071 (SD=2.407, z=0.6527) | CI95=[64.7% - 80.0%] | BT=0.0640 | GraphSup=0.9077 (orphan=False, frust=0.0) | Stress=0.8446 | n=26 | Rule=Opta / Betano Player Props
+--- JOINT DEPENDENCY MATRIX P(A ^ B) & PHI CORRELATION ---
+  * cat_15_shots_alt_away_over_11.5 ^ cat_08_corners_away_over_4.5: P(A)=76.26%, P(B)=74.54% -> P(A^B)=60.14% | P(B|A)=78.86% | Indep=56.84% | Lift=1.058x | phi=0.178 | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).
+  * cat_15_shots_alt_away_over_11.5 ^ cat_17_shots_yamal_over_2.5: P(A)=76.26%, P(B)=72.36% -> P(A^B)=63.70% | P(B|A)=83.53% | Indep=55.18% | Lift=1.154x | phi=0.448 | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).
+  * cat_08_corners_away_over_4.5 ^ cat_17_shots_yamal_over_2.5: P(A)=74.54%, P(B)=72.36% -> P(A^B)=56.36% | P(B|A)=75.61% | Indep=53.94% | Lift=1.045x | phi=0.124 | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).

@@ -1,8 +1,8 @@
 {
   "name": "pony-ultra",
-  "version": "3.2.0",
-  "description": "PONY-ULTRA 3.2 Autonomous Football Tactical & 40-Market (Betano FT_90) Intelligence Plugin with Causal Hypergraph, Graphify MCP & RTK",
-  "author": {
-    "name": "PONY-ULTRA"
-  }
+  "version": "3.4.0",
+  "description": "PONY-ULTRA 3.4: 40-Market FT_90 Football Intelligence Engine with Temporal-Core, Graphify Knowledge Graph, Superpowers Parallel Dispatch, Frontier Grill-Me, Knowledge-Dream Instincts & Langfuse Pro Cloud OTLP v4",
+  "agents": "../../agents",
+  "skills": "../../skills",
+  "rules": "../../rules"
 }

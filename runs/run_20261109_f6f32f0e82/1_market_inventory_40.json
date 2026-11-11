@@ -8,7 +8,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 3,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "FT90_GOALS_REG"
   },
   {
     "category_id": "02",
@@ -19,7 +20,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 2,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "FT90_GOALS_REG"
   },
   {
     "category_id": "03",
@@ -30,7 +32,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 2,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "FT90_DNB_PUSH"
   },
   {
     "category_id": "04",
@@ -41,7 +44,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "FT90_BTTS"
   },
   {
     "category_id": "05",
@@ -52,7 +56,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "FT90_GOALS_OU"
   },
   {
     "category_id": "06",
@@ -63,7 +68,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "FT90_ASIAN_5STATE"
   },
   {
     "category_id": "07",
@@ -74,7 +80,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_CORNERS_TAKEN"
   },
   {
     "category_id": "08",
@@ -85,7 +92,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 2,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_CORNERS_TAKEN"
   },
   {
     "category_id": "09",
@@ -96,7 +104,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "BETANO_CARDS_PITCH_PLAYERS"
   },
   {
     "category_id": "10",
@@ -107,7 +116,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "BETANO_CARDS_PITCH_PLAYERS"
   },
   {
     "category_id": "11",
@@ -118,7 +128,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_SHOTS_INCLUDES_BLOCKED"
   },
   {
     "category_id": "12",
@@ -129,7 +140,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_SHOTS_INCLUDES_BLOCKED"
   },
   {
     "category_id": "13",
@@ -140,7 +152,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_SHOTS_INCLUDES_BLOCKED"
   },
   {
     "category_id": "14",
@@ -151,7 +164,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": "11",
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_SHOTS_INCLUDES_BLOCKED"
   },
   {
     "category_id": "15",
@@ -162,7 +176,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": "12",
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_SHOTS_INCLUDES_BLOCKED"
   },
   {
     "category_id": "16",
@@ -173,7 +188,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": "13",
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_SHOTS_INCLUDES_BLOCKED"
   },
   {
     "category_id": "17",
@@ -184,7 +200,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 3,
     "parent_category_id": null,
-    "is_player_market": true
+    "is_player_market": true,
+    "settlement_rule_id": "OPTA_PLAYER_SHOTS_DNP_VOID"
   },
   {
     "category_id": "18",
@@ -195,7 +212,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_SOT_EXCLUDES_BLOCKED_POST"
   },
   {
     "category_id": "19",
@@ -206,7 +224,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_SOT_EXCLUDES_BLOCKED_POST"
   },
   {
     "category_id": "20",
@@ -217,7 +236,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_SOT_EXCLUDES_BLOCKED_POST"
   },
   {
     "category_id": "21",
@@ -228,7 +248,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": "18",
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_SOT_EXCLUDES_BLOCKED_POST"
   },
   {
     "category_id": "22",
@@ -239,7 +260,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": "19",
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_SOT_EXCLUDES_BLOCKED_POST"
   },
   {
     "category_id": "23",
@@ -250,7 +272,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": "20",
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_SOT_EXCLUDES_BLOCKED_POST"
   },
   {
     "category_id": "24",
@@ -261,7 +284,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 2,
     "parent_category_id": null,
-    "is_player_market": true
+    "is_player_market": true,
+    "settlement_rule_id": "OPTA_PLAYER_SOT_DNP_VOID"
   },
   {
     "category_id": "25",
@@ -272,7 +296,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": true
+    "is_player_market": true,
+    "settlement_rule_id": "OPTA_GK_SAVES_VS_SOT"
   },
   {
     "category_id": "26",
@@ -283,7 +308,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_FOULS_CONCEDED"
   },
   {
     "category_id": "27",
@@ -294,7 +320,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_FOULS_CONCEDED"
   },
   {
     "category_id": "28",
@@ -305,7 +332,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_FOULS_CONCEDED"
   },
   {
     "category_id": "29",
@@ -316,7 +344,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_GOAL_KICKS_TAKEN"
   },
   {
     "category_id": "30",
@@ -327,7 +356,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_GOAL_KICKS_TAKEN"
   },
   {
     "category_id": "31",
@@ -338,7 +368,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_GOAL_KICKS_TAKEN"
   },
   {
     "category_id": "32",
@@ -349,7 +380,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_THROW_INS_TAKEN"
   },
   {
     "category_id": "33",
@@ -360,7 +392,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_THROW_INS_TAKEN"
   },
   {
     "category_id": "34",
@@ -371,7 +404,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_THROW_INS_TAKEN"
   },
   {
     "category_id": "35",
@@ -382,7 +416,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_TACKLES_ATTEMPTED_WON_CHECK"
   },
   {
     "category_id": "36",
@@ -393,7 +428,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_TACKLES_ATTEMPTED_WON_CHECK"
   },
   {
     "category_id": "37",
@@ -404,7 +440,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_TACKLES_ATTEMPTED_WON_CHECK"
   },
   {
     "category_id": "38",
@@ -415,7 +452,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_PASSES_ATTEMPTED"
   },
   {
     "category_id": "39",
@@ -426,7 +464,8 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_PASSES_ATTEMPTED"
   },
   {
     "category_id": "40",
@@ -437,6 +476,7 @@
     "model_status": "MODEL_READY",
     "lines_count": 1,
     "parent_category_id": null,
-    "is_player_market": false
+    "is_player_market": false,
+    "settlement_rule_id": "OPTA_PASSES_ATTEMPTED"
   }
 ]

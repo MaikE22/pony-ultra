@@ -1,0 +1,28 @@
+=== [RTK COMPACT DIGEST | PONY-ULTRA 3.4] run_id=run_20261110_fde4f81075 | fixture=fix_internacional_de_bogota_vs_america_de_cali_2026-11-10 ===
+SIMS=5000 (2-Phase 45'+45') | INVARIANTS_OK=True | LAMBDA_SHRUNK=(1.2346, 1.238) | DC_RHO=-0.07 | TEMPORAL=MATCHDAY_24H (xi_floor=0.05)
+K2_CERT: eligibles=40/40 | pareto_opt=4 | frontier=10 | pairs=45 | BT_CR=0.0 | unresolved=0 | VERIFIED=True
+GRAPH->SIM_MODS: actions=2 [Graph node 'N_CTX_ALTITUDE_TECHO_2640M' (altitude_hypoxia) -> shots (12.6,11.4)->(12.978,11.628), away.expected_goals 1.18->1.1387; Graph node 'N_COACH_GONZALEZ_COMPACT_MIDBLOCK' -> home.opponent_block_rate 0.3 -> 0.355] | RECEIPT_SHA256=67b6e797e09407649e040fde3cee64b52f515b96d5df9355ac689230ccc33345
+--- GOD NODES (Graphify + xT 2-Hop Flow Bridge) ---
+  * N_PLAYER_YEISON_GUZMAN_HUB [player_profile|EXTRACTED] deg=5 exc=7.01 flow_bridge=11.7344 :: Yeison Guzman (26% share, 38% SOT, balon parado) y Tomas Angel (23% share, 37% SOT) lideran el ataque de America de Cali
+  * N_AMERICA_ROSERO_TOVAR_BLOCK [tactical_mechanism|EXTRACTED] deg=5 exc=7.06 flow_bridge=11.6184 :: Muro central de America (Dany Rosero + Cristian Tovar / Marlon Torres) con alta tasa de bloqueo frontal (block_rate=0.30) ante tiros exteriores locales
+  * N_COACH_VALINO_DIRECT_WING_VOLUME [tactical_system|EXTRACTED] deg=5 exc=6.95 flow_bridge=11.495 :: Internacional de Bogota (4-2-3-1, Ricardo Valino): presion en Techo (PPDA 10.6), amplitud con Cristian Dajome y Fabricio Sanguinetti y remate de media distancia de Facundo Bone
+  * N_CTX_ALTITUDE_TECHO_2640M [context_environmental|EXTRACTED] deg=5 exc=6.97 flow_bridge=3.735 :: Altitud Bogota 2.640 msnm (Estadio Metropolitano de Techo, 14C): menor resistencia aerodinamica (+19% tiros lejanos) y desgaste visitante en el 2T
+--- SHEAF CONTRADICTIONS (Recall H^1 Frustrated Cycles) ---
+  * NONE (0 frustrated cycles)
+--- PARETO FRONTIER & BRADLEY-TERRY TOP 8 ---
+  #1 cat_09_cards_total_over_4.5 (Cat 09) | BT=0.5019 | Score=0.7540 | P=78.8% [CI95_low=69.8%] | Tail=0.809 | Graph=0.832 (orphan=False) | Pareto=True
+  #2 cat_21_sot_alt_home_over_2.5 (Cat 21) | BT=0.2394 | Score=0.7436 | P=76.3% [CI95_low=67.0%] | Tail=0.792 | Graph=0.818 (orphan=False) | Pareto=True
+  #3 cat_17_shots_guzman_over_1.5 (Cat 17) | BT=0.2029 | Score=0.7419 | P=75.2% [CI95_low=65.0%] | Tail=0.785 | Graph=0.889 (orphan=False) | Pareto=True
+  #4 cat_07_corners_over_8.5 (Cat 07) | BT=0.0229 | Score=0.7127 | P=71.5% [CI95_low=61.9%] | Tail=0.741 | Graph=0.888 (orphan=False) | Pareto=False
+  #5 cat_05_goals_under_3.5 (Cat 05) | BT=0.0144 | Score=0.7098 | P=74.7% [CI95_low=65.1%] | Tail=0.738 | Graph=0.806 (orphan=False) | Pareto=False
+  #6 cat_22_sot_alt_away_over_2.5 (Cat 22) | BT=0.0134 | Score=0.7061 | P=71.6% [CI95_low=62.0%] | Tail=0.760 | Graph=0.818 (orphan=False) | Pareto=False
+  #7 cat_17_shots_dajome_over_1.5 (Cat 17) | BT=0.0041 | Score=0.6950 | P=70.6% [CI95_low=60.0%] | Tail=0.750 | Graph=0.829 (orphan=False) | Pareto=False
+  #8 cat_16_shots_alt_total_over_20.5 (Cat 16) | BT=0.0008 | Score=0.6796 | P=68.6% [CI95_low=58.8%] | Tail=0.724 | Graph=0.830 (orphan=False) | Pareto=False
+--- SELECTED TOP 3 (COMPLETE_TOP_3) ---
+  [PICK 1] cat_09_cards_total_over_4.5 | Cat=09 | Title='Tarjetas Totales - Mas de 4.5' | OddsID=1.55 | P=78.82% | E[stat]=7.877 (SD=4.091, z=0.8255) | CI95=[69.8% - 87.8%] | BT=0.5019 | GraphSup=0.8318 (orphan=False, frust=0.0) | Stress=0.7383 | n=10 | Rule=Betano Official Settlement
+  [PICK 2] cat_21_sot_alt_home_over_2.5 | Cat=21 | Title='Tiros al Arco Alt Internacional de Bogota - Mas de 2.5' | OddsID=1.4 | P=76.26% | E[stat]=4.46 (SD=2.561, z=0.7654) | CI95=[67.0% - 85.5%] | BT=0.2394 | GraphSup=0.8176 (orphan=False, frust=0.0) | Stress=0.8467 | n=10 | Rule=Opta / Betano Standard
+  [PICK 3] cat_17_shots_guzman_over_1.5 | Cat=17 | Title='Remates Yeison Guzman - Mas de 1.5' | OddsID=1.55 | P=75.24% | E[stat]=2.986 (SD=2.003, z=0.7416) | CI95=[65.0% - 85.5%] | BT=0.2029 | GraphSup=0.8893 (orphan=False, frust=0.0) | Stress=0.8409 | n=10 | Rule=Opta / Betano Player Props
+--- JOINT DEPENDENCY MATRIX P(A ^ B) & PHI CORRELATION ---
+  * cat_09_cards_total_over_4.5 ^ cat_21_sot_alt_home_over_2.5: P(A)=78.82%, P(B)=76.26% -> P(A^B)=60.14% | P(B|A)=76.30% | Indep=60.11% | Lift=1.001x | phi=0.002 | Dependencia moderada vía factor latente de ritmo/posesiones del partido.
+  * cat_09_cards_total_over_4.5 ^ cat_17_shots_guzman_over_1.5: P(A)=78.82%, P(B)=75.24% -> P(A^B)=59.70% | P(B|A)=75.74% | Indep=59.30% | Lift=1.007x | phi=0.022 | Dependencia moderada vía factor latente de ritmo/posesiones del partido.
+  * cat_21_sot_alt_home_over_2.5 ^ cat_17_shots_guzman_over_1.5: P(A)=76.26%, P(B)=75.24% -> P(A^B)=57.46% | P(B|A)=75.35% | Indep=57.38% | Lift=1.001x | phi=0.004 | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).

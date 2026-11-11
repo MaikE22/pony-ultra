@@ -34,6 +34,7 @@ from pony_engine.langfuse_bridge import (
     run_langfuse_dataset_experiment,
     sync_prompts_to_langfuse,
     sync_run_to_langfuse,
+    sync_skills_to_langfuse,
 )
 from pony_engine.selector_k import evaluate_universal_eligibility, generate_comparisons_and_select_top3
 from pony_engine.simulator_ft90 import (
@@ -55,11 +56,13 @@ def format_rtk_compact_digest(master: Dict[str, Any]) -> str:
     g_mod = master.get("graph_param_modulations", {})
     lf_info = master.get("langfuse_telemetry", {})
     lf_tag = f" | LF_TRACE={lf_info.get('trace_id', 'LOCAL')[:8]}({'SYNCED' if lf_info.get('synced') else 'LOCAL'})" if lf_info else ""
+    mods_list = g_mod.get("modulations", [])
+    mods_short = "; ".join(str(m) for m in mods_list[:4]) if mods_list else "NONE"
     lines = [
-        f"=== [RTK COMPACT DIGEST | PONY-ULTRA 3.3/3.4] run_id={master['run_id']} | fixture={master['fixture_id']}{lf_tag} ===",
+        f"=== [RTK COMPACT DIGEST | PONY-ULTRA 3.4] run_id={master['run_id']} | fixture={master['fixture_id']}{lf_tag} ===",
         f"SIMS={master['n_sims']} (2-Phase 45'+45') | INVARIANTS_OK={master['invariants_ok']} | LAMBDA_SHRUNK=({master['shrunk_lambda_home']}, {master['shrunk_lambda_away']}) | DC_RHO={master['dixon_coles_rho']} | TEMPORAL={t_core.get('temporal_regime', 'STANDARD')} (xi_floor={t_core.get('recommended_xi_uncertainty_floor', 0.065)})",
         f"K2_CERT: eligibles={cert['total_elegibles']}/{cert['evaluadas_universalmente']} | pareto_opt={cert['pareto_optimal_count']} | frontier={cert['potenciales_top3']} | pairs={cert['pairwise_comparisons_count']} | BT_CR={cert['bradley_terry_consistency_ratio']} | unresolved={cert['no_resueltas']} | VERIFIED={cert['coverage_verified']}",
-        f"GRAPH->SIM_MODS: actions={g_mod.get('applied_count', 0)} | RECEIPT_SHA256={master['receipt_sha256']}",
+        f"GRAPH->SIM_MODS: actions={g_mod.get('applied_count', 0)} [{mods_short}] | RECEIPT_SHA256={master['receipt_sha256']}",
         "--- GOD NODES (Graphify + xT 2-Hop Flow Bridge) ---",
     ]
     for g in master.get("god_nodes", [])[:4]:
@@ -86,7 +89,7 @@ def format_rtk_compact_digest(master: Dict[str, Any]) -> str:
     for p in master.get("selected_picks", []):
         unc = p.get("uncertainty_bands", {})
         lines.append(
-            f"  [PICK {p['pick_rank']}] {p['selection_key']} | Cat={p['category_id']} | Title='{p['market_title']}' | OddsID={p.get('odds_identification_only')} | P={p['probability']*100:.2f}% | E[stat]={p['expected_stat']} (SD={p.get('std_stat')}, z={p.get('z_buffer')}) | CI95=[{p['ci_95_low']*100:.1f}% - {p['ci_95_high']*100:.1f}%] | BT={p.get('bradley_terry_rating', 0):.4f} | GraphSup={p.get('tactical_support_score')} | Stress={p.get('stress_test_survival')} | n={unc.get('sample_n')} | Rule={p.get('settlement_rule')}"
+            f"  [PICK {p['pick_rank']}] {p['selection_key']} | Cat={p['category_id']} | Title='{p['market_title']}' | OddsID={p.get('odds_identification_only')} | P={p['probability']*100:.2f}% | E[stat]={p['expected_stat']} (SD={p.get('std_stat')}, z={p.get('z_buffer')}) | CI95=[{p['ci_95_low']*100:.1f}% - {p['ci_95_high']*100:.1f}%] | BT={p.get('bradley_terry_rating', 0):.4f} | GraphSup={p.get('tactical_support_score')} (orphan={p.get('graph_orphan', False)}, frust={p.get('frustration_penalty', 0.0)}) | Stress={p.get('stress_test_survival')} | n={unc.get('sample_n')} | Rule={p.get('settlement_rule')}"
         )
 
     lines.append("--- JOINT DEPENDENCY MATRIX P(A ^ B) & PHI CORRELATION ---")
@@ -255,7 +258,7 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
     )
 
     master_output = {
-        "schema_version": "pony-3.3",
+        "schema_version": "pony-3.4",
         "run_id": run_id,
         "fixture_id": fixture_id,
         "n_sims": n_sims,
@@ -337,9 +340,10 @@ def cmd_post_mortem(args: argparse.Namespace) -> None:
 
 
 def cmd_langfuse_sync(args: argparse.Namespace) -> None:
-    if getattr(args, "prompts", False):
-        p_res = sync_prompts_to_langfuse()
-        print(json.dumps(p_res, indent=2, ensure_ascii=False))
+    if getattr(args, "prompts", False) or getattr(args, "skills", False):
+        p_res = sync_prompts_to_langfuse(force=True)
+        s_res = sync_skills_to_langfuse(force=True)
+        print(json.dumps({"prompts": p_res, "skills": s_res}, indent=2, ensure_ascii=False))
         return
     run_id = getattr(args, "run_id", None)
     if run_id:
@@ -357,6 +361,31 @@ def cmd_langfuse_sync(args: argparse.Namespace) -> None:
                 res = sync_run_to_langfuse(master, bundle=bundle)
                 results.append({"run_id": master["run_id"], "synced": res.get("synced"), "trace_id": res.get("trace_id")})
         print(json.dumps({"synced_runs": len(results), "runs": results}, indent=2, ensure_ascii=False))
+
+
+def cmd_validate_bundle(args: argparse.Namespace) -> None:
+    from scripts.pony_mcp_server import validate_bundle_dict
+
+    p = Path(args.file)
+    bundle = json.loads(p.read_text(encoding="utf-8"))
+    res = validate_bundle_dict(bundle)
+    print(json.dumps(res, indent=2, ensure_ascii=False))
+
+
+def cmd_query_graph(args: argparse.Namespace) -> None:
+    db = PonyHypergraphDB()
+    out: Dict[str, Any] = {
+        "active_instincts": db.get_active_instincts(),
+        "recent_runs": db.list_runs(limit=5),
+    }
+    if args.fixture_id:
+        out["god_nodes"] = db.compute_god_nodes(args.fixture_id, top_k=args.top_k, run_id=args.run_id)
+    if args.fixture_id and args.run_id:
+        out["sheaf_contradictions"] = db.detect_sheaf_contradictions(args.fixture_id, args.run_id)
+        out["market_graph_support"] = db.compute_market_graph_support(args.fixture_id, args.run_id)
+    if args.fixture_id and args.node_id:
+        out["node_explanation"] = db.explain_node(args.fixture_id, args.node_id, run_id=args.run_id)
+    print(json.dumps(out, indent=2, ensure_ascii=False))
 
 
 def cmd_langfuse_experiment(args: argparse.Namespace) -> None:
@@ -399,19 +428,31 @@ def main() -> None:
     p_pm.add_argument("--file", required=True)
     p_pm.set_defaults(func=cmd_post_mortem)
 
-    p_lfs = sub.add_parser("langfuse-sync", help="Sync runs or prompts to Langfuse Pro Cloud")
+    p_lfs = sub.add_parser("langfuse-sync", help="Sync runs, prompts, or skills to Langfuse Pro Cloud")
     p_lfs.add_argument("--run-id", default=None)
     p_lfs.add_argument("--prompts", action="store_true")
+    p_lfs.add_argument("--skills", action="store_true")
     p_lfs.set_defaults(func=cmd_langfuse_sync)
 
     p_lfe = sub.add_parser("langfuse-experiment", help="Run Dataset & Experiment benchmark on Langfuse Pro Cloud")
     p_lfe.add_argument("--dataset", default="pony-ultra-golden-fixtures")
-    p_lfe.add_argument("--name", default="v3.4.0-bugfix-verified")
+    p_lfe.add_argument("--name", default="v3.4.0-otel-v4-verified")
     p_lfe.set_defaults(func=cmd_langfuse_experiment)
 
-    p_lfm = sub.add_parser("langfuse-metrics", help="Query traces, scores, and datasets from Langfuse Pro Cloud")
+    p_lfm = sub.add_parser("langfuse-metrics", help="Query traces, scores, skills, and datasets from Langfuse Pro Cloud")
     p_lfm.add_argument("--limit", type=int, default=15)
     p_lfm.set_defaults(func=cmd_langfuse_metrics)
+
+    p_vb = sub.add_parser("validate-bundle", help="Validate an input_bundle.json against PONY-ULTRA 3.4 invariants")
+    p_vb.add_argument("--file", required=True)
+    p_vb.set_defaults(func=cmd_validate_bundle)
+
+    p_qg = sub.add_parser("query-graph", help="Query SQLite Hypergraph God Nodes, Sheaf contradictions & support")
+    p_qg.add_argument("--fixture-id", default=None)
+    p_qg.add_argument("--run-id", default=None)
+    p_qg.add_argument("--node-id", default=None)
+    p_qg.add_argument("--top-k", type=int, default=5)
+    p_qg.set_defaults(func=cmd_query_graph)
 
     args = parser.parse_args()
     args.func(args)

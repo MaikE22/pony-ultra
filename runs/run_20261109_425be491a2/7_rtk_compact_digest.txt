@@ -1,0 +1,28 @@
+=== [RTK COMPACT DIGEST | PONY-ULTRA 3.4] run_id=run_20261109_425be491a2 | fixture=fix_junior_vs_cucuta_2026-11-09 ===
+SIMS=5000 (2-Phase 45'+45') | INVARIANTS_OK=True | LAMBDA_SHRUNK=(1.3745, 1.1455) | DC_RHO=-0.07 | TEMPORAL=MATCHDAY_24H (xi_floor=0.05)
+K2_CERT: eligibles=53/53 | pareto_opt=6 | frontier=8 | pairs=28 | BT_CR=0.0 | unresolved=0 | VERIFIED=True
+GRAPH->SIM_MODS: actions=3 [Graph node 'N_COACH_REDIN_LOW_BLOCK' -> home.opponent_block_rate 0.28 -> 0.335; Graph node 'N_METROPOLITANO_HEAT_HUMIDITY' (thermal_stress) -> passes (470.0,330.0)->(453.55,318.45); Graph node 'N_TACTIC_WIDE_FUNNEL_CORNERS' -> corners boost (5.2,3.6) -> (5.356,3.708)] | RECEIPT_SHA256=d89eeb0bd736a006a7e59754c90ce62a68bcf9ea4ec4950b81b0315caf3c494f
+--- GOD NODES (Graphify + xT 2-Hop Flow Bridge) ---
+  * N_TACTIC_WIDE_FUNNEL_CORNERS [tactical_mechanism|INFERRED] deg=4 exc=5.45 flow_bridge=10.385 :: Ataque por carriles externos forzando corners Junior
+  * N_CUCUTA_LOW_BLOCK_SHOT_BLOCK [tactical_mechanism|INFERRED] deg=3 exc=4.0 flow_bridge=5.76 :: Bloqueo central Cucuta frente a remates de Junior
+  * N_METROPOLITANO_HEAT_HUMIDITY [context_environmental|EXTRACTED] deg=3 exc=3.8 flow_bridge=2.15 :: Calor y humedad Barranquilla fatiga visitante 2T CUCUTA
+  * N_COACH_REDIN_LOW_BLOCK [tactical_system|EXTRACTED] deg=2 exc=2.6 flow_bridge=3.24 :: Bloque bajo reactivo Cucuta 4-4-2
+--- SHEAF CONTRADICTIONS (Recall H^1 Frustrated Cycles) ---
+  * NONE (0 frustrated cycles)
+--- PARETO FRONTIER & BRADLEY-TERRY TOP 8 ---
+  #1 cat_39_passes_away_under_350.5 (Cat 39) | BT=0.7665 | Score=0.7610 | P=79.7% [CI95_low=70.2%] | Tail=0.813 | Graph=0.763 (orphan=False) | Pareto=True
+  #2 cat_17_shots_enamorado_over_1.5 (Cat 17) | BT=0.1506 | Score=0.6408 | P=65.1% [CI95_low=53.7%] | Tail=0.711 | Graph=0.788 (orphan=False) | Pareto=True
+  #3 cat_17_shots_bacca_over_2.5 (Cat 17) | BT=0.0613 | Score=0.6293 | P=63.0% [CI95_low=51.5%] | Tail=0.686 | Graph=0.826 (orphan=False) | Pareto=True
+  #4 cat_07_corners_over_8.5 (Cat 07) | BT=0.0123 | Score=0.6131 | P=60.3% [CI95_low=49.4%] | Tail=0.638 | Graph=0.877 (orphan=False) | Pareto=True
+  #5 cat_05_goals_under_3.5 (Cat 05) | BT=0.0049 | Score=0.5125 | P=75.5% [CI95_low=65.4%] | Tail=0.748 | Graph=0.385 (orphan=True) | Pareto=False
+  #6 cat_14_shots_alt_home_over_11.5 (Cat 14) | BT=0.0039 | Score=0.6020 | P=58.7% [CI95_low=47.8%] | Tail=0.639 | Graph=0.865 (orphan=False) | Pareto=True
+  #7 cat_15_shots_alt_away_under_10.5 (Cat 15) | BT=0.0005 | Score=0.5867 | P=60.6% [CI95_low=49.5%] | Tail=0.561 | Graph=0.767 (orphan=False) | Pareto=False
+  #8 cat_08_corners_home_over_5.5 (Cat 08) | BT=0.0000 | Score=0.5235 | P=49.3% [CI95_low=38.2%] | Tail=0.533 | Graph=0.880 (orphan=False) | Pareto=True
+--- SELECTED TOP 3 (COMPLETE_TOP_3) ---
+  [PICK 1] cat_39_passes_away_under_350.5 | Cat=39 | Title='Pases Cucuta - Menos de 350.5' | OddsID=1.8 | P=79.68% | E[stat]=305.914 (SD=53.052, z=0.8404) | CI95=[70.2% - 89.2%] | BT=0.7665 | GraphSup=0.7634 (orphan=False, frust=0.0) | Stress=0.8713 | n=8 | Rule=Opta / Betano FT_90
+  [PICK 2] cat_17_shots_enamorado_over_1.5 | Cat=17 | Title='Remates Jose Enamorado - Mas de 1.5' | OddsID=1.72 | P=65.08% | E[stat]=2.419 (SD=1.786, z=0.5145) | CI95=[53.7% - 76.4%] | BT=0.1506 | GraphSup=0.7884 (orphan=False, frust=0.0) | Stress=0.76 | n=8 | Rule=Opta / Betano Player Props
+  [PICK 3] cat_17_shots_bacca_over_2.5 | Cat=17 | Title='Remates Carlos Bacca - Mas de 2.5' | OddsID=1.85 | P=63.04% | E[stat]=3.503 (SD=2.243, z=0.4472) | CI95=[51.5% - 74.5%] | BT=0.0613 | GraphSup=0.8256 (orphan=False, frust=0.0) | Stress=0.7542 | n=8 | Rule=Opta / Betano Player Props
+--- JOINT DEPENDENCY MATRIX P(A ^ B) & PHI CORRELATION ---
+  * cat_39_passes_away_under_350.5 ^ cat_17_shots_enamorado_over_1.5: P(A)=79.68%, P(B)=65.08% -> P(A^B)=51.72% | P(B|A)=64.91% | Indep=51.86% | Lift=0.997x | phi=-0.007 | Dependencia moderada vía factor latente de ritmo/posesiones del partido.
+  * cat_39_passes_away_under_350.5 ^ cat_17_shots_bacca_over_2.5: P(A)=79.68%, P(B)=63.04% -> P(A^B)=50.00% | P(B|A)=62.75% | Indep=50.23% | Lift=0.995x | phi=-0.012 | Dependencia moderada vía factor latente de ritmo/posesiones del partido.
+  * cat_17_shots_enamorado_over_1.5 ^ cat_17_shots_bacca_over_2.5: P(A)=65.08%, P(B)=63.04% -> P(A^B)=44.70% | P(B|A)=68.68% | Indep=41.03% | Lift=1.09x | phi=0.160 | Misma familia estadística (shots_player): comparten proceso generador directo en FT_90.

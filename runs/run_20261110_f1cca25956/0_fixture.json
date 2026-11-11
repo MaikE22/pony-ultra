@@ -1,0 +1,61 @@
+{
+  "fixture_id": "fix_once_caldas_vs_atletico_nacional_2026-11-10",
+  "run_id": "run_20261110_f1cca25956",
+  "home_team": "Once Caldas",
+  "away_team": "Atletico Nacional",
+  "competition": "OFFICIALLY_VERIFIED",
+  "as_of_utc": "2026-11-10T23:12:56Z",
+  "seed": 42,
+  "temporal_core": {
+    "as_of_utc": "2026-11-10T23:12:56Z",
+    "kickoff_utc": "UNSPECIFIED",
+    "hours_to_kickoff": null,
+    "temporal_regime": "STANDARD_PRE_MATCH",
+    "recommended_xi_uncertainty_floor": 0.065,
+    "lineup_expectation": "PROJECTED_STARTER"
+  },
+  "active_instincts": [
+    {
+      "instinct_id": "inst_01_sot_thinning",
+      "pattern_key": "sot_bounded_by_shots",
+      "rule_text": "Nunca estimar SOT con Poisson independiente de Remates; usar Binomial Thinning SOT | Shots ~ Bin(Shots, p_sot) para garantizar SOT <= Shots.",
+      "confidence": 0.98,
+      "evidence_count": 5
+    },
+    {
+      "instinct_id": "inst_04_multicomp_rest",
+      "pattern_key": "calendar_all_competitions_21d",
+      "rule_text": "El descanso efectivo se mide en todas las competiciones (Liga + Copa + Continental) en ventana de 21 días, nunca solo en Liga (Sistema A3).",
+      "confidence": 0.96,
+      "evidence_count": 5
+    },
+    {
+      "instinct_id": "inst_03_coach_regime",
+      "pattern_key": "filter_by_current_coach_tenure",
+      "rule_text": "Prohibido mezclar estadísticas de un entrenador anterior con el técnico actual sin penalización por cambio de régimen (Sistema B4/C1).",
+      "confidence": 0.95,
+      "evidence_count": 5
+    },
+    {
+      "instinct_id": "inst_06_blocked_shots_split",
+      "pattern_key": "blocked_shots_count_in_17_not_24",
+      "rule_text": "Ante defensas centrales de alto bloqueo frontal, priorizar Remates Totales (11-17) y Córners (07-08) sobre Tiros al Arco (18-24) porque Opta/Betano contabiliza los tiros bloqueados en Remates pero no en SOT.",
+      "confidence": 0.95,
+      "evidence_count": 5
+    },
+    {
+      "instinct_id": "inst_05_saves_opponent_sot",
+      "pattern_key": "saves_conditioned_on_rival_sot",
+      "rule_text": "Las atajadas del arquero A dependen directamente de los tiros al arco (SOT) generados por el equipo rival B y la tasa de bloqueo defensivo.",
+      "confidence": 0.94,
+      "evidence_count": 5
+    },
+    {
+      "instinct_id": "inst_02_corners_state_dep",
+      "pattern_key": "corners_depend_on_game_state",
+      "rule_text": "Los córners de un favorito suben en estado 0-0 o perdiendo y caen tras ponerse +2; ponderar el kernel de transición de estados H3.",
+      "confidence": 0.91,
+      "evidence_count": 5
+    }
+  ]
+}

@@ -1,0 +1,386 @@
+{
+  "directed": true,
+  "multigraph": false,
+  "graph": {
+    "fixture_id": "fix_aurora_vs_universitario_de_vinto_2026-11-10",
+    "run_id": "run_20261110_ba0ad7fbe7"
+  },
+  "nodes": [
+    {
+      "id": "N_CTX_COCHABAMBA_DERBY_2558M",
+      "label": "Derbi cochabambino en Felix Capriles (2.558 msnm): simetria fisiologica sin ventaja de fatiga por altura, pero alta aceleracion balistica en tiros de media distancia y centros",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "node_type": "context_environmental",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_COACH_ORTEMAN_WIDE_ATTACK",
+      "label": "Sergio Orteman (Aurora 4-2-3-1): amplitud exterior, presion tras perdida e incentivo de Copa Libertadores (15.0 remates y 6.0 corners/90)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "node_type": "tactical_system",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_COACH_GODOY_COMPACT_BLOCK",
+      "label": "Pablo Godoy / Thiago Leitao (U. de Vinto 4-4-2): bloque medio-bajo compacto cerrando carril central y transiciones directas",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "node_type": "tactical_system",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_DUEL_VINTO_CENTRAL_SHOT_BLOCK",
+      "label": "Bloqueo frontal de Lencinas y Gimenez (U. de Vinto) ante remates interiores de Aurora (block_rate=0.28)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "node_type": "tactical_mechanism",
+      "epistemic_tag": "INFERRED"
+    },
+    {
+      "id": "N_TACTIC_WIDE_FUNNEL_CORNERS",
+      "label": "Embudo exterior de Ramallo, Sejas y Torrico forzando centros y desvios a corner en el Capriles",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "node_type": "tactical_mechanism",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_PLAYER_REINOSO_RAMALLO_VOLUME",
+      "label": "Jair Reinoso + Rodrigo Ramallo + Carlos Sejas concentran 62% del volumen de remate de Aurora con disparo frecuente de media distancia",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "node_type": "player_profile",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_PLAYER_BLANCO_TOBAR_TRANSITION",
+      "label": "Doble referencia Oswaldo Blanco + Tommy Tobar (50% cuota de tiro visitante) en juego directo y pelota parada",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "node_type": "player_profile",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "N_REFEREE_MAIJA_DERBY_FRICTION",
+      "label": "Arbitro Anyelo Maija (27.2 faltas/p, 5.1 amarillas/p) en derbi regional de alta friccion en mediocampo",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "node_type": "context_referee",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "id": "cat_02_dc_1x",
+      "label": "Doble Oportunidad - Aurora o Empate (1X)",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_07_corners_over_8.5",
+      "label": "Corners Totales - Mas de 8.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_08_corners_home_over_4.5",
+      "label": "Corners Aurora - Mas de 4.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_08_corners_home_over_5.5",
+      "label": "Corners Aurora - Mas de 5.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_09_cards_over_4.5",
+      "label": "Tarjetas Totales - Mas de 4.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_11_shots_home_over_13.5",
+      "label": "Remates Aurora - Mas de 13.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_14_shots_alt_home_over_11.5",
+      "label": "Remates Alt Aurora - Mas de 11.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_15_shots_alt_away_under_11.5",
+      "label": "Remates Alt U. de Vinto - Menos de 11.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_16_shots_alt_total_over_21.5",
+      "label": "Remates Alt Totales - Mas de 21.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_17_shots_reinoso_over_2.5",
+      "label": "Remates Jair Reinoso - Mas de 2.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_17_shots_blanco_over_1.5",
+      "label": "Remates Oswaldo Blanco - Mas de 1.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_22_sot_alt_away_under_4.5",
+      "label": "Tiros al Arco Alt U. de Vinto - Menos de 4.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_26_fouls_total_over_25.5",
+      "label": "Faltas Totales - Mas de 25.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    },
+    {
+      "id": "cat_38_passes_home_over_375.5",
+      "label": "Pases Aurora - Mas de 375.5",
+      "file_type": "concept",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "node_type": "market_target",
+      "epistemic_tag": "CALCULATED"
+    }
+  ],
+  "links": [
+    {
+      "source": "N_CTX_COCHABAMBA_DERBY_2558M",
+      "target": "N_PLAYER_REINOSO_RAMALLO_VOLUME",
+      "relation": "enabled",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "weight": 1.25,
+      "polarity": 1,
+      "rationale": "La altitud de 2.558m acelera los disparos de media distancia de Sejas, Ramallo y Reinoso",
+      "counter_hypothesis": "Ritmo pausado en mediocampo"
+    },
+    {
+      "source": "N_COACH_ORTEMAN_WIDE_ATTACK",
+      "target": "N_TACTIC_WIDE_FUNNEL_CORNERS",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "weight": 1.35,
+      "polarity": 1,
+      "rationale": "Ataque exterior de Aurora por bandas genera 6.0 corners promedio en el Felix Capriles",
+      "counter_hypothesis": "Juego interior exclusivo"
+    },
+    {
+      "source": "N_COACH_GODOY_COMPACT_BLOCK",
+      "target": "N_DUEL_VINTO_CENTRAL_SHOT_BLOCK",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "weight": 1.3,
+      "polarity": 1,
+      "rationale": "Doble linea de 4 visitante cierra el carril central y bloquea ~28% de tiros frontales",
+      "counter_hypothesis": "Defensa adelantada abierta"
+    },
+    {
+      "source": "N_DUEL_VINTO_CENTRAL_SHOT_BLOCK",
+      "target": "N_TACTIC_WIDE_FUNNEL_CORNERS",
+      "relation": "enabled",
+      "confidence": "INFERRED",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "weight": 1.25,
+      "polarity": 1,
+      "rationale": "Tiros bloqueados por Lencinas/Gimenez se desvian hacia la linea de fondo produciendo corners",
+      "counter_hypothesis": "Rebotes controlados por el arquero"
+    },
+    {
+      "source": "N_TACTIC_WIDE_FUNNEL_CORNERS",
+      "target": "cat_07_corners_over_8.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "weight": 1.4,
+      "polarity": 1,
+      "rationale": "Suma del asedio exterior de Aurora (6.0) y contragolpes de Vinto (3.8) supera 8.5 corners",
+      "counter_hypothesis": "Duelo trabado en circulo central"
+    },
+    {
+      "source": "N_TACTIC_WIDE_FUNNEL_CORNERS",
+      "target": "cat_08_corners_home_over_4.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "weight": 1.45,
+      "polarity": 1,
+      "rationale": "Aurora supera 4.5 corners propios de forma sistematica cuando lleva el peso ofensivo en el Capriles",
+      "counter_hypothesis": "Goleada temprana en 1T que frene ataques"
+    },
+    {
+      "source": "N_TACTIC_WIDE_FUNNEL_CORNERS",
+      "target": "cat_08_corners_home_over_5.5",
+      "relation": "caused",
+      "confidence": "INFERRED",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "weight": 1.3,
+      "polarity": 1,
+      "rationale": "El volumen de centros de Ramallo y Torrico proyecta 6+ corners de Aurora",
+      "counter_hypothesis": "Baja posesion en campo rival"
+    },
+    {
+      "source": "N_PLAYER_REINOSO_RAMALLO_VOLUME",
+      "target": "cat_14_shots_alt_home_over_11.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "weight": 1.4,
+      "polarity": 1,
+      "rationale": "Aurora promedia 15.0 remates totales y los tiros bloqueados suman en Opta/Betano (Instinto 06)",
+      "counter_hypothesis": "Falta de progresion a 3/4 de cancha"
+    },
+    {
+      "source": "N_PLAYER_REINOSO_RAMALLO_VOLUME",
+      "target": "cat_11_shots_home_over_13.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "weight": 1.32,
+      "polarity": 1,
+      "rationale": "Alta frecuencia de remate exterior de Aurora buscando el cupo a Libertadores",
+      "counter_hypothesis": "Control pasivo del balon"
+    },
+    {
+      "source": "N_PLAYER_REINOSO_RAMALLO_VOLUME",
+      "target": "cat_16_shots_alt_total_over_21.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "weight": 1.35,
+      "polarity": 1,
+      "rationale": "Los derbis cochabambinos en el Capriles registran 24-27 remates combinados sin fatiga de altura",
+      "counter_hypothesis": "Partido cerrado sin espacios"
+    },
+    {
+      "source": "N_PLAYER_REINOSO_RAMALLO_VOLUME",
+      "target": "cat_17_shots_reinoso_over_2.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "weight": 1.35,
+      "polarity": 1,
+      "rationale": "Jair Reinoso absorbe 25% de la cuota de tiros de Aurora y ejecuta penales/tiros libres",
+      "counter_hypothesis": "Sustitucion temprana"
+    },
+    {
+      "source": "N_COACH_ORTEMAN_WIDE_ATTACK",
+      "target": "cat_02_dc_1x",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "weight": 1.35,
+      "polarity": 1,
+      "rationale": "Superioridad de plantilla e incentivo directo por Copa Libertadores de Aurora en el Capriles",
+      "counter_hypothesis": "Eficacia maxima de Vinto en contragolpe"
+    },
+    {
+      "source": "N_COACH_ORTEMAN_WIDE_ATTACK",
+      "target": "cat_38_passes_home_over_375.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "weight": 1.35,
+      "polarity": 1,
+      "rationale": "Aurora monopoliza la tenencia (~56%) ante el bloque 4-4-2 de Universitario de Vinto",
+      "counter_hypothesis": "Transiciones directas sin elaboracion"
+    },
+    {
+      "source": "N_COACH_GODOY_COMPACT_BLOCK",
+      "target": "cat_22_sot_alt_away_under_4.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "weight": 1.3,
+      "polarity": 1,
+      "rationale": "Plan reactivo de U. de Vinto genera 3.4 SOT esperados al priorizar orden defensivo",
+      "counter_hypothesis": "Partido roto de ida y vuelta"
+    },
+    {
+      "source": "N_COACH_GODOY_COMPACT_BLOCK",
+      "target": "cat_15_shots_alt_away_under_11.5",
+      "relation": "caused",
+      "confidence": "INFERRED",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "weight": 1.25,
+      "polarity": 1,
+      "rationale": "U. de Vinto dosifica salidas y promedia ~10.0 remates totales ante Aurora",
+      "counter_hypothesis": "Desventaja temprana obliga a Vinto a volcarse al ataque"
+    },
+    {
+      "source": "N_PLAYER_BLANCO_TOBAR_TRANSITION",
+      "target": "cat_17_shots_blanco_over_1.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "weight": 1.28,
+      "polarity": 1,
+      "rationale": "Oswaldo Blanco concentra 26% de los remates de U. de Vinto en juego directo y balones aereos",
+      "counter_hypothesis": "Aislamiento total sin envios largos"
+    },
+    {
+      "source": "N_REFEREE_MAIJA_DERBY_FRICTION",
+      "target": "cat_09_cards_over_4.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "weight": 1.35,
+      "polarity": 1,
+      "rationale": "Rigurosidad de Anyelo Maija (5.1 amarillas/p) y friccion clasica del duelo regional",
+      "counter_hypothesis": "Arbitraje permisivo"
+    },
+    {
+      "source": "N_REFEREE_MAIJA_DERBY_FRICTION",
+      "target": "cat_26_fouls_total_over_25.5",
+      "relation": "caused",
+      "confidence": "EXTRACTED",
+      "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
+      "weight": 1.35,
+      "polarity": 1,
+      "rationale": "Cortes tacticos reiterados en mediocampo (27.2 faltas/p con Maija)",
+      "counter_hypothesis": "Fluidez continua sin faltas"
+    }
+  ]
+}

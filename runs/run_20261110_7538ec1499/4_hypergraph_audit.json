@@ -1,0 +1,214 @@
+{
+  "god_nodes": [
+    {
+      "node_id": "N_WESC_CENTRAL_SHOT_BLOCK",
+      "node_type": "tactical_mechanism",
+      "label": "Muro central de WE SC (Hakam + Attia + doble pivote) con alta tasa de bloqueo frontal (block_rate=0.31) ante tiros interiores",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 4,
+      "excitatory_mass": 5.47,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 8.6292,
+      "god_node_score": 10.7337
+    },
+    {
+      "node_id": "N_COACH_ANWAR_ZUBAIRU_LOW_BLOCK",
+      "node_type": "tactical_system",
+      "label": "WE SC / Telecom Egypt (4-4-2): bloque bajo compacto e invicto (0.67 GC/p, ~315 pases/90) que protege el embudo central y cede la iniciativa",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 4,
+      "excitatory_mass": 5.56,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 3.03,
+      "god_node_score": 8.548
+    },
+    {
+      "node_id": "N_TACTIC_WIDE_FUNNEL_CORNERS",
+      "node_type": "tactical_mechanism",
+      "label": "Asedio exterior de Joseph Ochaya, Idrissa Thiam y Mido Gaber generando centros y desvios a corner (5.5 locales) y saques de meta rivales",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 3,
+      "excitatory_mass": 4.09,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 5.994,
+      "god_node_score": 7.8516
+    },
+    {
+      "node_id": "N_COACH_MEKKY_KOMSAN_DOMINANCE",
+      "node_type": "tactical_system",
+      "label": "Al Mokawloon Al Arab (4-2-3-1): dominio territorial en Osman Ahmed Osman Stadium (~58% posesion, 432 pases/90) con proyeccion constante de Joseph Ochaya",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 2,
+      "excitatory_mass": 2.84,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 1.67,
+      "god_node_score": 4.372
+    },
+    {
+      "node_id": "N_CTX_EGYPT_PRO_LEAGUE_LOW_TEMPO",
+      "node_type": "context_environmental",
+      "label": "Derbi intracapitalino de El Cairo (0 km viaje): ritmo pausado y cerrojo tactico tipico del futbol egipcio en estados 0-0 y 1-0",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 2,
+      "excitatory_mass": 2.74,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 1.62,
+      "god_node_score": 4.292
+    }
+  ],
+  "sheaf_contradictions": [],
+  "market_graph_support": {
+    "__meta__": {
+      "has_shot_block_duel": true,
+      "total_edges": 17
+    },
+    "cat_38_passes_home_over_385.5": {
+      "graph_support": 0.9094,
+      "direct_pos": 1.42,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.42,
+      "n_edges": 1
+    },
+    "cat_39_passes_away_under_355.5": {
+      "graph_support": 0.9071,
+      "direct_pos": 1.4,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.4,
+      "n_edges": 1
+    },
+    "N_WESC_CENTRAL_SHOT_BLOCK": {
+      "graph_support": 0.9048,
+      "direct_pos": 1.38,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.38,
+      "n_edges": 1
+    },
+    "N_TACTIC_WIDE_FUNNEL_CORNERS": {
+      "graph_support": 0.9425,
+      "direct_pos": 1.35,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4657,
+      "raw_signal": 1.8157,
+      "n_edges": 1
+    },
+    "cat_08_corners_home_over_4.5": {
+      "graph_support": 0.9472,
+      "direct_pos": 1.42,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4793,
+      "raw_signal": 1.8992,
+      "n_edges": 1
+    },
+    "cat_30_gkicks_away_over_7.5": {
+      "graph_support": 0.8981,
+      "direct_pos": 0.99,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.3341,
+      "raw_signal": 1.3241,
+      "n_edges": 1
+    },
+    "cat_14_shots_alt_home_over_10.5": {
+      "graph_support": 0.9448,
+      "direct_pos": 1.38,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4761,
+      "raw_signal": 1.8561,
+      "n_edges": 1
+    },
+    "cat_23_sot_alt_total_under_8.5": {
+      "graph_support": 0.9433,
+      "direct_pos": 1.36,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4692,
+      "raw_signal": 1.8292,
+      "n_edges": 1
+    },
+    "cat_22_sot_alt_away_under_4.5": {
+      "graph_support": 0.9116,
+      "direct_pos": 1.44,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.44,
+      "n_edges": 1
+    },
+    "cat_19_sot_away_under_3.5": {
+      "graph_support": 0.9001,
+      "direct_pos": 1.34,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.34,
+      "n_edges": 1
+    },
+    "cat_15_shots_alt_away_under_10.5": {
+      "graph_support": 0.9048,
+      "direct_pos": 1.38,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.38,
+      "n_edges": 1
+    },
+    "cat_12_shots_away_under_9.5": {
+      "graph_support": 0.8976,
+      "direct_pos": 1.32,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.32,
+      "n_edges": 1
+    },
+    "cat_05_goals_under_3.5": {
+      "graph_support": 0.9094,
+      "direct_pos": 1.42,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.42,
+      "n_edges": 1
+    },
+    "cat_05_goals_under_2.5": {
+      "graph_support": 0.8976,
+      "direct_pos": 1.32,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.32,
+      "n_edges": 1
+    },
+    "cat_02_dc_1x": {
+      "graph_support": 0.9094,
+      "direct_pos": 1.42,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.42,
+      "n_edges": 1
+    },
+    "cat_17_shots_shady_over_1.5": {
+      "graph_support": 0.9013,
+      "direct_pos": 1.35,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.35,
+      "n_edges": 1
+    },
+    "cat_17_shots_gaber_over_1.5": {
+      "graph_support": 0.8976,
+      "direct_pos": 1.32,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "raw_signal": 1.32,
+      "n_edges": 1
+    }
+  },
+  "graph_param_modulations": {
+    "applied_count": 2,
+    "modulations": [
+      "Graph node 'N_COACH_ANWAR_ZUBAIRU_LOW_BLOCK' -> home.opponent_block_rate 0.31 -> 0.365",
+      "Graph node 'N_TACTIC_WIDE_FUNNEL_CORNERS' -> corners boost (5.5,3.4) -> (5.665,3.502)"
+    ],
+    "nodes_inspected": 23
+  },
+  "graphify_export": {
+    "nodes": 22,
+    "links": 17
+  }
+}
