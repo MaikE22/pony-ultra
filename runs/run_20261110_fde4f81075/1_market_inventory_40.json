@@ -378,7 +378,7 @@
     "offer_status": "NOT_OFFERED_VERIFIED",
     "access_status": "VISITED",
     "model_status": "MODEL_READY",
-    "lines_count": 1,
+    "lines_count": 0,
     "parent_category_id": null,
     "is_player_market": false,
     "settlement_rule_id": "OPTA_THROW_INS_TAKEN"
@@ -390,7 +390,7 @@
     "offer_status": "NOT_OFFERED_VERIFIED",
     "access_status": "VISITED",
     "model_status": "MODEL_READY",
-    "lines_count": 1,
+    "lines_count": 0,
     "parent_category_id": null,
     "is_player_market": false,
     "settlement_rule_id": "OPTA_THROW_INS_TAKEN"
@@ -402,7 +402,7 @@
     "offer_status": "NOT_OFFERED_VERIFIED",
     "access_status": "VISITED",
     "model_status": "MODEL_READY",
-    "lines_count": 1,
+    "lines_count": 0,
     "parent_category_id": null,
     "is_player_market": false,
     "settlement_rule_id": "OPTA_THROW_INS_TAKEN"
@@ -414,7 +414,7 @@
     "offer_status": "NOT_OFFERED_VERIFIED",
     "access_status": "VISITED",
     "model_status": "MODEL_READY",
-    "lines_count": 1,
+    "lines_count": 0,
     "parent_category_id": null,
     "is_player_market": false,
     "settlement_rule_id": "OPTA_TACKLES_ATTEMPTED_WON_CHECK"
@@ -426,7 +426,7 @@
     "offer_status": "NOT_OFFERED_VERIFIED",
     "access_status": "VISITED",
     "model_status": "MODEL_READY",
-    "lines_count": 1,
+    "lines_count": 0,
     "parent_category_id": null,
     "is_player_market": false,
     "settlement_rule_id": "OPTA_TACKLES_ATTEMPTED_WON_CHECK"
@@ -438,7 +438,7 @@
     "offer_status": "NOT_OFFERED_VERIFIED",
     "access_status": "VISITED",
     "model_status": "MODEL_READY",
-    "lines_count": 1,
+    "lines_count": 0,
     "parent_category_id": null,
     "is_player_market": false,
     "settlement_rule_id": "OPTA_TACKLES_ATTEMPTED_WON_CHECK"
@@ -450,7 +450,7 @@
     "offer_status": "NOT_OFFERED_VERIFIED",
     "access_status": "VISITED",
     "model_status": "MODEL_READY",
-    "lines_count": 1,
+    "lines_count": 0,
     "parent_category_id": null,
     "is_player_market": false,
     "settlement_rule_id": "OPTA_PASSES_ATTEMPTED"
@@ -462,7 +462,7 @@
     "offer_status": "NOT_OFFERED_VERIFIED",
     "access_status": "VISITED",
     "model_status": "MODEL_READY",
-    "lines_count": 1,
+    "lines_count": 0,
     "parent_category_id": null,
     "is_player_market": false,
     "settlement_rule_id": "OPTA_PASSES_ATTEMPTED"
@@ -474,7 +474,7 @@
     "offer_status": "NOT_OFFERED_VERIFIED",
     "access_status": "VISITED",
     "model_status": "MODEL_READY",
-    "lines_count": 1,
+    "lines_count": 0,
     "parent_category_id": null,
     "is_player_market": false,
     "settlement_rule_id": "OPTA_PASSES_ATTEMPTED"

@@ -572,11 +572,82 @@ def build_run_ingestion_batch(
         )
     )
 
-    # 10. Phase 6B — red-judge-grill 3-Round Frontier Grill-Me Generation Span
+    # 10. Phase 6B — red-judge-grill 3-Round Frontier Grill-Me Generation & Deterministic Evaluator Span
+    red_judge_span_id_hex = deterministic_span_id_hex(f"{trace_id_hex}:span:phase6b:red-judge-grill")
+    mean_ci_low = (
+        round(sum(float(p.get("ci_95_low", 0.0)) for p in selected_picks) / max(1, len(selected_picks)), 4)
+        if selected_picks
+        else 0.0
+    )
+    mean_tactical = (
+        round(sum(float(p.get("tactical_support_score", 0.0)) for p in selected_picks) / max(1, len(selected_picks)), 4)
+        if selected_picks
+        else 0.0
+    )
+    p_metrics = master_output.get("portfolio_metrics", {}) or {}
+    if "top3_joint_hit_prob" in p_metrics:
+        top3_joint_hit_prob = float(p_metrics["top3_joint_hit_prob"])
+    elif selected_picks:
+        top3_joint_hit_prob = 1.0
+        for p in selected_picks:
+            top3_joint_hit_prob *= float(p.get("probability", 0.0))
+        top3_joint_hit_prob = round(top3_joint_hit_prob, 4)
+    else:
+        top3_joint_hit_prob = 0.0
+
+    top3_portfolio_entropy = float(p_metrics.get("portfolio_entropy_efficiency", 1.0))
+    pareto_dominance_depth = float(
+        p_metrics.get(
+            "pareto_dominance_depth",
+            cert.get(
+                "pareto_dominance_depth",
+                round(
+                    sum(float(p.get("pareto_dominance_depth", 0.90)) for p in selected_picks)
+                    / max(1, len(selected_picks)),
+                    4,
+                )
+                if selected_picks
+                else 0.90,
+            ),
+        )
+    )
+    all_epistemic_items = list(nodes_list) + list(edges_list)
+    if all_epistemic_items:
+        ext_count = sum(
+            1
+            for item in all_epistemic_items
+            if isinstance(item, dict) and str(item.get("epistemic_tag", "EXTRACTED")).upper() in ("EXTRACTED", "CALCULATED")
+        )
+        epistemic_extracted_ratio = round(ext_count / len(all_epistemic_items), 4)
+    elif god_nodes:
+        ext_count = sum(
+            1
+            for g in god_nodes
+            if isinstance(g, dict) and str(g.get("epistemic_tag", "EXTRACTED")).upper() in ("EXTRACTED", "CALCULATED")
+        )
+        epistemic_extracted_ratio = round(ext_count / len(god_nodes), 4)
+    else:
+        epistemic_extracted_ratio = 1.0
+
+    round1_regime_nutmeg_ok = (
+        1
+        if all(
+            (p.get("odds_identification_only") is None or float(p.get("odds_identification_only", 1.5)) >= 1.22)
+            and bool(p.get("starter_confirmed", True))
+            for p in selected_picks
+        )
+        else 0
+    )
+    round2_graph_support_ok = 1 if (zero_orphans_ok == 1 and (not selected_picks or mean_tactical >= 0.65)) else 0
+    round3_stress_portfolio_ok = 1 if (sheaf_veto_ok == 1 and phi_ok == 1 and bt_cr_ok == 1) else 0
+    red_judge_verdict_score = round(
+        (round1_regime_nutmeg_ok + round2_graph_support_ok + round3_stress_portfolio_ok) / 3.0, 4
+    )
+
     spans.append(
         _make_otel_span(
             trace_id_hex=trace_id_hex,
-            span_id_hex=deterministic_span_id_hex(f"{trace_id_hex}:span:phase6b:red-judge-grill"),
+            span_id_hex=red_judge_span_id_hex,
             parent_span_id_hex=selector_span_id_hex,
             name="Phase 6B — red-judge-grill (3-Round Frontier Grill-Me Audit)",
             obs_type="generation",
@@ -588,6 +659,18 @@ def build_run_ingestion_batch(
                 "orphans_in_top3": orphans_in_top3,
                 "bt_cr": bt_cr,
                 "sheaf_veto_ok": bool(sheaf_veto_ok),
+                "grill_rounds": {
+                    "round1_regime_nutmeg_ok": bool(round1_regime_nutmeg_ok),
+                    "round2_graph_support_ok": bool(round2_graph_support_ok),
+                    "round3_stress_portfolio_ok": bool(round3_stress_portfolio_ok),
+                    "verdict_score": red_judge_verdict_score,
+                },
+                "portfolio_metrics": {
+                    "top3_joint_hit_prob": top3_joint_hit_prob,
+                    "top3_portfolio_entropy": top3_portfolio_entropy,
+                    "pareto_dominance_depth": pareto_dominance_depth,
+                    "epistemic_extracted_ratio": epistemic_extracted_ratio,
+                },
             },
             fixture_id=fixture_id,
             user_id=competition,
@@ -634,6 +717,7 @@ def build_run_ingestion_batch(
                     "tactical_support_score": p.get("tactical_support_score"),
                     "stress_test_survival": p.get("stress_test_survival"),
                     "bradley_terry_rating": p.get("bradley_terry_rating"),
+                    "pareto_dominance_depth": p.get("pareto_dominance_depth", 0.90),
                     "graph_orphan": p.get("graph_orphan", False),
                     "settlement_rule": p.get("settlement_rule"),
                 },
@@ -651,7 +735,7 @@ def build_run_ingestion_batch(
             sc_id = deterministic_id(f"score:{trace_id_hex}:pick{rank}:{metric_name}")
             score_events.append(
                 {
-                    "id": deterministic_id(f"evt:{sc_id}"),
+                    "id": deterministic_id(f"evt:{sc_id}:{release_tag}:{round(metric_val, 4)}"),
                     "type": "score-create",
                     "timestamp": ts_iso,
                     "body": {
@@ -667,17 +751,27 @@ def build_run_ingestion_batch(
                 }
             )
 
-    # 12. Trace-Level Integrity & Summary Scores (linked to root_span_id_hex + trace_id_hex)
-    mean_ci_low = (
-        round(sum(float(p.get("ci_95_low", 0.0)) for p in selected_picks) / max(1, len(selected_picks)), 4)
-        if selected_picks
-        else 0.0
+    # Judge-Span-Level Score for 3-Round Frontier Grill-Me Audit
+    rj_sc_id = deterministic_id(f"score:{trace_id_hex}:red_judge_verdict_score")
+    score_events.append(
+        {
+            "id": deterministic_id(f"evt:{rj_sc_id}:{release_tag}:{red_judge_verdict_score}"),
+            "type": "score-create",
+            "timestamp": ts_iso,
+            "body": {
+                "id": rj_sc_id,
+                "traceId": trace_id_hex,
+                "observationId": red_judge_span_id_hex,
+                "environment": "default",
+                "name": "red_judge_verdict_score",
+                "value": red_judge_verdict_score,
+                "dataType": "NUMERIC",
+                "comment": f"3-Round Frontier Grill-Me Verdict ({round1_regime_nutmeg_ok}/{round2_graph_support_ok}/{round3_stress_portfolio_ok})",
+            },
+        }
     )
-    mean_tactical = (
-        round(sum(float(p.get("tactical_support_score", 0.0)) for p in selected_picks) / max(1, len(selected_picks)), 4)
-        if selected_picks
-        else 0.0
-    )
+
+    # 12. Trace-Level Integrity & Portfolio Summary Scores (linked to root_span_id_hex + trace_id_hex)
     trace_scores = [
         ("audit_zero_orphans_in_top3", zero_orphans_ok, "BOOLEAN", f"Orphans in Top 3: {orphans_in_top3}"),
         ("audit_sheaf_veto_respected", sheaf_veto_ok, "BOOLEAN", "All Top 3 frustration_penalty < 0.40"),
@@ -686,12 +780,16 @@ def build_run_ingestion_batch(
         ("audit_graph_connectivity_ratio", frontier_connected_ratio, "NUMERIC", "Ratio of graph-backed frontier picks"),
         ("top3_mean_ci95_low", mean_ci_low, "NUMERIC", "Mean lower 95% confidence bound across Top 3"),
         ("top3_mean_tactical_support", mean_tactical, "NUMERIC", "Mean Graphify causal support across Top 3"),
+        ("top3_joint_hit_prob", round(top3_joint_hit_prob, 4), "NUMERIC", "3-way POPCNT joint hit probability P(Pick1 ^ Pick2 ^ Pick3)"),
+        ("top3_portfolio_entropy", round(top3_portfolio_entropy, 4), "NUMERIC", "Normalized 3-way Shannon entropy diversification efficiency"),
+        ("pareto_dominance_depth", round(pareto_dominance_depth, 4), "NUMERIC", "Mean Pareto 4D non-domination depth across Top 3"),
+        ("epistemic_extracted_ratio", round(epistemic_extracted_ratio, 4), "NUMERIC", "Ratio of EXTRACTED/CALCULATED nodes and causal edges"),
     ]
     for s_name, s_val, s_type, s_comment in trace_scores:
         sc_id = deterministic_id(f"score:{trace_id_hex}:{s_name}")
         score_events.append(
             {
-                "id": deterministic_id(f"evt:{sc_id}"),
+                "id": deterministic_id(f"evt:{sc_id}:{release_tag}:{s_val}"),
                 "type": "score-create",
                 "timestamp": ts_iso,
                 "body": {
@@ -820,26 +918,29 @@ def ingest_post_mortem_scores(
     calibration_res: Dict[str, Any],
     evaluated_outcomes: List[Dict[str, Any]],
 ) -> Dict[str, Any]:
-    """Attaches empirical Brier Score, Log-Loss, and Hit Rate to the run's OTLP v4 Trace in Langfuse Pro."""
+    """Attaches empirical Brier Score, Log-Loss, BSS, Hit Rate, and per-pick residuals to the run's OTLP v4 Trace in Langfuse Pro."""
     trace_id_hex = deterministic_trace_id_hex(f"trace:{run_id}")
     root_span_id_hex = deterministic_span_id_hex(f"{trace_id_hex}:root:dir-orchestrator")
     ts = _iso_now()
     cal = calibration_res.get("calibration", {})
+    outcomes = calibration_res.get("evaluated_outcomes") or evaluated_outcomes or []
     brier = float(cal.get("brier_score", 0.0))
     logloss = float(cal.get("log_loss", 0.0))
-    hits = sum(1 for x in evaluated_outcomes if float(x.get("actual_outcome", 0)) >= 1.0)
-    hit_rate = round(hits / max(1, len(evaluated_outcomes)), 4) if evaluated_outcomes else 0.0
+    bss = float(cal.get("brier_skill_score", round(1.0 - (brier / 0.25), 5) if cal.get("n", 0) else 0.0))
+    hits = sum(float(x.get("actual_outcome", 0)) for x in outcomes if x.get("actual_outcome") is not None)
+    hit_rate = round(hits / max(1, len(outcomes)), 4) if outcomes else 0.0
 
     events = []
     for s_name, s_val, comment in (
         ("empirical_brier_score", brier, f"Out-of-sample Brier Score (n={cal.get('n', 0)})"),
         ("empirical_log_loss", logloss, f"Out-of-sample Log-Loss (n={cal.get('n', 0)})"),
-        ("empirical_hit_rate", hit_rate, f"Empirical Hit Rate ({hits}/{len(evaluated_outcomes)})"),
+        ("empirical_brier_skill_score", bss, f"Out-of-sample Brier Skill Score vs 0.25 (n={cal.get('n', 0)})"),
+        ("empirical_hit_rate", hit_rate, f"Empirical Hit Rate ({hits}/{len(outcomes)})"),
     ):
         sc_id = deterministic_id(f"score:{trace_id_hex}:{s_name}")
         events.append(
             {
-                "id": deterministic_id(f"evt:{sc_id}"),
+                "id": deterministic_id(f"evt:{sc_id}:{ts}:{s_val}"),
                 "type": "score-create",
                 "timestamp": ts,
                 "body": {
@@ -854,6 +955,37 @@ def ingest_post_mortem_scores(
                 },
             }
         )
+
+    for idx, item in enumerate(outcomes[:3], start=1):
+        if item.get("actual_outcome") is None:
+            continue
+        rank = int(item.get("pick_rank") or idx)
+        p_span_id_hex = deterministic_span_id_hex(f"{trace_id_hex}:pick:{rank}")
+        prob = float(item.get("probability", 0.0))
+        actual = float(item["actual_outcome"])
+        brier_res = round((prob - actual) ** 2, 5)
+        for p_sc_name, p_sc_val in (
+            ("pick_empirical_hit", round(actual, 4)),
+            ("pick_brier_residual", brier_res),
+        ):
+            p_sc_id = deterministic_id(f"score:{trace_id_hex}:pick{rank}:{p_sc_name}")
+            events.append(
+                {
+                    "id": deterministic_id(f"evt:{p_sc_id}:{ts}:{p_sc_val}"),
+                    "type": "score-create",
+                    "timestamp": ts,
+                    "body": {
+                        "id": p_sc_id,
+                        "traceId": trace_id_hex,
+                        "observationId": p_span_id_hex,
+                        "environment": "default",
+                        "name": p_sc_name,
+                        "value": p_sc_val,
+                        "dataType": "NUMERIC",
+                        "comment": f"Post-Mortem Pick #{rank} ({item.get('selection_key', f'pick_{rank}')}): P={prob:.3f}, actual={actual}",
+                    },
+                }
+            )
     code, resp = _http_request("POST", "/api/public/ingestion", {"batch": events})
     return {
         "synced": code in (200, 201, 207),

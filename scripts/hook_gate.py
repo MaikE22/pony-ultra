@@ -114,8 +114,15 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
     a_profiles = {p.get("player") for p in a_raw if isinstance(p, dict)} if isinstance(a_raw, list) else set(a_raw.keys())
     all_profiles = {p for p in (h_profiles | a_profiles) if p}
 
+    seen_sel_keys: set[str] = set()
+    monotonic_groups: dict[tuple[str, str, str], list[tuple[float, float, str]]] = {}
+
     for idx, offer in enumerate(bundle.get("offers", [])):
         sel_key = str(offer.get("selection_key", f"offer_{idx}"))
+        if sel_key in seen_sel_keys:
+            return False, f"Oferta duplicada con selection_key='{sel_key}' en input_bundle.json."
+        seen_sel_keys.add(sel_key)
+
         cat_id = str(offer.get("category_id", "")).zfill(2)
         period = str(offer.get("settlement_period", "FT_90"))
         target = str(offer.get("target", ""))
@@ -127,6 +134,46 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
             return False, f"Oferta de jugador '{sel_key}' apunta a target='{target}' no declarado en player_profiles."
         if cat_id in ("17", "24", "25") and offer.get("dnp_rule_verified") is False:
             return False, f"Oferta de jugador/arquero '{sel_key}' (Cat {cat_id}) tiene dnp_rule_verified=False."
+
+        offer_status = str(offer.get("offer_status", "AVAILABLE")).upper()
+        direction = str(offer.get("direction", "")).strip().lower()
+        line_val = offer.get("line")
+        odds_val = offer.get("odds_decimal")
+        if (
+            offer_status != "NOT_OFFERED_VERIFIED"
+            and direction in ("over", "under")
+            and line_val is not None
+            and odds_val is not None
+        ):
+            try:
+                f_line = float(line_val)
+                f_odds = float(odds_val)
+                spec = CATALOG_BY_ID[cat_id]
+                parent_cat = spec.parent_category_id or cat_id
+                grp_key = (parent_cat, target.strip().lower(), direction)
+                monotonic_groups.setdefault(grp_key, []).append((f_line, f_odds, sel_key))
+            except (TypeError, ValueError):
+                pass
+
+    for (p_cat, tgt, dir_k), items in monotonic_groups.items():
+        if len(items) > 1:
+            sorted_items = sorted(items, key=lambda x: x[0])
+            for i in range(len(sorted_items) - 1):
+                l1, o1, k1 = sorted_items[i]
+                l2, o2, k2 = sorted_items[i + 1]
+                if l2 > l1 + 1e-9:
+                    if dir_k == "over" and o2 < o1 - 1e-9:
+                        return (
+                            False,
+                            f"Invariante de monotonicidad violada (Cat {p_cat} OVER '{tgt}'): "
+                            f"'{k1}' (line={l1}, odds={o1}) vs '{k2}' (line={l2}, odds={o2}).",
+                        )
+                    if dir_k == "under" and o2 > o1 + 1e-9:
+                        return (
+                            False,
+                            f"Invariante de monotonicidad violada (Cat {p_cat} UNDER '{tgt}'): "
+                            f"'{k1}' (line={l1}, odds={o1}) vs '{k2}' (line={l2}, odds={o2}).",
+                        )
     return True, "OK"
 
 
@@ -174,9 +221,12 @@ def handle_pre_tool() -> None:
                 return
 
     elif tool_name == "edit_file":
-        target_path = str(args.get("Path", "")).replace("/", "\\").lower()
+        raw_path = str(args.get("Path", ""))
+        target_path = raw_path.replace("/", "\\").lower()
         if target_path.endswith("input_bundle.json"):
-            replacement = str(args.get("Replacement", "")).lower()
+            target_str = str(args.get("Target", ""))
+            replacement_raw = str(args.get("Replacement", ""))
+            replacement = replacement_raw.lower()
             from pony_engine.catalog_40 import FORBIDDEN_MARKET_KEYWORDS
 
             for kw in FORBIDDEN_MARKET_KEYWORDS:
@@ -190,6 +240,26 @@ def handle_pre_tool() -> None:
                         )
                     )
                     return
+
+            file_obj = Path(raw_path)
+            if file_obj.exists() and target_str:
+                try:
+                    existing_text = file_obj.read_text(encoding="utf-8")
+                    if target_str in existing_text:
+                        patched_text = existing_text.replace(target_str, replacement_raw)
+                        ok, msg = _validate_input_bundle_content(patched_text)
+                        if not ok:
+                            print(
+                                json.dumps(
+                                    {
+                                        "decision": "deny",
+                                        "reason": f"Bloqueado por PreToolUse Gate PONY-ULTRA 3.3 (edit_file): {msg}",
+                                    }
+                                )
+                            )
+                            return
+                except Exception:
+                    pass
 
     print(json.dumps({"decision": "allow"}))
 

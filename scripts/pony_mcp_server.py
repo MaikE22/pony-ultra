@@ -150,6 +150,8 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
 
 
 def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
+    from pony_engine.hypergraph_db import VALID_EPISTEMIC_STATUS
+
     errors: List[str] = []
     warnings: List[str] = []
 
@@ -157,11 +159,24 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
         if req_key not in bundle:
             errors.append(f"Missing required top-level key: '{req_key}'")
 
-    node_ids = {n.get("node_id") for n in bundle.get("nodes", []) if isinstance(n, dict)}
+    nodes = bundle.get("nodes", []) or []
+    edges = bundle.get("causal_edges", []) or []
+    node_ids = {n.get("node_id") for n in nodes if isinstance(n, dict)}
     edge_targets = set()
-    for idx, edge in enumerate(bundle.get("causal_edges", [])):
+
+    for idx, n in enumerate(nodes):
+        if not isinstance(n, dict):
+            continue
+        etag = str(n.get("epistemic_tag", "EXTRACTED")).upper()
+        if etag not in VALID_EPISTEMIC_STATUS:
+            errors.append(f"Node '{n.get('node_id', idx)}' has invalid epistemic_tag '{etag}'")
+
+    for idx, edge in enumerate(edges):
         src = edge.get("source")
         tgt = edge.get("target")
+        etag = str(edge.get("epistemic_tag", "EXTRACTED")).upper()
+        if etag not in VALID_EPISTEMIC_STATUS:
+            errors.append(f"Edge #{idx} has invalid epistemic_tag '{etag}'")
         if src and node_ids and src not in node_ids and not str(src).startswith("mkt_"):
             warnings.append(f"Edge #{idx} source '{src}' not declared in nodes[]")
         if not tgt:
@@ -169,38 +184,142 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
         else:
             edge_targets.add(str(tgt))
 
-    h_raw = (bundle.get("home_params") or {}).get("player_profiles", [])
-    a_raw = (bundle.get("away_params") or {}).get("player_profiles", [])
+    h_params = bundle.get("home_params") or {}
+    a_params = bundle.get("away_params") or {}
+    h_raw = h_params.get("player_profiles", [])
+    a_raw = a_params.get("player_profiles", [])
     h_profiles = {p.get("player") for p in h_raw if isinstance(p, dict)} if isinstance(h_raw, list) else set((h_raw or {}).keys())
     a_profiles = {p.get("player") for p in a_raw if isinstance(p, dict)} if isinstance(a_raw, list) else set((a_raw or {}).keys())
     all_profiles = {p for p in (h_profiles | a_profiles) if p}
+    unconfirmed_starters = {
+        p.get("player")
+        for p in (list(h_raw if isinstance(h_raw, list) else []) + list(a_raw if isinstance(a_raw, list) else []))
+        if isinstance(p, dict) and p.get("starter_confirmed") is False
+    }
 
     orphan_offers: List[str] = []
+    seen_sel_keys = set()
+    monotonic_groups: Dict[ Any, List[ Any ] ] = {}
+    has_discipline_offers = False
+
     for idx, offer in enumerate(bundle.get("offers", [])):
+        if not isinstance(offer, dict):
+            continue
         sel_key = str(offer.get("selection_key", f"offer_{idx}"))
+        if sel_key in seen_sel_keys:
+            errors.append(f"Duplicate selection_key '{sel_key}' in offers[]")
+        seen_sel_keys.add(sel_key)
+
+        offer_status = str(offer.get("offer_status", "AVAILABLE")).strip().upper()
+        if offer_status == "NOT_OFFERED_VERIFIED":
+            continue
+
         cat_id = str(offer.get("category_id", "")).zfill(2)
+        spec = CATALOG_BY_ID.get(cat_id)
         period = str(offer.get("settlement_period", "FT_90"))
         target = str(offer.get("target", ""))
+        direction = str(offer.get("direction", "")).strip().lower()
+
+        if cat_id in ("09", "10", "26", "27", "28"):
+            has_discipline_offers = True
+
         if cat_id not in CATALOG_BY_ID:
             errors.append(f"Offer '{sel_key}' has invalid category_id '{cat_id}' (must be 01..40)")
         if not is_period_allowed(period) or any(k in sel_key.lower() for k in FORBIDDEN_MARKET_KEYWORDS):
             errors.append(f"Offer '{sel_key}' violates FT_90 invariant (period='{period}')")
         if cat_id in ("17", "24") and all_profiles and target not in all_profiles:
             errors.append(f"Player offer '{sel_key}' references target '{target}' missing from player_profiles")
+        if cat_id in ("17", "24") and target in unconfirmed_starters:
+            warnings.append(f"Player offer '{sel_key}' targets unconfirmed starter '{target}' (starter_confirmed=False)")
+        if cat_id in ("17", "24", "25"):
+            if offer.get("dnp_rule_verified") is False:
+                errors.append(f"Player/GK offer '{sel_key}' has explicit dnp_rule_verified=False")
+            elif offer.get("dnp_rule_verified") is None and cat_id in ("17", "24"):
+                warnings.append(f"Player offer '{sel_key}' omitted explicit dnp_rule_verified=True")
+            if cat_id == "25" and not offer.get("player_name") and target.lower() in ("home", "away", "local", "visitante", "match"):
+                warnings.append(f"GK saves offer '{sel_key}' (Cat 25) should specify 'player_name' for the goalkeeper")
+
+        line_val = offer.get("line")
+        odds_val = offer.get("odds_decimal")
+        if spec and line_val is not None and odds_val is not None and direction in ("over", "under"):
+            parent_cat = spec.parent_category_id if spec.parent_category_id else cat_id
+            grp_key = (parent_cat, target.strip().lower(), direction)
+            monotonic_groups.setdefault(grp_key, []).append((float(line_val), float(odds_val), sel_key))
+
         if edge_targets and sel_key not in edge_targets:
             orphan_offers.append(sel_key)
 
+    for (p_cat, tgt, d_dir), items in monotonic_groups.items():
+        if len(items) < 2:
+            continue
+        items_sorted = sorted(items, key=lambda x: x[0])
+        for i in range(len(items_sorted) - 1):
+            l1, o1, k1 = items_sorted[i]
+            l2, o2, k2 = items_sorted[i + 1]
+            if abs(l2 - l1) < 1e-6:
+                continue
+            if d_dir == "over" and o2 < o1 - 1e-6:
+                errors.append(
+                    f"Non-monotonic OVER odds in Cat {p_cat} ({tgt}): '{k1}' (line={l1}, odds={o1}) vs '{k2}' (line={l2}, odds={o2})"
+                )
+            elif d_dir == "under" and o2 > o1 + 1e-6:
+                errors.append(
+                    f"Non-monotonic UNDER odds in Cat {p_cat} ({tgt}): '{k1}' (line={l1}, odds={o1}) vs '{k2}' (line={l2}, odds={o2})"
+                )
+
     if orphan_offers:
-        warnings.append(f"{len(orphan_offers)} offer(s) have 0 incoming causal_edges (will receive Graph Orphan penalty in K1): {orphan_offers[:6]}")
+        warnings.append(
+            f"{len(orphan_offers)} offer(s) have 0 incoming causal_edges (will receive Graph Orphan penalty in K1): {orphan_offers[:6]}"
+        )
+
+    all_epistemic = [n for n in nodes if isinstance(n, dict)] + [e for e in edges if isinstance(e, dict)]
+    if all_epistemic:
+        ext_cnt = sum(
+            1
+            for x in all_epistemic
+            if str(x.get("epistemic_tag", "EXTRACTED")).upper() in ("EXTRACTED", "CALCULATED")
+        )
+        epistemic_extracted_ratio = round(ext_cnt / len(all_epistemic), 4)
+    else:
+        epistemic_extracted_ratio = 1.0
+
+    has_ref_node = any(
+        "REF" in str(n.get("node_id", "")).upper()
+        or "REF" in str(n.get("node_type", "")).upper()
+        or "ARBITR" in str(n.get("label", "")).upper()
+        or "ÁRBITR" in str(n.get("label", "")).upper()
+        for n in nodes
+        if isinstance(n, dict)
+    )
+    has_rest_signal = (
+        h_params.get("rest_days") is not None
+        or a_params.get("rest_days") is not None
+        or h_params.get("matches_21d") is not None
+        or a_params.get("matches_21d") is not None
+        or any(
+            any(k in (str(n.get("node_id", "")) + " " + str(n.get("label", ""))).upper() for k in ("REST", "DESCANSO", "FATIG", "CALENDAR", "21D", "ROTAC"))
+            for n in nodes
+            if isinstance(n, dict)
+        )
+    )
+    deep_dive_5_pillars = {
+        "coach_sample_ok": int(h_params.get("sample_n", 10)) >= 4 and int(a_params.get("sample_n", 10)) >= 4,
+        "starters_ok": len(unconfirmed_starters) == 0,
+        "rest_21d_ok": bool(has_rest_signal),
+        "referee_ok": (not has_discipline_offers) or has_ref_node or ("referee_discipline_multiplier" in h_params),
+        "xg_block_ok": (h_params.get("expected_xg") is not None and a_params.get("expected_xg") is not None),
+    }
 
     return {
         "valid": len(errors) == 0,
         "errors": errors,
         "warnings": warnings,
         "offers_count": len(bundle.get("offers", [])),
-        "nodes_count": len(bundle.get("nodes", [])),
-        "edges_count": len(bundle.get("causal_edges", [])),
+        "nodes_count": len(nodes),
+        "edges_count": len(edges),
         "orphan_offers_count": len(orphan_offers),
+        "epistemic_extracted_ratio": epistemic_extracted_ratio,
+        "deep_dive_5_pillars": deep_dive_5_pillars,
     }
 
 

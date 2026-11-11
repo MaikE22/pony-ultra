@@ -3,7 +3,8 @@
   "multigraph": false,
   "graph": {
     "fixture_id": "fix_fc_köln_vs_rb_leipzig_2026-11-09",
-    "run_id": "run_20261109_39f284bba3"
+    "run_id": "run_20261109_39f284bba3",
+    "communities_count": 5
   },
   "nodes": [
     {
@@ -12,7 +13,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "node_type": "PLAYER",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 1,
+      "community_name": "Home Tactical & Attacking Chain"
     },
     {
       "id": "N_PLAYER_EL_MALA",
@@ -20,7 +23,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "node_type": "PLAYER",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 2,
+      "community_name": "Away Tactical & Counter/Block Chain"
     },
     {
       "id": "N_TACTIC_WIDE_FUNNEL_CORNERS",
@@ -28,7 +33,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "node_type": "TACTICAL_MECHANISM",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 1,
+      "community_name": "Home Tactical & Attacking Chain"
     },
     {
       "id": "N_COACH_WAGNER",
@@ -36,7 +43,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "node_type": "COACH",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 1,
+      "community_name": "Home Tactical & Attacking Chain"
     },
     {
       "id": "N_COACH_DEMICHELIS",
@@ -44,7 +53,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "node_type": "COACH",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 1,
+      "community_name": "Home Tactical & Attacking Chain"
     },
     {
       "id": "N_ORBAN_LUKEBA_SHOT_BLOCK",
@@ -52,7 +63,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "node_type": "TACTICAL_DUEL",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 2,
+      "community_name": "Away Tactical & Counter/Block Chain"
     },
     {
       "id": "N_ABSENCE_KOLN_STRIKERS_SKHIRI",
@@ -60,7 +73,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "node_type": "INJURY_CLUSTER",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 2,
+      "community_name": "Away Tactical & Counter/Block Chain"
     },
     {
       "id": "N_RBL_AWAY_FRAGILITY",
@@ -68,7 +83,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "node_type": "CONTEXT_RISK",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 0,
+      "community_name": "Context, Referee & Environment"
     },
     {
       "id": "N_BAUMGARTNER_ROTATION_RISK",
@@ -76,7 +93,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "node_type": "LINEUP_RISK",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 1,
+      "community_name": "Home Tactical & Attacking Chain"
     },
     {
       "id": "mkt_16_shots_total_alt_over_24.5",
@@ -84,7 +103,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "node_type": "MARKET",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "mkt_17_player_shots_elmala_over_2.5",
@@ -92,7 +113,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "node_type": "MARKET",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "mkt_07_corners_over_9.5",
@@ -100,7 +123,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "node_type": "MARKET",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "mkt_24_player_sot_elmala_over_0.5",
@@ -108,7 +133,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "node_type": "MARKET",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 4,
+      "community_name": "Goal, Result & SOT/Saves Markets"
     },
     {
       "id": "mkt_01_1x2_away",
@@ -116,7 +143,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "node_type": "MARKET",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 4,
+      "community_name": "Goal, Result & SOT/Saves Markets"
     },
     {
       "id": "mkt_17_player_shots_baumgartner_over_2.5",
@@ -124,7 +153,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "node_type": "MARKET",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     }
   ],
   "links": [
@@ -133,176 +164,208 @@
       "target": "N_PLAYER_EL_MALA",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "weight": 0.94,
       "polarity": 1,
       "rationale": "Sin Dallinga ni Ache, Wagner libera a Saïd El Mala por todo el frente de ataque (32 tiros en 8 PJ = 4.00 tiros/p).",
-      "counter_hypothesis": "Si Leipzig monopoliza >68% de posesión en campo rival, El Mala recibe lejos del área."
+      "counter_hypothesis": "Si Leipzig monopoliza >68% de posesión en campo rival, El Mala recibe lejos del área.",
+      "sample_n": 9
     },
     {
       "source": "N_PLAYER_EL_MALA",
       "target": "mkt_17_player_shots_elmala_over_2.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "weight": 0.95,
       "polarity": 1,
       "rationale": "El Mala absorbe el 27.5% de los tiros de Köln (4.00 tiros/p, 88% hit rate 2+ tiros y 78% 3+ tiros) atacando la espalda de Ridle Baku.",
-      "counter_hypothesis": "Sustitución temprana por golpe o marcaje individual en jaula de Banzuzi."
+      "counter_hypothesis": "Sustitución temprana por golpe o marcaje individual en jaula de Banzuzi.",
+      "sample_n": 9
     },
     {
       "source": "N_PLAYER_EL_MALA",
       "target": "mkt_16_shots_total_alt_over_24.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "weight": 0.92,
       "polarity": 1,
       "rationale": "El Mala (4.00 tiros/p), Moore (2.00 tiros/p) y Bülter (1.33 tiros/p) sostienen los 15.6 tiros/p de Köln (17.4 en casa L10).",
-      "counter_hypothesis": "Ritmo lento o control horizontal en mediocampo."
+      "counter_hypothesis": "Ritmo lento o control horizontal en mediocampo.",
+      "sample_n": 9
     },
     {
       "source": "N_PLAYER_NUSA",
       "target": "mkt_16_shots_total_alt_over_24.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "weight": 0.93,
       "polarity": 1,
       "rationale": "Antonio Nusa (2.31 tiros/p, 2.08 KP/p) y Nkunku (2.33 tiros/p Liga) impulsan los 16.2 tiros/p de Leipzig, sumando 31.8 tiros combinados/p.",
-      "counter_hypothesis": "Bloqueo defensivo extremo en el carril central."
+      "counter_hypothesis": "Bloqueo defensivo extremo en el carril central.",
+      "sample_n": 9
     },
     {
       "source": "N_COACH_DEMICHELIS",
       "target": "N_PLAYER_NUSA",
       "relation": "enabled",
       "confidence": "EXTRACTED",
+      "confidence_score": 0.962,
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "weight": 0.91,
       "polarity": 1,
       "rationale": "Ante bloques 5-3-2 cerrados, el sistema de Demichelis sobrecarga el costado izquierdo para aislar a Nusa en 1v1 contra Schmied/Sebulonsen.",
-      "counter_hypothesis": "Doble marca escalonada con ayuda de Tom Krauß."
+      "counter_hypothesis": "Doble marca escalonada con ayuda de Tom Krauß.",
+      "sample_n": 9
     },
     {
       "source": "N_COACH_WAGNER",
       "target": "N_TACTIC_WIDE_FUNNEL_CORNERS",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "weight": 0.9,
       "polarity": 1,
       "rationale": "El repliegue 5-3-2 de Wagner cierra el eje interior y desvía los ataques de Leipzig hacia Raum (3.25 KP/p) y Baku, mientras Köln ataca por fuera con Sosa y El Mala.",
-      "counter_hypothesis": "Rupturas interiores limpias sin desvíos a línea de fondo."
+      "counter_hypothesis": "Rupturas interiores limpias sin desvíos a línea de fondo.",
+      "sample_n": 9
     },
     {
       "source": "N_TACTIC_WIDE_FUNNEL_CORNERS",
       "target": "mkt_07_corners_over_9.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "weight": 0.93,
       "polarity": 1,
       "rationale": "Los partidos de Köln promedian 12.3 córners totales (6.0 a favor y 5.6-6.3 en contra, 83.3% Over 9.5) por el volumen de centros bloqueados y tiros rechazados.",
-      "counter_hypothesis": "Si Leipzig se pone 0-2 rápido, caen los córners visitantes según inst_02_corners_state_dep."
+      "counter_hypothesis": "Si Leipzig se pone 0-2 rápido, caen los córners visitantes según inst_02_corners_state_dep.",
+      "sample_n": 9
     },
     {
       "source": "N_PLAYER_EL_MALA",
       "target": "N_TACTIC_WIDE_FUNNEL_CORNERS",
       "relation": "enabled",
       "confidence": "EXTRACTED",
+      "confidence_score": 0.962,
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "weight": 0.88,
       "polarity": 1,
       "rationale": "Las conducciones diagonales de El Mala a la espalda de Ridle Baku fuerzan desvíos constantes a córner (Köln promedia 6.0 córners/p).",
-      "counter_hypothesis": "Recuperación limpia de Willi Orbán sin despeje a fondo."
+      "counter_hypothesis": "Recuperación limpia de Willi Orbán sin despeje a fondo.",
+      "sample_n": 9
     },
     {
       "source": "N_PLAYER_NUSA",
       "target": "N_TACTIC_WIDE_FUNNEL_CORNERS",
       "relation": "enabled",
       "confidence": "EXTRACTED",
+      "confidence_score": 0.962,
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "weight": 0.89,
       "polarity": 1,
       "rationale": "El desborde exterior de Nusa y los centros de David Raum generan córners en serie ante la línea de 5 de Köln.",
-      "counter_hypothesis": "Pérdidas antes del último tercio."
+      "counter_hypothesis": "Pérdidas antes del último tercio.",
+      "sample_n": 9
     },
     {
       "source": "N_ORBAN_LUKEBA_SHOT_BLOCK",
       "target": "mkt_07_corners_over_9.5",
       "relation": "enabled",
       "confidence": "EXTRACTED",
+      "confidence_score": 0.944,
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "weight": 0.85,
       "polarity": 1,
       "rationale": "El 75% de los tiros de El Mala (24 de 32) no van directo entre los tres palos por bloqueos de centrales que derivan en segundas jugadas y córners.",
-      "counter_hypothesis": "Disparos desviados directamente a saque de meta."
+      "counter_hypothesis": "Disparos desviados directamente a saque de meta.",
+      "sample_n": 8
     },
     {
       "source": "N_PLAYER_EL_MALA",
       "target": "mkt_24_player_sot_elmala_over_0.5",
       "relation": "supports",
       "confidence": "EXTRACTED",
+      "confidence_score": 0.884,
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "weight": 0.75,
       "polarity": 1,
       "rationale": "Alto volumen de remate bruto (4.00 tiros/p).",
-      "counter_hypothesis": "Baja tasa de dirección a puerta (25% SOT/Tiro) desde media distancia."
+      "counter_hypothesis": "Baja tasa de dirección a puerta (25% SOT/Tiro) desde media distancia.",
+      "sample_n": 8
     },
     {
       "source": "N_ORBAN_LUKEBA_SHOT_BLOCK",
       "target": "mkt_24_player_sot_elmala_over_0.5",
       "relation": "prevented",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "weight": 0.72,
       "polarity": -1,
       "rationale": "Willi Orbán y Castello Lukeba cierran el embudo frontal, bloqueando los disparos diagonales de El Mala antes del arco (concentración excesiva si ya se lleva su volumen de remates).",
-      "counter_hypothesis": "Desmarque limpio al espacio en transición 1v1 contra Vandevoordt."
+      "counter_hypothesis": "Desmarque limpio al espacio en transición 1v1 contra Vandevoordt.",
+      "sample_n": 8
     },
     {
       "source": "N_COACH_DEMICHELIS",
       "target": "mkt_01_1x2_away",
       "relation": "supports",
       "confidence": "EXTRACTED",
+      "confidence_score": 0.901,
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "weight": 0.78,
       "polarity": 1,
       "rationale": "RB Leipzig marcha 3º/4º con 18 pts y 27 goles a favor en 9 PJ (3.00 GF/p) frente al 15º clasificado.",
-      "counter_hypothesis": "Desplome de rendimiento fuera de casa y fatiga acumulada."
+      "counter_hypothesis": "Desplome de rendimiento fuera de casa y fatiga acumulada.",
+      "sample_n": 9
     },
     {
       "source": "N_RBL_AWAY_FRAGILITY",
       "target": "mkt_01_1x2_away",
       "relation": "contradicts",
       "confidence": "EXTRACTED",
+      "confidence_score": 0.915,
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "weight": 0.88,
       "polarity": -1,
       "rationale": "RB Leipzig acumula 1V-0E-5D como visitante en todas las competiciones (19 GC en 6 salidas) y viene de jugar 6 partidos en 17 días incluyendo Real Madrid y Man City (inst_04_multicomp_rest).",
-      "counter_hypothesis": "Superioridad individual de plantilla."
+      "counter_hypothesis": "Superioridad individual de plantilla.",
+      "sample_n": 6
     },
     {
       "source": "N_COACH_DEMICHELIS",
       "target": "mkt_17_player_shots_baumgartner_over_2.5",
       "relation": "supports",
       "confidence": "EXTRACTED",
+      "confidence_score": 0.659,
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "weight": 0.65,
       "polarity": 1,
       "rationale": "Baumgartner anotó doblete en el último H2H en Colonia (08/02/2026).",
-      "counter_hypothesis": "Aquel partido fue bajo el régimen anterior (Ole Werner) y Baumgartner hoy sale de lesión."
+      "counter_hypothesis": "Aquel partido fue bajo el régimen anterior (Ole Werner) y Baumgartner hoy sale de lesión.",
+      "sample_n": 2
     },
     {
       "source": "N_BAUMGARTNER_ROTATION_RISK",
       "target": "mkt_17_player_shots_baumgartner_over_2.5",
       "relation": "prevented",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261109_39f284bba3/input_bundle.json",
       "weight": 0.92,
       "polarity": -1,
       "rationale": "Baumgartner solo suma 2 apariciones como suplente en la Bundesliga 2026/27 tras su lesión; Gruda, Nkunku y Banzuzi ocupan los puestos interiores.",
-      "counter_hypothesis": "Titularidad sorpresa por rotación extrema."
+      "counter_hypothesis": "Titularidad sorpresa por rotación extrema.",
+      "sample_n": 9
     }
   ]
 }

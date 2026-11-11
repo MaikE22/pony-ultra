@@ -3,7 +3,8 @@
   "multigraph": false,
   "graph": {
     "fixture_id": "fix_mushuc_runa_vs_delfin_2026-11-09",
-    "run_id": "run_20261109_207e86c6d2"
+    "run_id": "run_20261109_207e86c6d2",
+    "communities_count": 5
   },
   "nodes": [
     {
@@ -12,7 +13,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "node_type": "context_environmental",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 0,
+      "community_name": "Context, Referee & Environment"
     },
     {
       "id": "N_CONTEXT_DELFIN_FATIGUE",
@@ -20,7 +23,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "node_type": "context_fatigue",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 0,
+      "community_name": "Context, Referee & Environment"
     },
     {
       "id": "N_TACTIC_VELEZ_DIRECT",
@@ -28,7 +33,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "node_type": "tactical_system",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 1,
+      "community_name": "Home Tactical & Attacking Chain"
     },
     {
       "id": "N_TACTIC_WIDE_FUNNEL_CORNERS",
@@ -36,7 +43,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "node_type": "tactical_mechanism",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 2,
+      "community_name": "Away Tactical & Counter/Block Chain"
     },
     {
       "id": "N_H2H_ECHALECHE_DOMINANCE",
@@ -44,7 +53,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "node_type": "historical_precedent",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 1,
+      "community_name": "Home Tactical & Attacking Chain"
     },
     {
       "id": "N_PLAYER_CARRILLO_TARGET",
@@ -52,7 +63,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "node_type": "player_profile",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 2,
+      "community_name": "Away Tactical & Counter/Block Chain"
     },
     {
       "id": "N_PLAYER_GRACIA_LONG_SHOTS",
@@ -60,7 +73,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "node_type": "player_profile",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 1,
+      "community_name": "Home Tactical & Attacking Chain"
     },
     {
       "id": "cat_01_1x2_home",
@@ -68,7 +83,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 4,
+      "community_name": "Goal, Result & SOT/Saves Markets"
     },
     {
       "id": "cat_02_double_chance_1x",
@@ -76,7 +93,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 4,
+      "community_name": "Goal, Result & SOT/Saves Markets"
     },
     {
       "id": "cat_08_corners_home_over_5.5",
@@ -84,7 +103,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_08_corners_home_over_4.5",
@@ -92,7 +113,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_11_shots_home_over_13.5",
@@ -100,7 +123,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_14_shots_alt_home_over_11.5",
@@ -108,7 +133,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_12_shots_away_under_9.5",
@@ -116,7 +143,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_17_shots_carrillo_over_2.5",
@@ -124,7 +153,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_17_shots_gracia_over_1.5",
@@ -132,7 +163,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_19_sot_away_under_3.5",
@@ -140,7 +173,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 4,
+      "community_name": "Goal, Result & SOT/Saves Markets"
     },
     {
       "id": "cat_25_saves_heras_over_3.5",
@@ -148,7 +183,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 4,
+      "community_name": "Goal, Result & SOT/Saves Markets"
     }
   ],
   "links": [
@@ -157,121 +194,143 @@
       "target": "cat_11_shots_home_over_13.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "weight": 0.95,
       "polarity": 1,
       "rationale": "La menor densidad atmosférica (690 hPa a 3.250 m) reduce la resistencia del aire y estimula remates de media y larga distancia de Mushuc Runa.",
-      "counter_hypothesis": "Elaboración en corto sin disparos exteriores."
+      "counter_hypothesis": "Elaboración en corto sin disparos exteriores.",
+      "sample_n": 10
     },
     {
       "source": "N_CONTEXT_ALTITUDE",
       "target": "cat_14_shots_alt_home_over_11.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "weight": 0.96,
       "polarity": 1,
       "rationale": "Línea alternativa ultraconservadora garantizada por el caudal ofensivo promedio de 15.5 tiros de Mushuc en Echaleche.",
-      "counter_hypothesis": "Partido anormalmente trabado con menos de 12 remates locales."
+      "counter_hypothesis": "Partido anormalmente trabado con menos de 12 remates locales.",
+      "sample_n": 10
     },
     {
       "source": "N_TACTIC_WIDE_FUNNEL_CORNERS",
       "target": "cat_08_corners_home_over_5.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "weight": 0.92,
       "polarity": 1,
       "rationale": "Centros laterales continuos de Gracia y Montaño desviados por los centrales de Delfín a saque de esquina.",
-      "counter_hypothesis": "Despejes hacia saque de banda o recepción aérea limpia de Heras."
+      "counter_hypothesis": "Despejes hacia saque de banda o recepción aérea limpia de Heras.",
+      "sample_n": 10
     },
     {
       "source": "N_TACTIC_WIDE_FUNNEL_CORNERS",
       "target": "cat_08_corners_home_over_4.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "weight": 0.95,
       "polarity": 1,
       "rationale": "Línea base de córners locales asegurada por el volumen ofensivo en Echaleche (media de 5.6 córners).",
-      "counter_hypothesis": "Defensa de Delfín no concede saques de esquina."
+      "counter_hypothesis": "Defensa de Delfín no concede saques de esquina.",
+      "sample_n": 10
     },
     {
       "source": "N_CONTEXT_DELFIN_FATIGUE",
       "target": "cat_12_shots_away_under_9.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "weight": 0.93,
       "polarity": 1,
       "rationale": "La combinación de 4 partidos en 14 días y el impacto del déficit de oxígeno a 3.250m reduce severamente las aproximaciones ofensivas de Delfín en el 2T.",
-      "counter_hypothesis": "Contragolpes veloces sin merma física."
+      "counter_hypothesis": "Contragolpes veloces sin merma física.",
+      "sample_n": 10
     },
     {
       "source": "N_CONTEXT_DELFIN_FATIGUE",
       "target": "cat_19_sot_away_under_3.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "weight": 0.92,
       "polarity": 1,
       "rationale": "Delfín apenas promedia 3.2 tiros al arco en altura fuera de casa y la fatiga limita la precisión en los últimos 30 minutos.",
-      "counter_hypothesis": "Eficacia plena en tiros libres o penaltis."
+      "counter_hypothesis": "Eficacia plena en tiros libres o penaltis.",
+      "sample_n": 10
     },
     {
       "source": "N_PLAYER_CARRILLO_TARGET",
       "target": "cat_17_shots_carrillo_over_2.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "weight": 0.92,
       "polarity": 1,
       "rationale": "Carrillo asume el 23% de los remates del equipo (3.4 tiros/90 en casa) finalizando centros y segundas jugadas.",
-      "counter_hypothesis": "Marcaje pegajoso de Gariglio que le impida girar."
+      "counter_hypothesis": "Marcaje pegajoso de Gariglio que le impida girar.",
+      "sample_n": 10
     },
     {
       "source": "N_PLAYER_GRACIA_LONG_SHOTS",
       "target": "cat_17_shots_gracia_over_1.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "weight": 0.9,
       "polarity": 1,
       "rationale": "Ángel Gracia ejecuta todos los tiros libres directos y dispara desde fuera del área aprovechando la velocidad del balón en altura.",
-      "counter_hypothesis": "Juego sin faltas en la frontal del área."
+      "counter_hypothesis": "Juego sin faltas en la frontal del área.",
+      "sample_n": 10
     },
     {
       "source": "N_H2H_ECHALECHE_DOMINANCE",
       "target": "cat_01_1x2_home",
       "relation": "supports",
       "confidence": "EXTRACTED",
+      "confidence_score": 0.709,
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "weight": 0.91,
       "polarity": 1,
       "rationale": "Mushuc Runa ha ganado 3 de los últimos 3 duelos en Echaleche contra Delfín con un balance de 8 goles a favor y 0 en contra.",
-      "counter_hypothesis": "Delfín repite la victoria conseguida en Manta a nivel del mar."
+      "counter_hypothesis": "Delfín repite la victoria conseguida en Manta a nivel del mar.",
+      "sample_n": 3
     },
     {
       "source": "N_H2H_ECHALECHE_DOMINANCE",
       "target": "cat_02_double_chance_1x",
       "relation": "supports",
       "confidence": "EXTRACTED",
+      "confidence_score": 0.709,
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "weight": 0.95,
       "polarity": 1,
       "rationale": "La fortaleza de local en Echaleche y el desgaste de Delfín otorgan un colchón estadístico del 1X superior al 80%.",
-      "counter_hypothesis": "Sorpresa histórica de Delfín ganando a 3.250m."
+      "counter_hypothesis": "Sorpresa histórica de Delfín ganando a 3.250m.",
+      "sample_n": 3
     },
     {
       "source": "N_TACTIC_VELEZ_DIRECT",
       "target": "cat_25_saves_heras_over_3.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261109_207e86c6d2/input_bundle.json",
       "weight": 0.91,
       "polarity": 1,
       "rationale": "El asedio de disparos lejanos y centros exige constantes intervenciones del portero Brian Heras.",
-      "counter_hypothesis": "Disparos desviados fuera de los tres palos."
+      "counter_hypothesis": "Disparos desviados fuera de los tres palos.",
+      "sample_n": 10
     }
   ]
 }

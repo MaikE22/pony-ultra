@@ -169,7 +169,10 @@ def asian_handicap_5_state(diff_for_target: int, line: float) -> str:
     return "FULL_LOSS"
 
 
-def build_default_40_inventory_status(observed_offers: Optional[List[dict]] = None) -> List[dict]:
+def build_default_40_inventory_status(
+    observed_offers: Optional[List[dict]] = None,
+    verified_not_offered_categories: Optional[List[str]] = None,
+) -> List[dict]:
     """
     Builds the 40-row inventory matrix required by Sistema J3, separating:
     - offer_status (AVAILABLE, NOT_OFFERED_VERIFIED, UNKNOWN, BLOCKED)
@@ -182,14 +185,35 @@ def build_default_40_inventory_status(observed_offers: Optional[List[dict]] = No
             cid = str(offer.get("category_id", "")).zfill(2)
             observed_by_cat.setdefault(cid, []).append(offer)
 
+    verified_no_set = {
+        str(c).strip().zfill(2) for c in (verified_not_offered_categories or []) if str(c).strip()
+    }
+
     rows = []
     for spec in CANONICAL_40_MARKETS:
         cat_offers = observed_by_cat.get(spec.category_id, [])
-        if cat_offers:
+        avail_offers = [
+            o for o in cat_offers if str(o.get("offer_status", "AVAILABLE")).upper() == "AVAILABLE"
+        ]
+        all_not_offered = bool(cat_offers) and all(
+            str(o.get("offer_status", "")).upper() == "NOT_OFFERED_VERIFIED" for o in cat_offers
+        )
+
+        if avail_offers:
+            offer_status = avail_offers[0].get("offer_status", "AVAILABLE")
+            access_status = avail_offers[0].get("access_status", "EXPANDED")
+            model_status = avail_offers[0].get("model_status", "MODEL_READY")
+            lines_count = len(avail_offers)
+        elif spec.category_id in verified_no_set or all_not_offered:
+            offer_status = "NOT_OFFERED_VERIFIED"
+            access_status = cat_offers[0].get("access_status", "VISITED") if cat_offers else "VISITED"
+            model_status = cat_offers[0].get("model_status", "MODEL_READY") if cat_offers else "MODEL_READY"
+            lines_count = 0
+        elif cat_offers:
             offer_status = cat_offers[0].get("offer_status", "AVAILABLE")
             access_status = cat_offers[0].get("access_status", "EXPANDED")
             model_status = cat_offers[0].get("model_status", "MODEL_READY")
-            lines_count = len(cat_offers)
+            lines_count = 0
         else:
             offer_status = "UNKNOWN"
             access_status = "NOT_CHECKED"

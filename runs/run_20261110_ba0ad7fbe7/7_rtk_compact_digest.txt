@@ -1,7 +1,7 @@
 === [RTK COMPACT DIGEST | PONY-ULTRA 3.4] run_id=run_20261110_ba0ad7fbe7 | fixture=fix_aurora_vs_universitario_de_vinto_2026-11-10 ===
-SIMS=5000 (2-Phase 45'+45') | INVARIANTS_OK=True | LAMBDA_SHRUNK=(1.5524, 1.1497) | DC_RHO=-0.07 | TEMPORAL=MATCHDAY_24H (xi_floor=0.05)
-K2_CERT: eligibles=53/53 | pareto_opt=4 | frontier=21 | pairs=210 | BT_CR=0.0 | unresolved=0 | VERIFIED=True
-GRAPH->SIM_MODS: actions=3 [Graph node 'N_CTX_COCHABAMBA_DERBY_2558M' (altitude_hypoxia) -> shots (15.0,10.0)->(15.45,10.2), away.expected_goals 1.08->1.0422; Graph node 'N_COACH_GODOY_COMPACT_BLOCK' -> home.opponent_block_rate 0.28 -> 0.335; Graph node 'N_TACTIC_WIDE_FUNNEL_CORNERS' -> corners boost (6.0,3.8) -> (6.18,3.914)] | RECEIPT_SHA256=6b96f0312d572bd33082004679e3e2f0eaf198c35d7a9b4d934dabb0526b52d3
+SIMS=5000 (2-Phase 45'+45') | INVARIANTS_OK=True | LAMBDA_SHRUNK=(1.5524, 1.1497) | DC_RHO=-0.07 | TEMPORAL=STANDARD_PRE_MATCH (xi_floor=0.065)
+K2_CERT: eligibles=53/53 | pareto_opt=3 (depth=0.9641) | frontier=8 | pairs=28 | BT_CR=0.0 | unresolved=0 | VERIFIED=True
+GRAPH->SIM_MODS: actions=4 [Graph node 'N_CTX_COCHABAMBA_DERBY_2558M' (altitude_hypoxia) -> shots (15.0,10.0)->(15.45,10.2), away.expected_goals 1.08->1.0422; Graph node 'N_COACH_GODOY_COMPACT_BLOCK' -> home.opponent_block_rate 0.28 -> 0.335; Graph node 'N_TACTIC_WIDE_FUNNEL_CORNERS' -> corners boost (6.0,3.8) -> (6.18,3.914); Graph node 'N_REFEREE_MAIJA_DERBY_FRICTION' (referee_rigor) -> disc_mult 1.08->1.134] | RECEIPT_SHA256=82e386cf06cbf3cdcb75c77ba2d12d0948b0544c9899a81346d77f910f62720e
 --- GOD NODES (Graphify + xT 2-Hop Flow Bridge) ---
   * N_TACTIC_WIDE_FUNNEL_CORNERS [tactical_mechanism|EXTRACTED] deg=5 exc=6.75 flow_bridge=14.415 :: Embudo exterior de Ramallo, Sejas y Torrico forzando centros y desvios a corner en el Capriles
   * N_PLAYER_REINOSO_RAMALLO_VOLUME [player_profile|EXTRACTED] deg=5 exc=6.67 flow_bridge=10.36 :: Jair Reinoso + Rodrigo Ramallo + Carlos Sejas concentran 62% del volumen de remate de Aurora con disparo frecuente de media distancia
@@ -10,20 +10,20 @@ GRAPH->SIM_MODS: actions=3 [Graph node 'N_CTX_COCHABAMBA_DERBY_2558M' (altitude_
 --- SHEAF CONTRADICTIONS (Recall H^1 Frustrated Cycles) ---
   * NONE (0 frustrated cycles)
 --- PARETO FRONTIER & BRADLEY-TERRY TOP 8 ---
-  #1 cat_08_corners_home_over_4.5 (Cat 08) | BT=0.4049 | Score=0.7602 | P=76.4% [CI95_low=68.4%] | Tail=0.787 | Graph=0.895 (orphan=False) | Pareto=True
-  #2 cat_07_corners_over_8.5 (Cat 07) | BT=0.2317 | Score=0.7373 | P=73.8% [CI95_low=65.6%] | Tail=0.758 | Graph=0.893 (orphan=False) | Pareto=False
-  #3 cat_14_shots_alt_home_over_11.5 (Cat 14) | BT=0.1258 | Score=0.7180 | P=71.3% [CI95_low=63.0%] | Tail=0.749 | Graph=0.887 (orphan=False) | Pareto=False
-  #4 cat_02_dc_1x (Cat 02) | BT=0.0921 | Score=0.7110 | P=72.8% [CI95_low=64.3%] | Tail=0.710 | Graph=0.801 (orphan=False) | Pareto=False
-  #5 cat_16_shots_alt_total_over_21.5 (Cat 16) | BT=0.0474 | Score=0.6962 | P=68.8% [CI95_low=60.3%] | Tail=0.719 | Graph=0.885 (orphan=False) | Pareto=False
-  #6 cat_17_shots_blanco_over_1.5 (Cat 17) | BT=0.0313 | Score=0.6872 | P=69.0% [CI95_low=59.8%] | Tail=0.736 | Graph=0.821 (orphan=False) | Pareto=False
-  #7 cat_22_sot_alt_away_under_4.5 (Cat 22) | BT=0.0259 | Score=0.6869 | P=70.8% [CI95_low=62.2%] | Tail=0.681 | Graph=0.797 (orphan=False) | Pareto=False
-  #8 cat_17_shots_reinoso_over_2.5 (Cat 17) | BT=0.0153 | Score=0.6752 | P=66.4% [CI95_low=57.0%] | Tail=0.716 | Graph=0.885 (orphan=False) | Pareto=False
+  #1 cat_08_corners_home_over_4.5 (Cat 08) | BT=0.2562 | Score=0.7517 | P=76.0% [CI95_low=68.1%] | Tail=0.794 | Graph=0.902 (orphan=False) | Pareto=True
+  #2 cat_09_cards_over_4.5 (Cat 09) | BT=0.1990 | Score=0.7531 | P=78.1% [CI95_low=70.3%] | Tail=0.809 | Graph=0.832 (orphan=False) | Pareto=True
+  #3 cat_07_corners_over_8.5 (Cat 07) | BT=0.1546 | Score=0.7258 | P=73.1% [CI95_low=65.0%] | Tail=0.765 | Graph=0.901 (orphan=False) | Pareto=False
+  #4 cat_26_fouls_total_over_25.5 (Cat 26) | BT=0.1495 | Score=0.7471 | P=78.1% [CI95_low=70.4%] | Tail=0.809 | Graph=0.807 (orphan=False) | Pareto=True
+  #5 cat_14_shots_alt_home_over_11.5 (Cat 14) | BT=0.0742 | Score=0.6924 | P=69.1% [CI95_low=60.8%] | Tail=0.750 | Graph=0.891 (orphan=False) | Pareto=False
+  #6 cat_02_dc_1x (Cat 02) | BT=0.0649 | Score=0.6907 | P=71.5% [CI95_low=62.9%] | Tail=0.697 | Graph=0.807 (orphan=False) | Pareto=False
+  #7 cat_22_sot_alt_away_under_4.5 (Cat 22) | BT=0.0513 | Score=0.6793 | P=70.8% [CI95_low=62.1%] | Tail=0.643 | Graph=0.804 (orphan=False) | Pareto=False
+  #8 cat_16_shots_alt_total_over_21.5 (Cat 16) | BT=0.0504 | Score=0.6746 | P=67.5% [CI95_low=59.0%] | Tail=0.716 | Graph=0.890 (orphan=False) | Pareto=False
 --- SELECTED TOP 3 (COMPLETE_TOP_3) ---
-  [PICK 1] cat_08_corners_home_over_4.5 | Cat=08 | Title='Corners Aurora - Mas de 4.5' | OddsID=1.5 | P=76.38% | E[stat]=6.648 (SD=2.87, z=0.7485) | CI95=[68.4% - 84.3%] | BT=0.4049 | GraphSup=0.8946 (orphan=False, frust=0.0) | Stress=0.8421 | n=14 | Rule=Opta / Betano Standard
-  [PICK 2] cat_14_shots_alt_home_over_11.5 | Cat=14 | Title='Remates Alt Aurora - Mas de 11.5' | OddsID=1.45 | P=71.30% | E[stat]=15.636 (SD=6.637, z=0.6232) | CI95=[63.0% - 79.6%] | BT=0.1258 | GraphSup=0.8869 (orphan=False, frust=0.0) | Stress=0.8144 | n=14 | Rule=Opta / Betano Standard
-  [PICK 3] cat_02_dc_1x | Cat=02 | Title='Doble Oportunidad - Aurora o Empate (1X)' | OddsID=1.22 | P=72.78% | E[stat]=0.413 (SD=1.711, z=0.5118) | CI95=[64.3% - 81.2%] | BT=0.0921 | GraphSup=0.8006 (orphan=False, frust=0.0) | Stress=0.824 | n=14 | Rule=Opta / Betano FT_90
---- JOINT DEPENDENCY MATRIX P(A ^ B) & PHI CORRELATION ---
-  * cat_08_corners_home_over_4.5 ^ cat_14_shots_alt_home_over_11.5: P(A)=76.38%, P(B)=71.30% -> P(A^B)=59.36% | P(B|A)=77.72% | Indep=54.46% | Lift=1.09x | phi=0.255 | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).
-  * cat_08_corners_home_over_4.5 ^ cat_02_dc_1x: P(A)=76.38%, P(B)=72.78% -> P(A^B)=53.72% | P(B|A)=70.33% | Indep=55.59% | Lift=0.966x | phi=-0.099 | Dependencia por estado del marcador y ritmo de posesiones (Kernel H3/I5).
-  * cat_14_shots_alt_home_over_11.5 ^ cat_02_dc_1x: P(A)=71.30%, P(B)=72.78% -> P(A^B)=54.48% | P(B|A)=76.41% | Indep=51.89% | Lift=1.05x | phi=0.129 | Dependencia por estado del marcador y ritmo de posesiones (Kernel H3/I5).
---- FILTERED IN FRONTIER: cat_07_corners_over_8.5: colinealidad excesiva en familia 'corners' (phi=0.575, Lift=1.19x) con cat_08_corners_home_over_4.5 ---
+  [PICK 1] cat_08_corners_home_over_4.5 | Cat=08 | Title='Corners Aurora - Mas de 4.5' | OddsID=1.5 | P=76.04% | E[stat]=6.821 (SD=3.132, z=0.7718) | CI95=[68.1% - 84.0%] | BT=0.2562 | GraphSup=0.9023 (orphan=False, frust=0.0) | Stress=0.7597 | n=14 | Rule=Opta / Betano Standard
+  [PICK 2] cat_09_cards_over_4.5 | Cat=09 | Title='Tarjetas Totales - Mas de 4.5' | OddsID=1.75 | P=78.12% | E[stat]=6.827 (SD=2.912, z=0.8249) | CI95=[70.3% - 85.9%] | BT=0.1990 | GraphSup=0.8321 (orphan=False, frust=0.0) | Stress=0.7229 | n=14 | Rule=Betano Official Settlement
+  [PICK 3] cat_26_fouls_total_over_25.5 | Cat=26 | Title='Faltas Totales - Mas de 25.5' | OddsID=1.8 | P=78.14% | E[stat]=32.038 (SD=8.129, z=0.8255) | CI95=[70.4% - 85.9%] | BT=0.1495 | GraphSup=0.8071 (orphan=False, frust=0.0) | Stress=0.6982 | n=14 | Rule=Opta / Betano FT_90
+--- JOINT DEPENDENCY MATRIX P(A ^ B) & PHI CORRELATION [PORTFOLIO_3WAY: P(1^2^3)=51.6% | P(>=2)=83.5% | P(0/3)=2.8% | Lift3=1.111x | EntropyEff=0.959] ---
+  * cat_08_corners_home_over_4.5 ^ cat_09_cards_over_4.5: P(A)=76.04%, P(B)=78.12% -> P(A^B)=59.64% | P(B|A)=78.43% | Indep=59.40% | Lift=1.004x | phi=0.013 | Dependencia moderada vía factor latente de ritmo/posesiones del partido.
+  * cat_08_corners_home_over_4.5 ^ cat_26_fouls_total_over_25.5: P(A)=76.04%, P(B)=78.14% -> P(A^B)=59.42% | P(B|A)=78.14% | Indep=59.42% | Lift=1.0x | phi=0.000 | Dependencia moderada vía factor latente de ritmo/posesiones del partido.
+  * cat_09_cards_over_4.5 ^ cat_26_fouls_total_over_25.5: P(A)=78.12%, P(B)=78.14% -> P(A^B)=67.60% | P(B|A)=86.53% | Indep=61.04% | Lift=1.107x | phi=0.384 | Dependencia moderada vía factor latente de ritmo/posesiones del partido.
+--- FILTERED IN FRONTIER: cat_07_corners_over_8.5: colinealidad excesiva en familia 'corners' (phi=0.553, Lift=1.19x) con cat_08_corners_home_over_4.5 ---

@@ -3,7 +3,8 @@
   "multigraph": false,
   "graph": {
     "fixture_id": "fix_once_caldas_vs_atletico_nacional_2026-11-10",
-    "run_id": "run_20261110_f1cca25956"
+    "run_id": "run_20261110_f1cca25956",
+    "communities_count": 5
   },
   "nodes": [
     {
@@ -12,7 +13,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "context_environmental",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 0,
+      "community_name": "Context, Referee & Environment"
     },
     {
       "id": "N_ABS_OSPINA_ROTATION",
@@ -20,7 +23,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "player_profile",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 2,
+      "community_name": "Away Tactical & Counter/Block Chain"
     },
     {
       "id": "N_COACH_HERRERA_DIRECT_VOLUME",
@@ -28,7 +33,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "tactical_system",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 1,
+      "community_name": "Home Tactical & Attacking Chain"
     },
     {
       "id": "N_COACH_NACIONAL_WIDE_OVERLOAD",
@@ -36,7 +43,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "tactical_system",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 2,
+      "community_name": "Away Tactical & Counter/Block Chain"
     },
     {
       "id": "N_BILATERAL_CENTRAL_SHOT_BLOCK",
@@ -44,7 +53,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "tactical_mechanism",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 1,
+      "community_name": "Home Tactical & Attacking Chain"
     },
     {
       "id": "N_PLAYER_DAYRO_MORENO_HUB",
@@ -52,7 +63,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "player_profile",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 2,
+      "community_name": "Away Tactical & Counter/Block Chain"
     },
     {
       "id": "N_PLAYER_MORELOS_CARDONA_AXIS",
@@ -60,7 +73,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "player_profile",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 1,
+      "community_name": "Home Tactical & Attacking Chain"
     },
     {
       "id": "N_REFEREE_ARARAT_SANTIAGO_RIGOR",
@@ -68,7 +83,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "context_referee",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 0,
+      "community_name": "Context, Referee & Environment"
     },
     {
       "id": "cat_02_dc_x2",
@@ -76,7 +93,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 4,
+      "community_name": "Goal, Result & SOT/Saves Markets"
     },
     {
       "id": "cat_04_btts_yes",
@@ -84,7 +103,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 4,
+      "community_name": "Goal, Result & SOT/Saves Markets"
     },
     {
       "id": "cat_07_corners_over_8.5",
@@ -92,7 +113,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_08_corners_away_over_4.5",
@@ -100,7 +123,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_09_cards_total_over_4.5",
@@ -108,7 +133,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_10_cards_away_over_2.5",
@@ -116,7 +143,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_11_shots_home_over_11.5",
@@ -124,7 +153,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_12_shots_away_over_12.5",
@@ -132,7 +163,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_13_shots_total_over_23.5",
@@ -140,7 +173,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_14_shots_alt_home_over_10.5",
@@ -148,7 +183,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_15_shots_alt_away_over_10.5",
@@ -156,7 +193,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_16_shots_alt_total_over_21.5",
@@ -164,7 +203,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_17_shots_dayro_over_2.5",
@@ -172,7 +213,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_17_shots_morelos_over_2.5",
@@ -180,7 +223,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_17_shots_cardona_over_1.5",
@@ -188,7 +233,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_21_sot_alt_home_over_3.5",
@@ -196,7 +243,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 4,
+      "community_name": "Goal, Result & SOT/Saves Markets"
     },
     {
       "id": "cat_22_sot_alt_away_over_3.5",
@@ -204,7 +253,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 4,
+      "community_name": "Goal, Result & SOT/Saves Markets"
     },
     {
       "id": "cat_24_sot_dayro_over_1.5",
@@ -212,7 +263,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 4,
+      "community_name": "Goal, Result & SOT/Saves Markets"
     },
     {
       "id": "cat_24_sot_morelos_over_0.5",
@@ -220,7 +273,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 4,
+      "community_name": "Goal, Result & SOT/Saves Markets"
     },
     {
       "id": "cat_25_saves_home_over_3.5",
@@ -228,7 +283,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 4,
+      "community_name": "Goal, Result & SOT/Saves Markets"
     },
     {
       "id": "cat_26_fouls_total_over_25.5",
@@ -236,7 +293,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_29_gkicks_home_over_7.5",
@@ -244,7 +303,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 4,
+      "community_name": "Goal, Result & SOT/Saves Markets"
     }
   ],
   "links": [
@@ -253,275 +314,325 @@
       "target": "N_PLAYER_DAYRO_MORENO_HUB",
       "relation": "enabled",
       "confidence": "EXTRACTED",
+      "confidence_score": 0.978,
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "weight": 1.42,
       "polarity": 1,
       "rationale": "La altitud de Manizales (2.160 msnm) y el cesped rapido por humedad (85%) potencian el disparo de media y larga distancia de Dayro Moreno",
-      "counter_hypothesis": "Aislamiento total de Dayro sin balones frontales"
+      "counter_hypothesis": "Aislamiento total de Dayro sin balones frontales",
+      "sample_n": 10
     },
     {
       "source": "N_CTX_PALOGRANDE_2160M_GUARNE_PARITY",
       "target": "N_PLAYER_MORELOS_CARDONA_AXIS",
       "relation": "enabled",
       "confidence": "EXTRACTED",
+      "confidence_score": 0.978,
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "weight": 1.41,
       "polarity": 1,
       "rationale": "Nacional entrena a 2.150 msnm en Guarne manteniendo su ritmo fisico intacto en los 90 minutos y aprovechando el vuelo rapido para los tiros de Edwin Cardona",
-      "counter_hypothesis": "Desgaste temprano visitante"
+      "counter_hypothesis": "Desgaste temprano visitante",
+      "sample_n": 10
     },
     {
       "source": "N_PLAYER_DAYRO_MORENO_HUB",
       "target": "cat_17_shots_dayro_over_2.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "weight": 1.45,
       "polarity": 1,
       "rationale": "Dayro Moreno absorbe el 31% de los remates de Once Caldas (~4.03 tiros esperados en 90 minutos, incluyendo bloqueados Opta y tiros libres)",
-      "counter_hypothesis": "Menos de 3 intentos de Dayro en su casa"
+      "counter_hypothesis": "Menos de 3 intentos de Dayro en su casa",
+      "sample_n": 10
     },
     {
       "source": "N_PLAYER_DAYRO_MORENO_HUB",
       "target": "cat_24_sot_dayro_over_1.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "weight": 1.38,
       "polarity": 1,
       "rationale": "Dayro registra 36% de punteria al arco (~1.45 SOT esperados) y ejecuta los penaltis locales",
-      "counter_hypothesis": "Bloqueo frontal de Tesillo y Aguirre filtra sus tiros"
+      "counter_hypothesis": "Bloqueo frontal de Tesillo y Aguirre filtra sus tiros",
+      "sample_n": 10
     },
     {
       "source": "N_PLAYER_MORELOS_CARDONA_AXIS",
       "target": "cat_17_shots_morelos_over_2.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "weight": 1.41,
       "polarity": 1,
       "rationale": "Alfredo Morelos concentra el 27% de la cuota de tiro verdolaga (~3.78 remates esperados) atacando los centros de Roman e Hinestroza",
-      "counter_hypothesis": "Sustitucion temprana"
+      "counter_hypothesis": "Sustitucion temprana",
+      "sample_n": 10
     },
     {
       "source": "N_PLAYER_MORELOS_CARDONA_AXIS",
       "target": "cat_24_sot_morelos_over_0.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "weight": 1.42,
       "polarity": 1,
       "rationale": "Morelos registra 38% de precision entre los tres palos (~1.44 SOT esperados)",
-      "counter_hypothesis": "Bloqueo total de Jorge Cardona"
+      "counter_hypothesis": "Bloqueo total de Jorge Cardona",
+      "sample_n": 10
     },
     {
       "source": "N_PLAYER_MORELOS_CARDONA_AXIS",
       "target": "cat_17_shots_cardona_over_1.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "weight": 1.43,
       "polarity": 1,
       "rationale": "Edwin Cardona absorbe el 21% de los tiros de Nacional (~2.94 remates esperados) incluyendo tiros libres y media distancia a 2.160m",
-      "counter_hypothesis": "Cardona se limita a pasar sin rematar"
+      "counter_hypothesis": "Cardona se limita a pasar sin rematar",
+      "sample_n": 10
     },
     {
       "source": "N_COACH_HERRERA_DIRECT_VOLUME",
       "target": "N_BILATERAL_CENTRAL_SHOT_BLOCK",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "weight": 1.39,
       "polarity": 1,
       "rationale": "El intercambio de ataques directos y remates desde la frontal choca con los bloques de Tesillo/Aguirre y Cardona/Palacios",
-      "counter_hypothesis": "Defensas abiertas sin oposicion"
+      "counter_hypothesis": "Defensas abiertas sin oposicion",
+      "sample_n": 10
     },
     {
       "source": "N_BILATERAL_CENTRAL_SHOT_BLOCK",
       "target": "cat_07_corners_over_8.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "weight": 1.44,
       "polarity": 1,
       "rationale": "El desborde de Barrios/Zapata y Roman/Hinestroza mas el 28-29% de tiros bloqueados proyecta 10.5 corners totales (>8.5)",
-      "counter_hypothesis": "Juego centralizado sin llegadas por banda"
+      "counter_hypothesis": "Juego centralizado sin llegadas por banda",
+      "sample_n": 10
     },
     {
       "source": "N_COACH_NACIONAL_WIDE_OVERLOAD",
       "target": "cat_08_corners_away_over_4.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "weight": 1.41,
       "polarity": 1,
       "rationale": "La profundidad de Andres Roman y Marino Hinestroza por banda derecha genera 5.5+ corners para Atletico Nacional",
-      "counter_hypothesis": "Nacional replegado todo el partido"
+      "counter_hypothesis": "Nacional replegado todo el partido",
+      "sample_n": 10
     },
     {
       "source": "N_BILATERAL_CENTRAL_SHOT_BLOCK",
       "target": "cat_16_shots_alt_total_over_21.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "weight": 1.44,
       "polarity": 1,
       "rationale": "Instinto 06: los remates bloqueados cuentan como Remates Totales Opta, sosteniendo una media combinada de 27.0 tiros (13.0 OC + 14.0 NAL)",
-      "counter_hypothesis": "Ritmo lento con menos de 20 tiros"
+      "counter_hypothesis": "Ritmo lento con menos de 20 tiros",
+      "sample_n": 10
     },
     {
       "source": "N_BILATERAL_CENTRAL_SHOT_BLOCK",
       "target": "cat_13_shots_total_over_23.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "weight": 1.4,
       "polarity": 1,
       "rationale": "Alto volumen bilateral de media distancia en Palogrande (27.0 remates proyectados)",
-      "counter_hypothesis": "Partido trabado sin disparos"
+      "counter_hypothesis": "Partido trabado sin disparos",
+      "sample_n": 10
     },
     {
       "source": "N_COACH_HERRERA_DIRECT_VOLUME",
       "target": "cat_14_shots_alt_home_over_10.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "weight": 1.42,
       "polarity": 1,
       "rationale": "Once Caldas promedia 13.0 remates en casa impulsado por Dayro Moreno, Barrios y Zapata (>10.5)",
-      "counter_hypothesis": "Once Caldas sin pisar campo rival"
+      "counter_hypothesis": "Once Caldas sin pisar campo rival",
+      "sample_n": 10
     },
     {
       "source": "N_COACH_HERRERA_DIRECT_VOLUME",
       "target": "cat_11_shots_home_over_11.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "weight": 1.38,
       "polarity": 1,
       "rationale": "Insistencia rematadora del equipo del Arriero Herrera en Manizales",
-      "counter_hypothesis": "Expulsion temprana local"
+      "counter_hypothesis": "Expulsion temprana local",
+      "sample_n": 10
     },
     {
       "source": "N_COACH_NACIONAL_WIDE_OVERLOAD",
       "target": "cat_15_shots_alt_away_over_10.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "weight": 1.43,
       "polarity": 1,
       "rationale": "Atletico Nacional proyecta 14.0 remates totales con Morelos, Cardona, Hinestroza y Sarmiento (>10.5)",
-      "counter_hypothesis": "Nacional especulando sin patear al arco"
+      "counter_hypothesis": "Nacional especulando sin patear al arco",
+      "sample_n": 10
     },
     {
       "source": "N_COACH_NACIONAL_WIDE_OVERLOAD",
       "target": "cat_12_shots_away_over_12.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "weight": 1.39,
       "polarity": 1,
       "rationale": "Superioridad posesiva (53%) y transiciones 3v3 de Nacional generando 14.0 tiros",
-      "counter_hypothesis": "Bloqueo de salida visitante"
+      "counter_hypothesis": "Bloqueo de salida visitante",
+      "sample_n": 10
     },
     {
       "source": "N_COACH_NACIONAL_WIDE_OVERLOAD",
       "target": "cat_22_sot_alt_away_over_3.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "weight": 1.41,
       "polarity": 1,
       "rationale": "Nacional proyecta ~5.2 SOT en 90 minutos, superando la linea alternativa de 3.5 tiros al arco",
-      "counter_hypothesis": "Falta total de punteria verdolaga"
+      "counter_hypothesis": "Falta total de punteria verdolaga",
+      "sample_n": 10
     },
     {
       "source": "N_COACH_HERRERA_DIRECT_VOLUME",
       "target": "cat_21_sot_alt_home_over_3.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "weight": 1.38,
       "polarity": 1,
       "rationale": "Once Caldas proyecta ~4.6 SOT en Palogrande con Dayro y Barrios",
-      "counter_hypothesis": "Menos de 3 tiros al arco locales"
+      "counter_hypothesis": "Menos de 3 tiros al arco locales",
+      "sample_n": 10
     },
     {
       "source": "N_PLAYER_MORELOS_CARDONA_AXIS",
       "target": "cat_25_saves_home_over_3.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "weight": 1.39,
       "polarity": 1,
       "rationale": "Instinto 05: los ~5.2 SOT esperados de Nacional sobre cesped humedo exigen 4+ paradas de James Aguirre",
-      "counter_hypothesis": "Baja exigencia al arquero local"
+      "counter_hypothesis": "Baja exigencia al arquero local",
+      "sample_n": 10
     },
     {
       "source": "N_COACH_NACIONAL_WIDE_OVERLOAD",
       "target": "cat_02_dc_x2",
       "relation": "enabled",
       "confidence": "EXTRACTED",
+      "confidence_score": 0.978,
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "weight": 1.38,
       "polarity": 1,
       "rationale": "Aclimatacion total de Nacional (Guarne 2.150m) y mayor xG esperado (1.40 vs 1.28) respaldan el X2 visitante",
-      "counter_hypothesis": "Triunfo local por balon parado"
+      "counter_hypothesis": "Triunfo local por balon parado",
+      "sample_n": 10
     },
     {
       "source": "N_ABS_OSPINA_ROTATION",
       "target": "cat_04_btts_yes",
       "relation": "enabled",
       "confidence": "EXTRACTED",
+      "confidence_score": 0.978,
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "weight": 1.37,
       "polarity": 1,
       "rationale": "Ambos ataques superan 1.28 xG (Dayro Moreno vs Alfredo Morelos/Cardona) con rotacion en el arco visitante",
-      "counter_hypothesis": "Empate 0-0 cerrado"
+      "counter_hypothesis": "Empate 0-0 cerrado",
+      "sample_n": 10
     },
     {
       "source": "N_REFEREE_ARARAT_SANTIAGO_RIGOR",
       "target": "cat_09_cards_total_over_4.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "weight": 1.45,
       "polarity": 1,
       "rationale": "Arbitraje de 5.15 amarillas y 0.28 rojas/partido (multiplicador 1.14x) sobre una base de 5.5 tarjetas en un clasico de alta friccion",
-      "counter_hypothesis": "Partido sin faltas tacticas"
+      "counter_hypothesis": "Partido sin faltas tacticas",
+      "sample_n": 10
     },
     {
       "source": "N_REFEREE_ARARAT_SANTIAGO_RIGOR",
       "target": "cat_10_cards_away_over_2.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "weight": 1.39,
       "polarity": 1,
       "rationale": "Campuzano, Guzmán y Tesillo cortan las transiciones de Barrios y Dayro Moreno",
-      "counter_hypothesis": "Menos de 2 amarillas visitantes"
+      "counter_hypothesis": "Menos de 2 amarillas visitantes",
+      "sample_n": 10
     },
     {
       "source": "N_REFEREE_ARARAT_SANTIAGO_RIGOR",
       "target": "cat_26_fouls_total_over_25.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "weight": 1.42,
       "polarity": 1,
       "rationale": "Media combinada de 27.4 faltas esperadas (13.6 OC + 13.8 NAL) en duelo directo por cuadrangulares",
-      "counter_hypothesis": "Fluidez inusual sin cortes"
+      "counter_hypothesis": "Fluidez inusual sin cortes",
+      "sample_n": 10
     },
     {
       "source": "N_COACH_NACIONAL_WIDE_OVERLOAD",
       "target": "cat_29_gkicks_home_over_7.5",
       "relation": "caused",
       "confidence": "INFERRED",
+      "confidence_score": 0.78,
       "source_file": "runs/run_20261110_f1cca25956/input_bundle.json",
       "weight": 1.37,
       "polarity": 1,
       "rationale": "Los 14.0 remates y centros profundos de Nacional generan ~7.8 saques de meta para James Aguirre",
-      "counter_hypothesis": "Pocos tiros desviados visitantes"
+      "counter_hypothesis": "Pocos tiros desviados visitantes",
+      "sample_n": 10
     }
   ]
 }

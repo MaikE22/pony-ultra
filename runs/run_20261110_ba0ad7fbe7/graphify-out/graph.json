@@ -3,7 +3,8 @@
   "multigraph": false,
   "graph": {
     "fixture_id": "fix_aurora_vs_universitario_de_vinto_2026-11-10",
-    "run_id": "run_20261110_ba0ad7fbe7"
+    "run_id": "run_20261110_ba0ad7fbe7",
+    "communities_count": 5
   },
   "nodes": [
     {
@@ -12,7 +13,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "node_type": "context_environmental",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 0,
+      "community_name": "Context, Referee & Environment"
     },
     {
       "id": "N_COACH_ORTEMAN_WIDE_ATTACK",
@@ -20,7 +23,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "node_type": "tactical_system",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 1,
+      "community_name": "Home Tactical & Attacking Chain"
     },
     {
       "id": "N_COACH_GODOY_COMPACT_BLOCK",
@@ -28,7 +33,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "node_type": "tactical_system",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 2,
+      "community_name": "Away Tactical & Counter/Block Chain"
     },
     {
       "id": "N_DUEL_VINTO_CENTRAL_SHOT_BLOCK",
@@ -36,7 +43,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "node_type": "tactical_mechanism",
-      "epistemic_tag": "INFERRED"
+      "epistemic_tag": "INFERRED",
+      "community": 2,
+      "community_name": "Away Tactical & Counter/Block Chain"
     },
     {
       "id": "N_TACTIC_WIDE_FUNNEL_CORNERS",
@@ -44,7 +53,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "node_type": "tactical_mechanism",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 1,
+      "community_name": "Home Tactical & Attacking Chain"
     },
     {
       "id": "N_PLAYER_REINOSO_RAMALLO_VOLUME",
@@ -52,7 +63,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "node_type": "player_profile",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 1,
+      "community_name": "Home Tactical & Attacking Chain"
     },
     {
       "id": "N_PLAYER_BLANCO_TOBAR_TRANSITION",
@@ -60,7 +73,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "node_type": "player_profile",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 2,
+      "community_name": "Away Tactical & Counter/Block Chain"
     },
     {
       "id": "N_REFEREE_MAIJA_DERBY_FRICTION",
@@ -68,7 +83,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "node_type": "context_referee",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 0,
+      "community_name": "Context, Referee & Environment"
     },
     {
       "id": "cat_02_dc_1x",
@@ -76,7 +93,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 4,
+      "community_name": "Goal, Result & SOT/Saves Markets"
     },
     {
       "id": "cat_07_corners_over_8.5",
@@ -84,7 +103,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_08_corners_home_over_4.5",
@@ -92,7 +113,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_08_corners_home_over_5.5",
@@ -100,7 +123,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_09_cards_over_4.5",
@@ -108,7 +133,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_11_shots_home_over_13.5",
@@ -116,7 +143,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_14_shots_alt_home_over_11.5",
@@ -124,7 +153,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_15_shots_alt_away_under_11.5",
@@ -132,7 +163,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_16_shots_alt_total_over_21.5",
@@ -140,7 +173,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_17_shots_reinoso_over_2.5",
@@ -148,7 +183,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_17_shots_blanco_over_1.5",
@@ -156,7 +193,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_22_sot_alt_away_under_4.5",
@@ -164,7 +203,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 4,
+      "community_name": "Goal, Result & SOT/Saves Markets"
     },
     {
       "id": "cat_26_fouls_total_over_25.5",
@@ -172,7 +213,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_38_passes_home_over_375.5",
@@ -180,7 +223,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     }
   ],
   "links": [
@@ -189,198 +234,234 @@
       "target": "N_PLAYER_REINOSO_RAMALLO_VOLUME",
       "relation": "enabled",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "weight": 1.25,
       "polarity": 1,
       "rationale": "La altitud de 2.558m acelera los disparos de media distancia de Sejas, Ramallo y Reinoso",
-      "counter_hypothesis": "Ritmo pausado en mediocampo"
+      "counter_hypothesis": "Ritmo pausado en mediocampo",
+      "sample_n": 14
     },
     {
       "source": "N_COACH_ORTEMAN_WIDE_ATTACK",
       "target": "N_TACTIC_WIDE_FUNNEL_CORNERS",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "weight": 1.35,
       "polarity": 1,
       "rationale": "Ataque exterior de Aurora por bandas genera 6.0 corners promedio en el Felix Capriles",
-      "counter_hypothesis": "Juego interior exclusivo"
+      "counter_hypothesis": "Juego interior exclusivo",
+      "sample_n": 14
     },
     {
       "source": "N_COACH_GODOY_COMPACT_BLOCK",
       "target": "N_DUEL_VINTO_CENTRAL_SHOT_BLOCK",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "weight": 1.3,
       "polarity": 1,
       "rationale": "Doble linea de 4 visitante cierra el carril central y bloquea ~28% de tiros frontales",
-      "counter_hypothesis": "Defensa adelantada abierta"
+      "counter_hypothesis": "Defensa adelantada abierta",
+      "sample_n": 14
     },
     {
       "source": "N_DUEL_VINTO_CENTRAL_SHOT_BLOCK",
       "target": "N_TACTIC_WIDE_FUNNEL_CORNERS",
       "relation": "enabled",
       "confidence": "INFERRED",
+      "confidence_score": 0.765,
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "weight": 1.25,
       "polarity": 1,
       "rationale": "Tiros bloqueados por Lencinas/Gimenez se desvian hacia la linea de fondo produciendo corners",
-      "counter_hypothesis": "Rebotes controlados por el arquero"
+      "counter_hypothesis": "Rebotes controlados por el arquero",
+      "sample_n": 14
     },
     {
       "source": "N_TACTIC_WIDE_FUNNEL_CORNERS",
       "target": "cat_07_corners_over_8.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "weight": 1.4,
       "polarity": 1,
       "rationale": "Suma del asedio exterior de Aurora (6.0) y contragolpes de Vinto (3.8) supera 8.5 corners",
-      "counter_hypothesis": "Duelo trabado en circulo central"
+      "counter_hypothesis": "Duelo trabado en circulo central",
+      "sample_n": 14
     },
     {
       "source": "N_TACTIC_WIDE_FUNNEL_CORNERS",
       "target": "cat_08_corners_home_over_4.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "weight": 1.45,
       "polarity": 1,
       "rationale": "Aurora supera 4.5 corners propios de forma sistematica cuando lleva el peso ofensivo en el Capriles",
-      "counter_hypothesis": "Goleada temprana en 1T que frene ataques"
+      "counter_hypothesis": "Goleada temprana en 1T que frene ataques",
+      "sample_n": 14
     },
     {
       "source": "N_TACTIC_WIDE_FUNNEL_CORNERS",
       "target": "cat_08_corners_home_over_5.5",
       "relation": "caused",
       "confidence": "INFERRED",
+      "confidence_score": 0.814,
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "weight": 1.3,
       "polarity": 1,
       "rationale": "El volumen de centros de Ramallo y Torrico proyecta 6+ corners de Aurora",
-      "counter_hypothesis": "Baja posesion en campo rival"
+      "counter_hypothesis": "Baja posesion en campo rival",
+      "sample_n": 14
     },
     {
       "source": "N_PLAYER_REINOSO_RAMALLO_VOLUME",
       "target": "cat_14_shots_alt_home_over_11.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "weight": 1.4,
       "polarity": 1,
       "rationale": "Aurora promedia 15.0 remates totales y los tiros bloqueados suman en Opta/Betano (Instinto 06)",
-      "counter_hypothesis": "Falta de progresion a 3/4 de cancha"
+      "counter_hypothesis": "Falta de progresion a 3/4 de cancha",
+      "sample_n": 14
     },
     {
       "source": "N_PLAYER_REINOSO_RAMALLO_VOLUME",
       "target": "cat_11_shots_home_over_13.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "weight": 1.32,
       "polarity": 1,
       "rationale": "Alta frecuencia de remate exterior de Aurora buscando el cupo a Libertadores",
-      "counter_hypothesis": "Control pasivo del balon"
+      "counter_hypothesis": "Control pasivo del balon",
+      "sample_n": 14
     },
     {
       "source": "N_PLAYER_REINOSO_RAMALLO_VOLUME",
       "target": "cat_16_shots_alt_total_over_21.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "weight": 1.35,
       "polarity": 1,
       "rationale": "Los derbis cochabambinos en el Capriles registran 24-27 remates combinados sin fatiga de altura",
-      "counter_hypothesis": "Partido cerrado sin espacios"
+      "counter_hypothesis": "Partido cerrado sin espacios",
+      "sample_n": 14
     },
     {
       "source": "N_PLAYER_REINOSO_RAMALLO_VOLUME",
       "target": "cat_17_shots_reinoso_over_2.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "weight": 1.35,
       "polarity": 1,
       "rationale": "Jair Reinoso absorbe 25% de la cuota de tiros de Aurora y ejecuta penales/tiros libres",
-      "counter_hypothesis": "Sustitucion temprana"
+      "counter_hypothesis": "Sustitucion temprana",
+      "sample_n": 14
     },
     {
       "source": "N_COACH_ORTEMAN_WIDE_ATTACK",
       "target": "cat_02_dc_1x",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "weight": 1.35,
       "polarity": 1,
       "rationale": "Superioridad de plantilla e incentivo directo por Copa Libertadores de Aurora en el Capriles",
-      "counter_hypothesis": "Eficacia maxima de Vinto en contragolpe"
+      "counter_hypothesis": "Eficacia maxima de Vinto en contragolpe",
+      "sample_n": 14
     },
     {
       "source": "N_COACH_ORTEMAN_WIDE_ATTACK",
       "target": "cat_38_passes_home_over_375.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "weight": 1.35,
       "polarity": 1,
       "rationale": "Aurora monopoliza la tenencia (~56%) ante el bloque 4-4-2 de Universitario de Vinto",
-      "counter_hypothesis": "Transiciones directas sin elaboracion"
+      "counter_hypothesis": "Transiciones directas sin elaboracion",
+      "sample_n": 14
     },
     {
       "source": "N_COACH_GODOY_COMPACT_BLOCK",
       "target": "cat_22_sot_alt_away_under_4.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "weight": 1.3,
       "polarity": 1,
       "rationale": "Plan reactivo de U. de Vinto genera 3.4 SOT esperados al priorizar orden defensivo",
-      "counter_hypothesis": "Partido roto de ida y vuelta"
+      "counter_hypothesis": "Partido roto de ida y vuelta",
+      "sample_n": 14
     },
     {
       "source": "N_COACH_GODOY_COMPACT_BLOCK",
       "target": "cat_15_shots_alt_away_under_11.5",
       "relation": "caused",
       "confidence": "INFERRED",
+      "confidence_score": 0.814,
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "weight": 1.25,
       "polarity": 1,
       "rationale": "U. de Vinto dosifica salidas y promedia ~10.0 remates totales ante Aurora",
-      "counter_hypothesis": "Desventaja temprana obliga a Vinto a volcarse al ataque"
+      "counter_hypothesis": "Desventaja temprana obliga a Vinto a volcarse al ataque",
+      "sample_n": 14
     },
     {
       "source": "N_PLAYER_BLANCO_TOBAR_TRANSITION",
       "target": "cat_17_shots_blanco_over_1.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "weight": 1.28,
       "polarity": 1,
       "rationale": "Oswaldo Blanco concentra 26% de los remates de U. de Vinto en juego directo y balones aereos",
-      "counter_hypothesis": "Aislamiento total sin envios largos"
+      "counter_hypothesis": "Aislamiento total sin envios largos",
+      "sample_n": 14
     },
     {
       "source": "N_REFEREE_MAIJA_DERBY_FRICTION",
       "target": "cat_09_cards_over_4.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "weight": 1.35,
       "polarity": 1,
       "rationale": "Rigurosidad de Anyelo Maija (5.1 amarillas/p) y friccion clasica del duelo regional",
-      "counter_hypothesis": "Arbitraje permisivo"
+      "counter_hypothesis": "Arbitraje permisivo",
+      "sample_n": 14
     },
     {
       "source": "N_REFEREE_MAIJA_DERBY_FRICTION",
       "target": "cat_26_fouls_total_over_25.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_ba0ad7fbe7/input_bundle.json",
       "weight": 1.35,
       "polarity": 1,
       "rationale": "Cortes tacticos reiterados en mediocampo (27.2 faltas/p con Maija)",
-      "counter_hypothesis": "Fluidez continua sin faltas"
+      "counter_hypothesis": "Fluidez continua sin faltas",
+      "sample_n": 14
     }
   ]
 }

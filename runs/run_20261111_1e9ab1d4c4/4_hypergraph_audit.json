@@ -1,0 +1,365 @@
+{
+  "god_nodes": [
+    {
+      "node_id": "N_XI_ROTATION_FOWLER_FUJINO_AXIS",
+      "node_type": "player_profile",
+      "label": "XI Oficial Man City sin Khadija Shaw (rotacion): Mary Fowler (24% share, 42% SOT), Aoba Fujino (23% share, 43% SOT) y Grace Clinton (16% share) lideran el frente de ataque titular",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 10,
+      "excitatory_mass": 14.13,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 25.701,
+      "god_node_score": 28.7584
+    },
+    {
+      "node_id": "N_COACH_JEGLERTZ_POSITIONAL_OVERLOAD",
+      "node_type": "tactical_system",
+      "label": "Manchester City Women (4-3-3, Andree Jeglertz): 62% posesion (~585 pases/90, PPDA 7.8), amplitud con Casparij/Fujino/Beney y llegada interior de Clinton y Coffey",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 8,
+      "excitatory_mass": 11.31,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 20.0334,
+      "god_node_score": 22.7994
+    },
+    {
+      "node_id": "N_INTER_CENTRAL_WALL_SHOT_BLOCK",
+      "node_type": "tactical_mechanism",
+      "label": "Muralla central de 3 zagueras en Inter Women (Ivana Andres + Elisa Bartoli + Katie Van Diemen, block_rate=0.31) bloqueando remates frontales del City hacia corner",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 7,
+      "excitatory_mass": 10.06,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 17.6928,
+      "god_node_score": 20.1131
+    },
+    {
+      "node_id": "N_PLAYER_POLLI_BUGEJA_COUNTER",
+      "node_type": "player_profile",
+      "label": "Elisa Polli (25% share) y Haley Bugeja (23% share) atacan la espalda de la linea adelantada del City (Prior / Rose / Casparij)",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 5,
+      "excitatory_mass": 6.99,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 11.529,
+      "god_node_score": 13.8056
+    },
+    {
+      "node_id": "N_GK_RUNARSDOTTIR_SAVES_VOLUME",
+      "node_type": "player_profile",
+      "label": "Cecilia Ran Runarsdottir (GK titular Inter Women): enfrenta ~7.7 SOT esperados del Manchester City Women (Instinto 05 saves_conditioned_on_rival_sot)",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 2,
+      "excitatory_mass": 2.85,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 3.7056,
+      "god_node_score": 5.1922
+    }
+  ],
+  "sheaf_contradictions": [],
+  "market_graph_support": {
+    "__meta__": {
+      "has_shot_block_duel": true,
+      "total_edges": 31,
+      "tactical_traps": [
+        "STERILE_POSSESSION_TRAP",
+        "LOW_BLOCK_COUNTER_TRAP",
+        "HIGH_PRESS_BUILDUP_TRAP"
+      ]
+    },
+    "N_COACH_JEGLERTZ_POSITIONAL_OVERLOAD": {
+      "graph_support": 0.9069,
+      "direct_pos": 1.398,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.398,
+      "n_edges": 1
+    },
+    "N_XI_ROTATION_FOWLER_FUJINO_AXIS": {
+      "graph_support": 0.9474,
+      "direct_pos": 1.4175,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4856,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.9031,
+      "n_edges": 1
+    },
+    "cat_17_shots_fowler_over_2.5": {
+      "graph_support": 0.9572,
+      "direct_pos": 1.508,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.5213,
+      "three_hop_flow": 0.0898,
+      "raw_signal": 2.119,
+      "n_edges": 1
+    },
+    "cat_17_shots_fujino_over_2.5": {
+      "graph_support": 0.9566,
+      "direct_pos": 1.4976,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.5177,
+      "three_hop_flow": 0.0892,
+      "raw_signal": 2.1044,
+      "n_edges": 1
+    },
+    "cat_24_sot_fujino_over_1.5": {
+      "graph_support": 0.953,
+      "direct_pos": 1.4352,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4961,
+      "three_hop_flow": 0.0854,
+      "raw_signal": 2.0168,
+      "n_edges": 1
+    },
+    "cat_24_sot_fowler_over_1.5": {
+      "graph_support": 0.953,
+      "direct_pos": 1.4352,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4961,
+      "three_hop_flow": 0.0854,
+      "raw_signal": 2.0168,
+      "n_edges": 1
+    },
+    "cat_17_shots_clinton_over_1.5": {
+      "graph_support": 0.9501,
+      "direct_pos": 1.456,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4988,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.9548,
+      "n_edges": 1
+    },
+    "N_INTER_CENTRAL_WALL_SHOT_BLOCK": {
+      "graph_support": 0.9527,
+      "direct_pos": 1.4976,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.513,
+      "three_hop_flow": 0.0,
+      "raw_signal": 2.0106,
+      "n_edges": 1
+    },
+    "cat_08_corners_away_over_5.5": {
+      "graph_support": 0.958,
+      "direct_pos": 1.508,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.5396,
+      "three_hop_flow": 0.0946,
+      "raw_signal": 2.1422,
+      "n_edges": 1
+    },
+    "cat_07_corners_over_8.5": {
+      "graph_support": 0.9575,
+      "direct_pos": 1.4976,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.5358,
+      "three_hop_flow": 0.094,
+      "raw_signal": 2.1274,
+      "n_edges": 1
+    },
+    "cat_15_shots_alt_away_over_14.5": {
+      "graph_support": 0.958,
+      "direct_pos": 1.508,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.5396,
+      "three_hop_flow": 0.0946,
+      "raw_signal": 2.1422,
+      "n_edges": 1
+    },
+    "cat_12_shots_away_over_15.5": {
+      "graph_support": 0.9569,
+      "direct_pos": 1.4872,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.5321,
+      "three_hop_flow": 0.0933,
+      "raw_signal": 2.1127,
+      "n_edges": 1
+    },
+    "cat_16_shots_alt_total_over_23.5": {
+      "graph_support": 0.9575,
+      "direct_pos": 1.4976,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.5358,
+      "three_hop_flow": 0.094,
+      "raw_signal": 2.1274,
+      "n_edges": 1
+    },
+    "cat_13_shots_total_over_24.5": {
+      "graph_support": 0.9558,
+      "direct_pos": 1.4664,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.5247,
+      "three_hop_flow": 0.092,
+      "raw_signal": 2.0831,
+      "n_edges": 1
+    },
+    "N_PLAYER_POLLI_BUGEJA_COUNTER": {
+      "graph_support": 0.9023,
+      "direct_pos": 1.3589,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.3589,
+      "n_edges": 1
+    },
+    "cat_17_shots_polli_over_1.5": {
+      "graph_support": 0.9496,
+      "direct_pos": 1.456,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4896,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.9456,
+      "n_edges": 1
+    },
+    "cat_11_shots_home_over_8.5": {
+      "graph_support": 0.9503,
+      "direct_pos": 1.4664,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4931,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.9595,
+      "n_edges": 1
+    },
+    "cat_14_shots_alt_home_over_8.5": {
+      "graph_support": 0.9503,
+      "direct_pos": 1.4664,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4931,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.9595,
+      "n_edges": 1
+    },
+    "N_GK_RUNARSDOTTIR_SAVES_VOLUME": {
+      "graph_support": 0.956,
+      "direct_pos": 1.4872,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.5141,
+      "three_hop_flow": 0.0885,
+      "raw_signal": 2.0898,
+      "n_edges": 1
+    },
+    "cat_25_saves_home_over_4.5": {
+      "graph_support": 0.9563,
+      "direct_pos": 1.4768,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.5261,
+      "three_hop_flow": 0.0929,
+      "raw_signal": 2.0958,
+      "n_edges": 1
+    },
+    "cat_19_sot_away_over_6.5": {
+      "graph_support": 0.9543,
+      "direct_pos": 1.456,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.5033,
+      "three_hop_flow": 0.0867,
+      "raw_signal": 2.046,
+      "n_edges": 1
+    },
+    "cat_22_sot_alt_away_over_6.5": {
+      "graph_support": 0.9543,
+      "direct_pos": 1.456,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.5033,
+      "three_hop_flow": 0.0867,
+      "raw_signal": 2.046,
+      "n_edges": 1
+    },
+    "cat_20_sot_total_over_9.5": {
+      "graph_support": 0.9543,
+      "direct_pos": 1.456,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.5033,
+      "three_hop_flow": 0.0867,
+      "raw_signal": 2.046,
+      "n_edges": 1
+    },
+    "cat_23_sot_alt_total_over_9.5": {
+      "graph_support": 0.9543,
+      "direct_pos": 1.456,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.5033,
+      "three_hop_flow": 0.0867,
+      "raw_signal": 2.046,
+      "n_edges": 1
+    },
+    "cat_01_1x2_away": {
+      "graph_support": 0.9508,
+      "direct_pos": 1.4664,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.5024,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.9688,
+      "n_edges": 1
+    },
+    "cat_05_goals_over_2.5": {
+      "graph_support": 0.9514,
+      "direct_pos": 1.4768,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.5059,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.9827,
+      "n_edges": 1
+    },
+    "cat_04_btts_yes": {
+      "graph_support": 0.9417,
+      "direct_pos": 1.3491,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4536,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.8027,
+      "n_edges": 1
+    },
+    "cat_06_ah_away_minus_1.5": {
+      "graph_support": 0.9414,
+      "direct_pos": 1.3393,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4588,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.7981,
+      "n_edges": 1
+    },
+    "cat_26_fouls_total_over_19.5": {
+      "graph_support": 0.9122,
+      "direct_pos": 1.4456,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.4456,
+      "n_edges": 1
+    },
+    "cat_09_cards_total_over_2.5": {
+      "graph_support": 0.9099,
+      "direct_pos": 1.4248,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.4248,
+      "n_edges": 1
+    },
+    "cat_29_gkicks_home_over_7.5": {
+      "graph_support": 0.9132,
+      "direct_pos": 1.0842,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.3714,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.4556,
+      "n_edges": 1
+    }
+  },
+  "graph_param_modulations": {
+    "applied_count": 4,
+    "modulations": [
+      "Graph node 'N_CTX_MONZA_UWCL_MATCHDAY3' (thermal_stress) -> passes (365.0,585.0)->(352.22,564.52)",
+      "Graph node 'N_COACH_JEGLERTZ_POSITIONAL_OVERLOAD' (press_duel_friction) -> tackles (17.5,14.1)->(18.112,14.593)",
+      "Graph node 'N_COACH_PIOVANI_SASSARINI_352_BLOCK' -> home.opponent_block_rate 0.25 -> 0.305",
+      "Graph node 'N_REFEREE_HUERTA_DE_AZA_FLOW' (referee_rigor) -> disc_mult 0.96->1.008"
+    ],
+    "nodes_inspected": 34
+  },
+  "graphify_export": {
+    "nodes": 34,
+    "links": 31,
+    "communities": 5
+  }
+}

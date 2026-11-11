@@ -3,7 +3,8 @@
   "multigraph": false,
   "graph": {
     "fixture_id": "fix_al_mokawloon_al_arab_vs_we_sc_2026-11-10",
-    "run_id": "run_20261110_7538ec1499"
+    "run_id": "run_20261110_7538ec1499",
+    "communities_count": 5
   },
   "nodes": [
     {
@@ -12,7 +13,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "node_type": "tactical_system",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 1,
+      "community_name": "Home Tactical & Attacking Chain"
     },
     {
       "id": "N_COACH_ANWAR_ZUBAIRU_LOW_BLOCK",
@@ -20,7 +23,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "node_type": "tactical_system",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 2,
+      "community_name": "Away Tactical & Counter/Block Chain"
     },
     {
       "id": "N_WESC_CENTRAL_SHOT_BLOCK",
@@ -28,7 +33,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "node_type": "tactical_mechanism",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 1,
+      "community_name": "Home Tactical & Attacking Chain"
     },
     {
       "id": "N_TACTIC_WIDE_FUNNEL_CORNERS",
@@ -36,7 +43,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "node_type": "tactical_mechanism",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 1,
+      "community_name": "Home Tactical & Attacking Chain"
     },
     {
       "id": "N_CTX_EGYPT_PRO_LEAGUE_LOW_TEMPO",
@@ -44,7 +53,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "node_type": "context_environmental",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 0,
+      "community_name": "Context, Referee & Environment"
     },
     {
       "id": "N_PLAYER_SHADY_GABER_VOLUME",
@@ -52,7 +63,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "node_type": "player_profile",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 2,
+      "community_name": "Away Tactical & Counter/Block Chain"
     },
     {
       "id": "N_PLAYER_TAREK_BAMBA_COUNTER",
@@ -60,7 +73,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "node_type": "player_profile",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 2,
+      "community_name": "Away Tactical & Counter/Block Chain"
     },
     {
       "id": "cat_02_dc_1x",
@@ -68,7 +83,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 4,
+      "community_name": "Goal, Result & SOT/Saves Markets"
     },
     {
       "id": "cat_05_goals_under_2.5",
@@ -76,7 +93,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 4,
+      "community_name": "Goal, Result & SOT/Saves Markets"
     },
     {
       "id": "cat_05_goals_under_3.5",
@@ -84,7 +103,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 4,
+      "community_name": "Goal, Result & SOT/Saves Markets"
     },
     {
       "id": "cat_08_corners_home_over_4.5",
@@ -92,7 +113,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_12_shots_away_under_9.5",
@@ -100,7 +123,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_14_shots_alt_home_over_10.5",
@@ -108,7 +133,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_15_shots_alt_away_under_10.5",
@@ -116,7 +143,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_17_shots_shady_over_1.5",
@@ -124,7 +153,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_17_shots_gaber_over_1.5",
@@ -132,7 +163,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_19_sot_away_under_3.5",
@@ -140,7 +173,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 4,
+      "community_name": "Goal, Result & SOT/Saves Markets"
     },
     {
       "id": "cat_22_sot_alt_away_under_4.5",
@@ -148,7 +183,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 4,
+      "community_name": "Goal, Result & SOT/Saves Markets"
     },
     {
       "id": "cat_23_sot_alt_total_under_8.5",
@@ -156,7 +193,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 4,
+      "community_name": "Goal, Result & SOT/Saves Markets"
     },
     {
       "id": "cat_30_gkicks_away_over_7.5",
@@ -164,7 +203,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 4,
+      "community_name": "Goal, Result & SOT/Saves Markets"
     },
     {
       "id": "cat_38_passes_home_over_385.5",
@@ -172,7 +213,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_39_passes_away_under_355.5",
@@ -180,7 +223,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     }
   ],
   "links": [
@@ -189,187 +234,221 @@
       "target": "cat_38_passes_home_over_385.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "weight": 1.42,
       "polarity": 1,
       "rationale": "Al Mokawloon lleva el peso posicional en Nasr City (~58% posesion y 432 pases esperados) frente al repliegue de WE SC",
-      "counter_hypothesis": "Gol tempranero local que ceda la pelota"
+      "counter_hypothesis": "Gol tempranero local que ceda la pelota",
+      "sample_n": 12
     },
     {
       "source": "N_COACH_ANWAR_ZUBAIRU_LOW_BLOCK",
       "target": "cat_39_passes_away_under_355.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "weight": 1.4,
       "polarity": 1,
       "rationale": "El bloque bajo 4-4-2 de WE SC y la salida directa hacia Bamba/Tarek limitan su circulacion a ~315 pases",
-      "counter_hypothesis": "WE SC obligado a proponer por ir perdiendo desde el 1T"
+      "counter_hypothesis": "WE SC obligado a proponer por ir perdiendo desde el 1T",
+      "sample_n": 12
     },
     {
       "source": "N_COACH_ANWAR_ZUBAIRU_LOW_BLOCK",
       "target": "N_WESC_CENTRAL_SHOT_BLOCK",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "weight": 1.38,
       "polarity": 1,
       "rationale": "Doble linea de 4 visitante acumula 8 efectivos frente al area absorbiendo el 31% de los tiros frontales",
-      "counter_hypothesis": "Defensa adelantada con espacios interiores"
+      "counter_hypothesis": "Defensa adelantada con espacios interiores",
+      "sample_n": 12
     },
     {
       "source": "N_WESC_CENTRAL_SHOT_BLOCK",
       "target": "N_TACTIC_WIDE_FUNNEL_CORNERS",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "weight": 1.35,
       "polarity": 1,
       "rationale": "El embudo central obliga a Al Mokawloon a descargar sobre Ochaya, Thiam y Gaber en las bandas",
-      "counter_hypothesis": "Rupturas limpias por el eje central"
+      "counter_hypothesis": "Rupturas limpias por el eje central",
+      "sample_n": 12
     },
     {
       "source": "N_TACTIC_WIDE_FUNNEL_CORNERS",
       "target": "cat_08_corners_home_over_4.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "weight": 1.42,
       "polarity": 1,
       "rationale": "Centros constantes de Joseph Ochaya y tiros bloqueados por Hakam/Attia proyectan ~6.0 corners locales",
-      "counter_hypothesis": "Ventaja 2-0 rapida que frene el asedio local"
+      "counter_hypothesis": "Ventaja 2-0 rapida que frene el asedio local",
+      "sample_n": 12
     },
     {
       "source": "N_TACTIC_WIDE_FUNNEL_CORNERS",
       "target": "cat_30_gkicks_away_over_7.5",
       "relation": "caused",
       "confidence": "INFERRED",
+      "confidence_score": 0.799,
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "weight": 1.32,
       "polarity": 1,
       "rationale": "Centros pasados y disparos desviados ante bloque cerrado fuerzan 9.0 saques de meta de WE SC",
-      "counter_hypothesis": "Alta efectividad entre los tres palos"
+      "counter_hypothesis": "Alta efectividad entre los tres palos",
+      "sample_n": 12
     },
     {
       "source": "N_WESC_CENTRAL_SHOT_BLOCK",
       "target": "cat_14_shots_alt_home_over_10.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "weight": 1.38,
       "polarity": 1,
       "rationale": "Instinto 06: los remates bloqueados suman en Remates Totales Opta, sosteniendo 13.2 tiros de Al Mokawloon",
-      "counter_hypothesis": "Posesion horizontal sin finalizacion"
+      "counter_hypothesis": "Posesion horizontal sin finalizacion",
+      "sample_n": 12
     },
     {
       "source": "N_WESC_CENTRAL_SHOT_BLOCK",
       "target": "cat_23_sot_alt_total_under_8.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "weight": 1.36,
       "polarity": 1,
       "rationale": "Instinto 06: el alto bloqueo frontal (31%->42% modulado) filtra los disparos antes de la porteria",
-      "counter_hypothesis": "Partido roto de ida y vuelta"
+      "counter_hypothesis": "Partido roto de ida y vuelta",
+      "sample_n": 12
     },
     {
       "source": "N_COACH_ANWAR_ZUBAIRU_LOW_BLOCK",
       "target": "cat_22_sot_alt_away_under_4.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "weight": 1.44,
       "polarity": 1,
       "rationale": "Plan reactivo de WE SC produce apenas ~2.6 SOT esperados como visitante ante un candidato al ascenso",
-      "counter_hypothesis": "Multiples contragolpes mano a mano"
+      "counter_hypothesis": "Multiples contragolpes mano a mano",
+      "sample_n": 12
     },
     {
       "source": "N_COACH_ANWAR_ZUBAIRU_LOW_BLOCK",
       "target": "cat_19_sot_away_under_3.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "weight": 1.34,
       "polarity": 1,
       "rationale": "Baja frecuencia de tiro a puerta visitante (2.6 SOT esperados) frente a la presion tras perdida local",
-      "counter_hypothesis": "Acierto elevado de Zeyad Tarek desde media distancia"
+      "counter_hypothesis": "Acierto elevado de Zeyad Tarek desde media distancia",
+      "sample_n": 12
     },
     {
       "source": "N_PLAYER_TAREK_BAMBA_COUNTER",
       "target": "cat_15_shots_alt_away_under_10.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "weight": 1.38,
       "polarity": 1,
       "rationale": "Aislamiento ofensivo de Bamba y Tarek restringe a WE SC a ~8.2 remates totales",
-      "counter_hypothesis": "Desventaja temprana obliga a WE SC a volcarse al ataque"
+      "counter_hypothesis": "Desventaja temprana obliga a WE SC a volcarse al ataque",
+      "sample_n": 12
     },
     {
       "source": "N_PLAYER_TAREK_BAMBA_COUNTER",
       "target": "cat_12_shots_away_under_9.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "weight": 1.32,
       "polarity": 1,
       "rationale": "WE SC prioriza orden defensivo y dosifica sus subidas en el Osman Ahmed Osman",
-      "counter_hypothesis": "Volumen alto de tiros lejanos visitantes"
+      "counter_hypothesis": "Volumen alto de tiros lejanos visitantes",
+      "sample_n": 12
     },
     {
       "source": "N_CTX_EGYPT_PRO_LEAGUE_LOW_TEMPO",
       "target": "cat_05_goals_under_3.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "weight": 1.42,
       "polarity": 1,
       "rationale": "Friccion tactica egipcia y cerrojo de WE SC (0.67 GC/p) mantienen el marcador bajo control (<3.5 goles)",
-      "counter_hypothesis": "Intercambio temprano de goles en los primeros 15 minutos"
+      "counter_hypothesis": "Intercambio temprano de goles en los primeros 15 minutos",
+      "sample_n": 12
     },
     {
       "source": "N_CTX_EGYPT_PRO_LEAGUE_LOW_TEMPO",
       "target": "cat_05_goals_under_2.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "weight": 1.32,
       "polarity": 1,
       "rationale": "Baja tasa de conversion frente a bloques bajos en la liga egipcia",
-      "counter_hypothesis": "Penalti y expulsion en el primer tiempo"
+      "counter_hypothesis": "Penalti y expulsion en el primer tiempo",
+      "sample_n": 12
     },
     {
       "source": "N_COACH_MEKKY_KOMSAN_DOMINANCE",
       "target": "cat_02_dc_1x",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "weight": 1.42,
       "polarity": 1,
       "rationale": "Jerarquia de plantilla de Premier League y fortaleza local de Al Mokawloon en Nasr City respaldan el 1X",
-      "counter_hypothesis": "Gol aislado de WE SC a balon parado y cerrojo total"
+      "counter_hypothesis": "Gol aislado de WE SC a balon parado y cerrojo total",
+      "sample_n": 12
     },
     {
       "source": "N_PLAYER_SHADY_GABER_VOLUME",
       "target": "cat_17_shots_shady_over_1.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "weight": 1.35,
       "polarity": 1,
       "rationale": "Shady Hussein absorbe el 24% de los remates de Al Mokawloon (esperanza ~3.2 tiros)",
-      "counter_hypothesis": "Sustitucion temprana"
+      "counter_hypothesis": "Sustitucion temprana",
+      "sample_n": 12
     },
     {
       "source": "N_PLAYER_SHADY_GABER_VOLUME",
       "target": "cat_17_shots_gaber_over_1.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261110_7538ec1499/input_bundle.json",
       "weight": 1.32,
       "polarity": 1,
       "rationale": "Mido Gaber (20% cuota) recorta hacia adentro desde banda derecha para rematar (incluye bloqueados)",
-      "counter_hypothesis": "Se limita a centrar sin disparar"
+      "counter_hypothesis": "Se limita a centrar sin disparar",
+      "sample_n": 12
     }
   ]
 }

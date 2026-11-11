@@ -60,156 +60,178 @@
   "market_graph_support": {
     "__meta__": {
       "has_shot_block_duel": true,
-      "total_edges": 18
+      "total_edges": 18,
+      "tactical_traps": [
+        "LOW_BLOCK_COUNTER_TRAP"
+      ]
     },
     "N_PLAYER_REINOSO_RAMALLO_VOLUME": {
-      "graph_support": 0.8882,
-      "direct_pos": 1.25,
+      "graph_support": 0.8917,
+      "direct_pos": 1.2752,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 1.25,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.2752,
       "n_edges": 1
     },
     "N_TACTIC_WIDE_FUNNEL_CORNERS": {
-      "graph_support": 0.9696,
-      "direct_pos": 2.2875,
+      "graph_support": 0.9721,
+      "direct_pos": 2.4214,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.3047,
-      "raw_signal": 2.5922,
+      "two_hop_flow": 0.3296,
+      "three_hop_flow": 0.0,
+      "raw_signal": 2.751,
       "n_edges": 2
     },
     "N_DUEL_VINTO_CENTRAL_SHOT_BLOCK": {
-      "graph_support": 0.895,
-      "direct_pos": 1.3,
+      "graph_support": 0.9084,
+      "direct_pos": 1.4108,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 1.3,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.4108,
       "n_edges": 1
     },
     "cat_07_corners_over_8.5": {
-      "graph_support": 0.9564,
-      "direct_pos": 1.4,
+      "graph_support": 0.962,
+      "direct_pos": 1.5193,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.7,
-      "raw_signal": 2.1,
+      "two_hop_flow": 0.6809,
+      "three_hop_flow": 0.062,
+      "raw_signal": 2.2622,
       "n_edges": 1
     },
     "cat_08_corners_home_over_4.5": {
-      "graph_support": 0.9592,
-      "direct_pos": 1.45,
+      "graph_support": 0.9643,
+      "direct_pos": 1.5736,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.725,
-      "raw_signal": 2.175,
+      "two_hop_flow": 0.7052,
+      "three_hop_flow": 0.0642,
+      "raw_signal": 2.343,
       "n_edges": 1
     },
     "cat_08_corners_home_over_5.5": {
-      "graph_support": 0.9139,
-      "direct_pos": 0.975,
+      "graph_support": 0.9247,
+      "direct_pos": 1.0581,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.4875,
-      "raw_signal": 1.4625,
+      "two_hop_flow": 0.4742,
+      "three_hop_flow": 0.0432,
+      "raw_signal": 1.5755,
       "n_edges": 1
     },
     "cat_14_shots_alt_home_over_11.5": {
-      "graph_support": 0.9438,
-      "direct_pos": 1.4,
+      "graph_support": 0.9526,
+      "direct_pos": 1.5193,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.4375,
-      "raw_signal": 1.8375,
+      "two_hop_flow": 0.4893,
+      "three_hop_flow": 0.0,
+      "raw_signal": 2.0086,
       "n_edges": 1
     },
     "cat_11_shots_home_over_13.5": {
-      "graph_support": 0.937,
-      "direct_pos": 1.32,
+      "graph_support": 0.9469,
+      "direct_pos": 1.4325,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.4125,
-      "raw_signal": 1.7325,
+      "two_hop_flow": 0.4613,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.8938,
       "n_edges": 1
     },
     "cat_16_shots_alt_total_over_21.5": {
-      "graph_support": 0.9397,
-      "direct_pos": 1.35,
+      "graph_support": 0.9492,
+      "direct_pos": 1.4651,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.4219,
-      "raw_signal": 1.7719,
+      "two_hop_flow": 0.4718,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.9369,
       "n_edges": 1
     },
     "cat_17_shots_reinoso_over_2.5": {
-      "graph_support": 0.9397,
-      "direct_pos": 1.35,
+      "graph_support": 0.9492,
+      "direct_pos": 1.4651,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.4219,
-      "raw_signal": 1.7719,
+      "two_hop_flow": 0.4718,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.9369,
       "n_edges": 1
     },
     "cat_02_dc_1x": {
-      "graph_support": 0.9013,
-      "direct_pos": 1.35,
+      "graph_support": 0.9142,
+      "direct_pos": 1.4651,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 1.35,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.4651,
       "n_edges": 1
     },
     "cat_38_passes_home_over_375.5": {
-      "graph_support": 0.9013,
-      "direct_pos": 1.35,
+      "graph_support": 0.9142,
+      "direct_pos": 1.4651,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 1.35,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.4651,
       "n_edges": 1
     },
     "cat_22_sot_alt_away_under_4.5": {
-      "graph_support": 0.895,
-      "direct_pos": 1.3,
+      "graph_support": 0.9084,
+      "direct_pos": 1.4108,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 1.3,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.4108,
       "n_edges": 1
     },
     "cat_15_shots_alt_away_under_11.5": {
-      "graph_support": 0.8348,
-      "direct_pos": 0.9375,
+      "graph_support": 0.8505,
+      "direct_pos": 1.0174,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.9375,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.0174,
       "n_edges": 1
     },
     "cat_17_shots_blanco_over_1.5": {
-      "graph_support": 0.8923,
-      "direct_pos": 1.28,
+      "graph_support": 0.9059,
+      "direct_pos": 1.3891,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 1.28,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.3891,
       "n_edges": 1
     },
     "cat_09_cards_over_4.5": {
-      "graph_support": 0.9013,
-      "direct_pos": 1.35,
+      "graph_support": 0.9142,
+      "direct_pos": 1.4651,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 1.35,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.4651,
       "n_edges": 1
     },
     "cat_26_fouls_total_over_25.5": {
-      "graph_support": 0.9013,
-      "direct_pos": 1.35,
+      "graph_support": 0.9142,
+      "direct_pos": 1.4651,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 1.35,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.4651,
       "n_edges": 1
     }
   },
   "graph_param_modulations": {
-    "applied_count": 3,
+    "applied_count": 4,
     "modulations": [
       "Graph node 'N_CTX_COCHABAMBA_DERBY_2558M' (altitude_hypoxia) -> shots (15.0,10.0)->(15.45,10.2), away.expected_goals 1.08->1.0422",
       "Graph node 'N_COACH_GODOY_COMPACT_BLOCK' -> home.opponent_block_rate 0.28 -> 0.335",
-      "Graph node 'N_TACTIC_WIDE_FUNNEL_CORNERS' -> corners boost (6.0,3.8) -> (6.18,3.914)"
+      "Graph node 'N_TACTIC_WIDE_FUNNEL_CORNERS' -> corners boost (6.0,3.8) -> (6.18,3.914)",
+      "Graph node 'N_REFEREE_MAIJA_DERBY_FRICTION' (referee_rigor) -> disc_mult 1.08->1.134"
     ],
     "nodes_inspected": 22
   },
   "graphify_export": {
     "nodes": 22,
-    "links": 18
+    "links": 18,
+    "communities": 5
   }
 }

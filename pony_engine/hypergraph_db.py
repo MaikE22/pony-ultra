@@ -46,36 +46,224 @@ VALID_EDGE_RELATIONS = (
     "replaces",
     "correlates_with",
 )
+REL_FACTOR: Dict[str, float] = {
+    "caused": 1.00,
+    "prevented": 1.00,
+    "contradicts": 0.96,
+    "enabled": 0.94,
+    "duel_matchup": 0.92,
+    "replaces": 0.90,
+    "supports": 0.88,
+    "supersedes": 0.85,
+    "correlates_with": 0.78,
+}
+COMMUNITY_NAMES: Dict[int, str] = {
+    0: "Context, Referee & Environment",
+    1: "Home Tactical & Attacking Chain",
+    2: "Away Tactical & Counter/Block Chain",
+    3: "Volume & Discipline Markets (Shots/Corners/Cards/Passes)",
+    4: "Goal, Result & SOT/Saves Markets",
+}
+
+
+def _effective_edge_weight(
+    weight: float,
+    epistemic_tag: str = "EXTRACTED",
+    relation: str = "supports",
+    sample_n: int = 0,
+    counter_hypothesis: str = "",
+) -> float:
+    """
+    Computes calibrated effective causal edge weight incorporating:
+    - Epistemic reliability factor (EXTRACTED=1.0, INFERRED=0.75, AMBIGUOUS=0.45)
+    - Causal relation mechanism strength (caused/prevented=1.0 > enabled=0.94 > correlates_with=0.78)
+    - Empirical Bayes sample_n reliability (neutral 1.0 when sample_n <= 0 or n=10; penalized for n < 6, boosted for n >= 15)
+    - Popperian counter-hypothesis modulation (1.0 when empty, 0.94 when flagging rotation/DNP risk, 1.04 when falsifiable)
+    """
+    ep_f = EPISTEMIC_FACTOR.get(str(epistemic_tag or "EXTRACTED"), 0.60)
+    rel_f = REL_FACTOR.get(str(relation or "supports"), 0.88)
+    n_int = int(sample_n) if sample_n is not None else 0
+    if n_int <= 0:
+        sample_f = 1.0
+    else:
+        n_val = max(1, n_int)
+        sample_f = min(1.08, max(0.72, math.sqrt(n_val / (n_val + 4.0)) / math.sqrt(10.0 / 14.0)))
+
+    ch = str(counter_hypothesis or "").strip()
+    if not ch:
+        ch_f = 1.0
+    elif any(tok in ch.upper() for tok in ("DNP", "SUPLENTE", "NO TITULAR", "BAJA CONFIRMADA", "DESCARTAD")):
+        ch_f = 0.94
+    else:
+        ch_f = 1.04
+
+    return float(weight) * ep_f * rel_f * sample_f * ch_f
+
+
+def _detect_tactical_traps(
+    nodes: List[Any],
+    edges: List[Any],
+) -> List[str]:
+    """
+    Detects structural tactical traps from node semantics and edge topology:
+    - STERILE_POSSESSION_TRAP: High possession/buildup loop facing low-block / central shot-block wall.
+    - LOW_BLOCK_COUNTER_TRAP: High-line / territorial obligation exposed to vertical counter-attack transitions.
+    - HIGH_PRESS_BUILDUP_TRAP: High PPDA press disrupting short buildup passes and forcing turnovers/fouls.
+    """
+    has_possession_loop = False
+    has_low_or_central_block = False
+    has_high_line_or_obligation = False
+    has_vertical_counter = False
+    has_high_press = False
+
+    for n in nodes:
+        nid_u = _slugify_ascii(str(n["node_id"] if isinstance(n, (dict, sqlite3.Row)) else "")).upper()
+        lbl_u = _slugify_ascii(str(n["label"] if isinstance(n, (dict, sqlite3.Row)) else "")).upper()
+        combined = f"{nid_u} {lbl_u}"
+        if any(k in combined for k in ("POSSESSION", "POSESION", "STERILE", "ESTERIL", "BUILDUP", "CONTROL_DE_POSESION")):
+            has_possession_loop = True
+        if any(k in combined for k in ("LOW_BLOCK", "BLOQUE_BAJO", "CENTRAL_BLOCK", "SHOT_BLOCK", "MURO", "LINEA_DE_5", "5_ATRAS", "REPLIEGUE")):
+            has_low_or_central_block = True
+        if any(k in combined for k in ("HIGH_LINE", "LINEA_ALTA", "ADELANTAD", "OBLIGAD", "SIEGE", "ASEDIO")):
+            has_high_line_or_obligation = True
+        if any(k in combined for k in ("COUNTER", "CONTRAATAQUE", "TRANSICION", "TRANSITION", "DIRECT", "VERTICAL", "DOBLE_9", "DOBLE_PUNTA")):
+            has_vertical_counter = True
+        if any(k in combined for k in ("PPDA", "HIGH_PRESS", "PRESION_ALTA", "PRESION_TRAS_PERDIDA", "GEGENPRESS")):
+            has_high_press = True
+
+    traps: List[str] = []
+    if has_possession_loop and has_low_or_central_block:
+        traps.append("STERILE_POSSESSION_TRAP")
+    if (has_high_line_or_obligation or has_high_press) and has_vertical_counter and has_low_or_central_block:
+        traps.append("LOW_BLOCK_COUNTER_TRAP")
+    if has_high_press and has_possession_loop:
+        traps.append("HIGH_PRESS_BUILDUP_TRAP")
+    return traps
+
+
+def _assign_tactical_communities(
+    g_nodes: List[Dict[str, Any]],
+    g_links: List[Dict[str, Any]],
+    fixture_id: str = "",
+) -> None:
+    """
+    Deterministic 5-community tactical & market partition for Graphify MCP parity
+    (`get_community`, `graph_stats`, `graphify://surprises`, `graphify://questions`).
+    Mutates `g_nodes` in place with `community` (int) and `community_name` (str).
+    """
+    vol_cats = {f"{i:02d}" for i in range(7, 18)} | {f"{i:02d}" for i in range(26, 41)}
+    comm_by_id: Dict[str, int] = {}
+
+    generic_words = {"fix", "women", "fc", "sc", "cf", "ac", "cd", "club", "de", "del", "al", "el", "la"}
+    home_team_toks: set[str] = set()
+    away_team_toks: set[str] = set()
+    if "_vs_" in fixture_id:
+        h_part, a_part = fixture_id.lower().split("_vs_", 1)
+        a_part = re.sub(r"_\d{4}-\d{2}-\d{2}$", "", a_part)
+        h_raw = {t for t in h_part.split("_") if len(t) >= 3 and t not in generic_words}
+        a_raw = {t for t in a_part.split("_") if len(t) >= 3 and t not in generic_words}
+        home_team_toks = h_raw - a_raw
+        away_team_toks = a_raw - h_raw
+
+    # Pass 1: Classify explicit context and market nodes, plus lexical home/away tactical nodes
+    for n in g_nodes:
+        nid = str(n.get("id", ""))
+        nid_l = nid.lower()
+        ntype_l = str(n.get("node_type", "")).lower()
+        lbl_l = _slugify_ascii(str(n.get("label", "")))
+        toks_in_node = set(nid_l.split("_")) | set(lbl_l.split("_"))
+
+        if nid_l.startswith(("mkt_", "cat_")) or "market" in ntype_l:
+            m = re.match(r"^(?:mkt|cat)_(\d{2})\b", nid_l)
+            cat_code = m.group(1) if m else ""
+            if cat_code in vol_cats or any(k in nid_l for k in ("corner", "shot", "foul", "card", "pass", "tackle", "throw", "goal_kick")):
+                comm_by_id[nid] = 3
+            else:
+                comm_by_id[nid] = 4
+        elif any(k in ntype_l for k in ("context", "referee", "weather", "environment", "venue")) or nid_l.startswith(("n_ctx", "n_ref", "n_context", "n_weather", "n_altitude")):
+            comm_by_id[nid] = 0
+        elif any(k in nid_l or k in lbl_l for k in ("away", "visitante")) or (away_team_toks and (toks_in_node & away_team_toks) and not (toks_in_node & home_team_toks)):
+            comm_by_id[nid] = 2
+        elif any(k in nid_l or k in lbl_l for k in ("home", "local")) or (home_team_toks and (toks_in_node & home_team_toks) and not (toks_in_node & away_team_toks)):
+            comm_by_id[nid] = 1
+
+    # Pass 2: Topology propagation for remaining tactical/coach/player nodes based on target markets
+    out_targets: Dict[str, List[str]] = {}
+    for link in g_links:
+        src = str(link.get("source", ""))
+        tgt = str(link.get("target", ""))
+        out_targets.setdefault(src, []).append(tgt)
+
+    for idx, n in enumerate(g_nodes):
+        nid = str(n.get("id", ""))
+        if nid in comm_by_id:
+            continue
+        targets = out_targets.get(nid, [])
+        away_votes = sum(1 for t in targets if "away" in t.lower() or comm_by_id.get(t) == 2)
+        home_votes = sum(1 for t in targets if "home" in t.lower() or comm_by_id.get(t) == 1)
+        if away_votes > home_votes:
+            comm_by_id[nid] = 2
+        elif home_votes > away_votes:
+            comm_by_id[nid] = 1
+        else:
+            comm_by_id[nid] = 1 if (idx % 2 == 0) else 2
+
+    for n in g_nodes:
+        cid = comm_by_id.get(str(n.get("id", "")), 1)
+        n["community"] = cid
+        n["community_name"] = COMMUNITY_NAMES.get(cid, f"Community {cid}")
 
 
 def compute_temporal_context(as_of_utc: str, kickoff_utc: Optional[str] = None) -> Dict[str, Any]:
     """
     Inspired by Evanyuan-builder/temporal-core (Aher et al. 2026):
     Explicitly computes the temporal delta between as_of_utc and kickoff_utc,
-    determining the mandatory lineup uncertainty regime (EARLY_LOOKAHEAD, PRE_MATCH_24H, OFFICIAL_XI_WINDOW).
+    determining the mandatory lineup uncertainty regime (EARLY_LOOKAHEAD, PRE_MATCH_24H, OFFICIAL_XI_WINDOW, POST_KICKOFF_AUDIT).
     """
     try:
         t_asof = datetime.fromisoformat(as_of_utc.replace("Z", "+00:00"))
     except Exception:
         t_asof = datetime.now(timezone.utc)
 
-    if not kickoff_utc or kickoff_utc == as_of_utc:
+    ko_clean = str(kickoff_utc or "").strip()
+    if not ko_clean or ko_clean.upper() in ("", "NONE", "NULL", "UNSPECIFIED") or ko_clean == as_of_utc:
         return {
             "as_of_utc": as_of_utc,
-            "kickoff_utc": kickoff_utc or "UNSPECIFIED",
+            "kickoff_utc": "UNSPECIFIED",
             "hours_to_kickoff": None,
             "temporal_regime": "STANDARD_PRE_MATCH",
             "recommended_xi_uncertainty_floor": 0.065,
             "lineup_expectation": "PROJECTED_STARTER",
+            "kickoff_verified": False,
+            "temporal_warning": "KICKOFF_UNSPECIFIED: cannot rule out POST_KICKOFF leakage; pass --kickoff / kickoff_utc",
         }
 
     try:
-        t_ko = datetime.fromisoformat(kickoff_utc.replace("Z", "+00:00"))
+        t_ko = datetime.fromisoformat(ko_clean.replace("Z", "+00:00"))
         delta_hours = (t_ko - t_asof).total_seconds() / 3600.0
     except Exception:
-        delta_hours = 24.0
+        return {
+            "as_of_utc": as_of_utc,
+            "kickoff_utc": "UNSPECIFIED",
+            "hours_to_kickoff": None,
+            "temporal_regime": "STANDARD_PRE_MATCH",
+            "recommended_xi_uncertainty_floor": 0.065,
+            "lineup_expectation": "PROJECTED_STARTER",
+            "kickoff_verified": False,
+            "temporal_warning": "KICKOFF_UNSPECIFIED: cannot rule out POST_KICKOFF leakage; pass --kickoff / kickoff_utc",
+        }
 
-    if delta_hours <= 1.25:
+    if delta_hours < -0.05:
+        return {
+            "as_of_utc": as_of_utc,
+            "kickoff_utc": ko_clean,
+            "hours_to_kickoff": round(delta_hours, 2),
+            "temporal_regime": "POST_KICKOFF_AUDIT",
+            "recommended_xi_uncertainty_floor": 0.065,
+            "lineup_expectation": "POST_KICKOFF_VERIFICATION_REQUIRED",
+            "temporal_leakage_warning": True,
+        }
+    elif delta_hours <= 1.25:
         regime = "OFFICIAL_XI_WINDOW"
         xi_floor = 0.015
         lineup_exp = "CONFIRMED_STARTER_REQUIRED"
@@ -90,7 +278,7 @@ def compute_temporal_context(as_of_utc: str, kickoff_utc: Optional[str] = None) 
 
     return {
         "as_of_utc": as_of_utc,
-        "kickoff_utc": kickoff_utc,
+        "kickoff_utc": ko_clean,
         "hours_to_kickoff": round(delta_hours, 2),
         "temporal_regime": regime,
         "recommended_xi_uncertainty_floor": xi_floor,
@@ -357,8 +545,8 @@ class PonyHypergraphDB:
             )
             conn.execute(
                 """
-                INSERT OR REPLACE INTO runs (run_id, fixture_id, as_of_utc, seed, status)
-                VALUES (?, ?, ?, ?, 'INITIALIZED')
+                INSERT OR REPLACE INTO runs (run_id, fixture_id, as_of_utc, seed, status, model_version, schema_version)
+                VALUES (?, ?, ?, ?, 'INITIALIZED', 'pony-ultra-3.4', 'pony-3.4')
                 """,
                 (run_id, fixture_id, now_utc, seed),
             )
@@ -450,7 +638,8 @@ class PonyHypergraphDB:
         Inspired by Graphify-Labs/graphify + ousghao/xt-scouting-engine:
         Computes degree, excitatory/inhibitory mass, and 2-hop Flow Bridge Centrality
         (how strongly a node acts as a tactical connector between context/absence/coach -> market outcome).
-        When run_id is given, only that run's edges are used (prevents cross-run degree inflation).
+        Includes both excitatory and inhibitory bridge flow, excludes market leaf nodes when non-market
+        nodes exist, and ranks by composite god_node_score first.
         """
         with self._connect() as conn:
             nodes = conn.execute(
@@ -488,14 +677,24 @@ class PonyHypergraphDB:
                 out_neg[u] = out_neg.get(u, 0.0) + w
                 in_neg[v] = in_neg.get(v, 0.0) + w
 
+        def _is_market_node(row: sqlite3.Row) -> bool:
+            nid_l = str(row["node_id"]).lower()
+            ntype_l = str(row["node_type"]).lower()
+            return nid_l.startswith(("mkt_", "cat_")) or "market" in ntype_l
+
+        non_market_nodes = [n for n in nodes if not _is_market_node(n)]
+        candidate_nodes = non_market_nodes if non_market_nodes else list(nodes)
+
         results: List[Dict[str, Any]] = []
-        for n in nodes:
+        for n in candidate_nodes:
             nid = n["node_id"]
             deg = degree_map.get(nid, 0)
             exc = in_pos.get(nid, 0.0) + out_pos.get(nid, 0.0)
             inh = in_neg.get(nid, 0.0) + out_neg.get(nid, 0.0)
-            # Bridge centrality: nodes that both receive upstream context and emit downstream causal impact
-            flow_bridge = (in_pos.get(nid, 0.0) + 0.5) * (out_pos.get(nid, 0.0) + 0.5)
+            # Bridge centrality: nodes that both receive upstream context and emit downstream (excitatory or inhibitory) impact
+            in_total = in_pos.get(nid, 0.0) + in_neg.get(nid, 0.0)
+            out_total = out_pos.get(nid, 0.0) + out_neg.get(nid, 0.0)
+            flow_bridge = (in_total + 0.5) * (out_total + 0.5)
             composite = deg + 0.6 * (exc + inh) + 0.4 * flow_bridge
             results.append(
                 {
@@ -511,19 +710,26 @@ class PonyHypergraphDB:
                 }
             )
 
-        results.sort(key=lambda r: (r["degree"], r["god_node_score"], r["excitatory_mass"]), reverse=True)
+        results.sort(
+            key=lambda r: (r["god_node_score"], r["flow_bridge_score"], r["degree"], r["excitatory_mass"]),
+            reverse=True,
+        )
         return results[:top_k]
 
     def detect_sheaf_contradictions(self, fixture_id: str, run_id: str) -> List[Dict[str, Any]]:
         """
         Inspired by yash194/recall (Sheaf H^1 frustrated cycles) & JingxuanC/causal-memory (inhibitory edges):
-        Detects when a target node simultaneously receives positive ('caused'/'enabled'/'supports')
-        and negative ('prevented'/'contradicts') causal edges.
+        Detects when a target node receives conflicting excitatory ('caused'/'enabled'/'supports')
+        and inhibitory ('prevented'/'contradicts') causal flows, including:
+        1. Direct 1-hop weighted conflicts (modulated by epistemic_tag, relation, sample_n, counter_hypothesis).
+        2. 2-hop propagated bridge inhibition (when an upstream bridge node u feeding target v via (u, v)
+           is itself inhibited by an upstream negative edge x -| u, or when a root r reaches v via parallel
+           signed paths of opposite net polarity).
         """
         with self._connect() as conn:
             edges = conn.execute(
                 """
-                SELECT edge_id, source_node_id, target_node_id, relation, weight, polarity, epistemic_tag, mechanism_why, counter_hypothesis
+                SELECT edge_id, source_node_id, target_node_id, relation, weight, polarity, epistemic_tag, mechanism_why, counter_hypothesis, sample_n
                 FROM causal_edges
                 WHERE fixture_id = ? AND run_id = ?
                 """,
@@ -533,25 +739,48 @@ class PonyHypergraphDB:
         by_target: Dict[str, List[Dict[str, Any]]] = {}
         for e in edges:
             d = dict(e)
+            d["eff_weight"] = _effective_edge_weight(
+                weight=float(d["weight"]),
+                epistemic_tag=str(d.get("epistemic_tag", "EXTRACTED")),
+                relation=str(d.get("relation", "supports")),
+                sample_n=int(d.get("sample_n") or 0),
+                counter_hypothesis=str(d.get("counter_hypothesis") or ""),
+            )
             by_target.setdefault(d["target_node_id"], []).append(d)
 
         contradictions: List[Dict[str, Any]] = []
         for target_id, incoming in by_target.items():
-            pos = [x for x in incoming if x["polarity"] > 0]
-            neg = [x for x in incoming if x["polarity"] < 0]
-            if pos and neg:
-                pos_w = sum(x["weight"] for x in pos)
-                neg_w = sum(x["weight"] for x in neg)
-                frustration_score = min(pos_w, neg_w) / max(pos_w + neg_w, 1e-9)
+            pos = [x for x in incoming if int(x["polarity"]) > 0]
+            neg = [x for x in incoming if int(x["polarity"]) < 0]
+
+            pos_w = sum(float(x["eff_weight"]) for x in pos)
+            neg_w = sum(float(x["eff_weight"]) for x in neg)
+            sup_mechs = [str(x["mechanism_why"]) for x in pos]
+            inh_mechs = [str(x["mechanism_why"]) for x in neg]
+
+            # 2-hop propagated bridge inhibition: x --(neg)--> u --(pos)--> target_id
+            prop_neg_w = 0.0
+            for pos_edge in pos:
+                bridge_u = pos_edge["source_node_id"]
+                u_incoming = by_target.get(bridge_u, [])
+                u_neg = [ux for ux in u_incoming if int(ux["polarity"]) < 0]
+                for ux in u_neg:
+                    contrib = 0.55 * min(float(pos_edge["eff_weight"]), float(ux["eff_weight"]))
+                    prop_neg_w += contrib
+                    inh_mechs.append(f"[2-hop via {bridge_u}] {ux['mechanism_why']}")
+
+            total_neg_w = neg_w + prop_neg_w
+            if pos_w > 0.0 and total_neg_w > 0.0:
+                frustration_score = min(pos_w, total_neg_w) / max(pos_w + total_neg_w, 1e-9)
                 contradictions.append(
                     {
                         "target_node_id": target_id,
                         "frustration_score": round(frustration_score, 4),
                         "excitatory_weight": round(pos_w, 3),
-                        "inhibitory_weight": round(neg_w, 3),
-                        "supporting_mechanisms": [x["mechanism_why"] for x in pos],
-                        "inhibiting_mechanisms": [x["mechanism_why"] for x in neg],
-                        "status": "CRITICAL_CONFLICT" if neg_w >= pos_w * 0.6 else "MODERATE_TENSION",
+                        "inhibitory_weight": round(total_neg_w, 3),
+                        "supporting_mechanisms": sup_mechs,
+                        "inhibiting_mechanisms": inh_mechs,
+                        "status": "CRITICAL_CONFLICT" if total_neg_w >= pos_w * 0.6 else "MODERATE_TENSION",
                     }
                 )
         return contradictions
@@ -664,16 +893,16 @@ class PonyHypergraphDB:
 
     def compute_market_graph_support(self, fixture_id: str, run_id: str) -> Dict[str, Dict[str, Any]]:
         """
-        Graph -> Selector bridge v3.3 (Graphify + Causal-Memory + xT 2-hop flow + Instinct 06):
+        Graph -> Selector bridge v3.5 (Graphify + Causal-Memory + Signed 2-Hop & 3-Hop Flow + Instinct 06 + Tactical Traps):
         For every target node (markets included) computes:
-          direct_pos  = sum(w * epistemic_factor) over incoming caused/enabled/supports edges
-          direct_neg  = sum(w * epistemic_factor) over incoming prevented/contradicts edges
-          two_hop     = 0.5 * sum(w_uv * min(1, upstream_pos(u) / 2)) — support flowing through bridge nodes
-          raw         = direct_pos + two_hop - direct_neg
+          direct_pos  = sum(w_eff) over incoming positive edges (modulated by epistemic_tag, relation, sample_n, counter_hypothesis)
+          direct_neg  = sum(w_eff) over incoming negative edges (prevented/contradicts)
+          two_hop     = 0.50 * sum(pol_uv * w_uv * tanh(0.60 * (in_pos[u] - 0.85 * in_neg[u])))
+          three_hop   = 0.25 * sum(pol_uv * w_uv * tanh(0.50 * two_hop_net[u]))
+          raw         = direct_pos + two_hop + three_hop - direct_neg
           graph_support = clamp(0.55 + 0.43 * tanh(0.85 * raw), 0.05, 0.98) if raw >= 0
                           else clamp(0.55 * exp(1.15 * raw), 0.05, 0.55)
-        Also detects if the graph contains an active shot-blocking duel node so `selector_k.py`
-        can apply `inst_06_blocked_shots_split` (+boost to 07/08/11-17, -penalty to 18-24).
+        Also detects active shot-blocking duel nodes (`inst_06_blocked_shots_split`) and structural `tactical_traps`.
         """
         with self._connect() as conn:
             nodes = conn.execute(
@@ -681,7 +910,11 @@ class PonyHypergraphDB:
                 (fixture_id,),
             ).fetchall()
             edges = conn.execute(
-                "SELECT source_node_id, target_node_id, weight, polarity, epistemic_tag FROM causal_edges WHERE fixture_id = ? AND run_id = ?",
+                """
+                SELECT source_node_id, target_node_id, relation, weight, polarity, epistemic_tag, counter_hypothesis, sample_n
+                FROM causal_edges
+                WHERE fixture_id = ? AND run_id = ?
+                """,
                 (fixture_id, run_id),
             ).fetchall()
 
@@ -693,29 +926,61 @@ class PonyHypergraphDB:
                 has_shot_block_duel = True
                 break
 
+        tactical_traps = _detect_tactical_traps(nodes, edges)
+
         in_pos: Dict[str, float] = {}
         in_neg: Dict[str, float] = {}
-        incoming_pos_edges: Dict[str, List[Tuple[str, float]]] = {}
+        incoming_edges_by_target: Dict[str, List[Tuple[str, float, int]]] = {}
         n_edges: Dict[str, int] = {}
         for e in edges:
-            v = e["target_node_id"]
-            u = e["source_node_id"]
-            w = float(e["weight"]) * EPISTEMIC_FACTOR.get(e["epistemic_tag"], 0.6)
+            v = str(e["target_node_id"])
+            u = str(e["source_node_id"])
+            pol = 1 if int(e["polarity"]) > 0 else -1
+            w = _effective_edge_weight(
+                weight=float(e["weight"]),
+                epistemic_tag=str(e["epistemic_tag"]),
+                relation=str(e["relation"]),
+                sample_n=int(e["sample_n"] or 0),
+                counter_hypothesis=str(e["counter_hypothesis"] or ""),
+            )
             n_edges[v] = n_edges.get(v, 0) + 1
-            if int(e["polarity"]) > 0:
+            incoming_edges_by_target.setdefault(v, []).append((u, w, pol))
+            if pol > 0:
                 in_pos[v] = in_pos.get(v, 0.0) + w
-                incoming_pos_edges.setdefault(v, []).append((u, w))
             else:
                 in_neg[v] = in_neg.get(v, 0.0) + w
 
+        # Precompute 1-hop net signal and 2-hop flow for every node in the graph
+        net_1hop_map: Dict[str, float] = {}
+        all_touched_nodes = set(in_pos.keys()) | set(in_neg.keys()) | set(incoming_edges_by_target.keys())
+        for nid in all_touched_nodes:
+            net_1hop_map[nid] = in_pos.get(nid, 0.0) - 0.85 * in_neg.get(nid, 0.0)
+
+        two_hop_map: Dict[str, float] = {}
+        for v, inc_list in incoming_edges_by_target.items():
+            two_hop_map[v] = 0.50 * sum(
+                pol_uv * w_uv * math.tanh(0.60 * net_1hop_map.get(u, 0.0))
+                for u, w_uv, pol_uv in inc_list
+                if abs(net_1hop_map.get(u, 0.0)) > 1e-9
+            )
+
         support: Dict[str, Dict[str, Any]] = {
-            "__meta__": {"has_shot_block_duel": has_shot_block_duel, "total_edges": len(edges)}
+            "__meta__": {
+                "has_shot_block_duel": has_shot_block_duel,
+                "total_edges": len(edges),
+                "tactical_traps": tactical_traps,
+            }
         }
         for v, count in n_edges.items():
             pos = in_pos.get(v, 0.0)
             neg = in_neg.get(v, 0.0)
-            two_hop = 0.5 * sum(w * min(1.0, in_pos.get(u, 0.0) / 2.0) for u, w in incoming_pos_edges.get(v, []))
-            raw = pos + two_hop - neg
+            two_hop = two_hop_map.get(v, 0.0)
+            three_hop = 0.25 * sum(
+                pol_uv * w_uv * math.tanh(0.50 * two_hop_map.get(u, 0.0))
+                for u, w_uv, pol_uv in incoming_edges_by_target.get(v, [])
+                if abs(two_hop_map.get(u, 0.0)) > 1e-9
+            )
+            raw = pos + two_hop + three_hop - neg
             if raw >= 0.0:
                 g_sup = min(0.98, max(0.05, 0.55 + 0.43 * math.tanh(0.85 * raw)))
             else:
@@ -725,6 +990,7 @@ class PonyHypergraphDB:
                 "direct_pos": round(pos, 4),
                 "direct_neg": round(neg, 4),
                 "two_hop_flow": round(two_hop, 4),
+                "three_hop_flow": round(three_hop, 4),
                 "raw_signal": round(raw, 4),
                 "n_edges": count,
             }
@@ -739,6 +1005,8 @@ class PonyHypergraphDB:
     ) -> Dict[str, int]:
         """
         Exports the run's causal hypergraph in Graphify-Labs/graphify node-link format in a single DB query.
+        Assigns deterministic 5-cluster tactical communities (`community`, `community_name`) on nodes and
+        `confidence_score` on links for full `graphify-mcp` parity (`get_community`, `graph_stats`, `surprises`).
         Writes to `out_path` and any `extra_out_paths`.
         """
         with self._connect() as conn:
@@ -747,7 +1015,7 @@ class PonyHypergraphDB:
                 (fixture_id,),
             ).fetchall()
             edges = conn.execute(
-                "SELECT source_node_id, target_node_id, relation, weight, polarity, epistemic_tag, mechanism_why, counter_hypothesis FROM causal_edges WHERE fixture_id = ? AND run_id = ?",
+                "SELECT source_node_id, target_node_id, relation, weight, polarity, epistemic_tag, mechanism_why, counter_hypothesis, sample_n FROM causal_edges WHERE fixture_id = ? AND run_id = ?",
                 (fixture_id, run_id),
             ).fetchall()
 
@@ -784,25 +1052,51 @@ class PonyHypergraphDB:
                         }
                     )
             conf = e["epistemic_tag"] if e["epistemic_tag"] in ("EXTRACTED", "INFERRED", "AMBIGUOUS") else "INFERRED"
+            conf_score = round(
+                min(
+                    1.0,
+                    max(
+                        0.10,
+                        _effective_edge_weight(
+                            weight=1.0,
+                            epistemic_tag=str(e["epistemic_tag"]),
+                            relation=str(e["relation"]),
+                            sample_n=int(e["sample_n"] or 0),
+                            counter_hypothesis=str(e["counter_hypothesis"] or ""),
+                        ),
+                    ),
+                ),
+                3,
+            )
             g_links.append(
                 {
                     "source": e["source_node_id"],
                     "target": e["target_node_id"],
                     "relation": e["relation"],
                     "confidence": conf,
+                    "confidence_score": conf_score,
                     "source_file": f"runs/{run_id}/input_bundle.json",
                     "weight": float(e["weight"]),
                     "polarity": int(e["polarity"]),
                     "rationale": e["mechanism_why"],
                     "counter_hypothesis": e["counter_hypothesis"] or "",
+                    "sample_n": int(e["sample_n"] or 0),
                 }
             )
-        payload = {"directed": True, "multigraph": False, "graph": {"fixture_id": fixture_id, "run_id": run_id}, "nodes": g_nodes, "links": g_links}
+        _assign_tactical_communities(g_nodes, g_links, fixture_id=fixture_id)
+        communities_count = len({n.get("community") for n in g_nodes if n.get("community") is not None})
+        payload = {
+            "directed": True,
+            "multigraph": False,
+            "graph": {"fixture_id": fixture_id, "run_id": run_id, "communities_count": communities_count},
+            "nodes": g_nodes,
+            "links": g_links,
+        }
         serialized = json.dumps(payload, indent=2, ensure_ascii=False)
         for p in [Path(out_path)] + [Path(x) for x in (extra_out_paths or [])]:
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(serialized, encoding="utf-8")
-        return {"nodes": len(g_nodes), "links": len(g_links)}
+        return {"nodes": len(g_nodes), "links": len(g_links), "communities": communities_count}
 
     def explain_node(self, fixture_id: str, node_id: str, run_id: Optional[str] = None) -> Dict[str, Any]:
         """Returns node metadata plus all incoming and outgoing causal edges."""

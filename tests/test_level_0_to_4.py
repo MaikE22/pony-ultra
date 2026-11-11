@@ -523,6 +523,130 @@ class TestPonyUltraEngineV31(unittest.TestCase):
         self.assertGreaterEqual(batch_info["scores_count"], 13)
         self.assertIn("resourceSpans", batch_info["otlp_payload"])
 
+    def test_level_13_v35_swarm_upgrades(self) -> None:
+        from pony_engine.instinct_dream import compute_brier_and_logloss
+        from pony_engine.langfuse_bridge import build_run_ingestion_batch
+        from pony_engine.simulator_ft90 import apply_causal_graph_to_params
+        from scripts.pony_mcp_server import validate_bundle_dict
+
+        # 0. Phase 0-4 upgrades: Temporal-Core UNSPECIFIED & POST_KICKOFF_AUDIT + 40-market NOT_OFFERED_VERIFIED
+        t_unspec = compute_temporal_context("2026-11-10T12:00:00Z", "UNSPECIFIED")
+        self.assertEqual(t_unspec["temporal_regime"], "STANDARD_PRE_MATCH")
+        self.assertEqual(t_unspec["recommended_xi_uncertainty_floor"], 0.065)
+
+        t_post = compute_temporal_context("2026-11-10T16:00:00Z", "2026-11-10T14:00:00Z")
+        self.assertEqual(t_post["temporal_regime"], "POST_KICKOFF_AUDIT")
+        self.assertTrue(t_post.get("temporal_leakage_warning", False))
+
+        inv_40 = build_default_40_inventory_status(
+            [{"selection_key": "mkt_32_placeholder", "category_id": "32", "offer_status": "NOT_OFFERED_VERIFIED"}],
+            verified_not_offered_categories=["33"],
+        )
+        cat_32 = next(x for x in inv_40 if x["category_id"] == "32")
+        cat_33 = next(x for x in inv_40 if x["category_id"] == "33")
+        self.assertEqual(cat_32["lines_count"], 0)
+        self.assertEqual(cat_32["offer_status"], "NOT_OFFERED_VERIFIED")
+        self.assertEqual(cat_33["lines_count"], 0)
+        self.assertEqual(cat_33["offer_status"], "NOT_OFFERED_VERIFIED")
+
+        # 1. Validate bundle monotonic odds check, epistemic_extracted_ratio, and 5-pillar deep dive
+        bad_monotonic_bundle = {
+            "fixture_id": "fix_mono",
+            "home_params": {"name": "HomeFC", "expected_xg": 1.6, "sample_n": 8, "rest_days": 5},
+            "away_params": {"name": "AwayFC", "expected_xg": 1.1, "sample_n": 8, "rest_days": 4},
+            "nodes": [
+                {"node_id": "N_REF", "node_type": "CONTEXT_REFEREE", "label": "Referee strict", "epistemic_tag": "EXTRACTED"},
+                {"node_id": "N_TAC", "node_type": "TACTICAL", "label": "High press", "epistemic_tag": "INFERRED"},
+            ],
+            "causal_edges": [
+                {"source": "N_REF", "target": "mkt_11_o11", "relation": "caused", "why": "Direct", "epistemic_tag": "EXTRACTED"}
+            ],
+            "offers": [
+                {"selection_key": "mkt_11_o11", "category_id": "11", "direction": "over", "line": 11.5, "target": "home", "odds_decimal": 1.85, "settlement_period": "FT_90"},
+                {"selection_key": "mkt_14_o13", "category_id": "14", "direction": "over", "line": 13.5, "target": "home", "odds_decimal": 1.65, "settlement_period": "FT_90"},
+            ],
+        }
+        v_res = validate_bundle_dict(bad_monotonic_bundle)
+        self.assertFalse(v_res["valid"])
+        self.assertTrue(any("Non-monotonic OVER odds" in e for e in v_res["errors"]))
+        self.assertAlmostEqual(v_res["epistemic_extracted_ratio"], 2 / 3, places=3)
+        self.assertIn("deep_dive_5_pillars", v_res)
+        self.assertTrue(v_res["deep_dive_5_pillars"]["coach_sample_ok"])
+        self.assertTrue(v_res["deep_dive_5_pillars"]["xg_block_ok"])
+
+        # 2. Verify Pareto 4D z-normalization, pareto_dominance_depth, 3-way POPCNT portfolio stats, and coupled collinearity guard
+        home = TeamParams(
+            name="Tecnico",
+            expected_goals=1.55,
+            expected_xg=1.50,
+            expected_shots=14.5,
+            expected_corners=5.8,
+            player_profiles=[{"player": "Delgado", "share": 0.48, "sot_rate": 0.40}],
+        )
+        away = TeamParams(name="Manta", expected_goals=0.95, expected_xg=0.98, expected_shots=9.2, expected_corners=3.8)
+        sim = simulate_fixture_ft90(home, away, n_sims=1200, seed=42)
+        offers = [
+            {"selection_key": "c_home_o4.5", "category_id": "08", "direction": "over", "line": 4.5, "target": "home", "odds_decimal": 1.62, "settlement_period": "FT_90", "tactical_support_score": 0.88},
+            {"selection_key": "sh_home_o11.5", "category_id": "14", "direction": "over", "line": 11.5, "target": "home", "odds_decimal": 1.68, "settlement_period": "FT_90", "tactical_support_score": 0.87},
+            {"selection_key": "sh_delgado_o2.5", "category_id": "17", "direction": "over", "line": 2.5, "target": "Delgado", "odds_decimal": 1.72, "settlement_period": "FT_90", "tactical_support_score": 0.86, "dnp_rule_verified": True},
+            {"selection_key": "cards_tot_u4.5", "category_id": "09", "direction": "under", "line": 4.5, "target": "match", "odds_decimal": 1.60, "settlement_period": "FT_90", "tactical_support_score": 0.85},
+        ]
+        eval_map = {o["selection_key"]: evaluate_offer_on_simulations(o, sim, home, away) for o in offers}
+        elig, _ = evaluate_universal_eligibility(offers, eval_map, {})
+        sel_res = generate_comparisons_and_select_top3(elig, min_robustness_threshold=0.45)
+
+        self.assertIn("portfolio_metrics", sel_res)
+        pm = sel_res["portfolio_metrics"]
+        self.assertGreater(pm["top3_joint_hit_prob"], 0.0)
+        self.assertGreaterEqual(pm["top3_at_least_2_prob"], pm["top3_joint_hit_prob"])
+        self.assertGreater(pm["portfolio_entropy_efficiency"], 0.0)
+        self.assertGreater(pm["pareto_dominance_depth"], 0.0)
+        for d in sel_res["dependency_matrix"]:
+            if "phi_correlation" in d:
+                self.assertLessEqual(abs(d["phi_correlation"]), 0.45)
+                self.assertLessEqual(d["correlation_lift"], 1.35)
+
+        # 3. Verify Brier Skill Score (BSS), ECE, and Langfuse v4 new portfolio & Grill-Me scores
+        cal = compute_brier_and_logloss([
+            {"probability": 0.80, "actual_outcome": 1.0},
+            {"probability": 0.75, "actual_outcome": 1.0},
+            {"probability": 0.70, "actual_outcome": 0.75},
+        ])
+        self.assertIn("brier_skill_score", cal)
+        self.assertIn("ece", cal)
+        self.assertGreater(cal["brier_skill_score"], 0.50)
+
+        lf_batch = build_run_ingestion_batch(
+            {
+                "run_id": "run_test_v35",
+                "fixture_id": "fix_tecnico_vs_manta",
+                "n_sims": 1200,
+                "invariants_ok": True,
+                "shrunk_lambda_home": 1.5,
+                "shrunk_lambda_away": 0.95,
+                "dixon_coles_rho": -0.07,
+                "receipt_sha256": "abcdef1234567890",
+                "selection_status": sel_res["status"],
+                "selected_picks": sel_res["selected_picks"],
+                "pareto_frontier_top8": sel_res["pareto_frontier_top8"],
+                "dependency_matrix": sel_res["dependency_matrix"],
+                "portfolio_metrics": sel_res["portfolio_metrics"],
+                "coverage_certificate": sel_res["coverage_certificate"],
+                "god_nodes": [],
+                "sheaf_contradictions": [],
+            },
+            bundle=bad_monotonic_bundle,
+        )
+        score_names = {s["body"]["name"] for s in lf_batch["batch"]}
+        for expected_score in (
+            "top3_joint_hit_prob",
+            "top3_portfolio_entropy",
+            "pareto_dominance_depth",
+            "epistemic_extracted_ratio",
+            "red_judge_verdict_score",
+        ):
+            self.assertIn(expected_score, score_names)
+
 
 if __name__ == "__main__":
     unittest.main()

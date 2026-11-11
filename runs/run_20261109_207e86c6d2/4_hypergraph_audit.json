@@ -45,109 +45,121 @@
       "god_node_score": 3.58
     },
     {
-      "node_id": "cat_14_shots_alt_home_over_11.5",
-      "node_type": "market_target",
-      "label": "Remates Alternativos Mushuc Runa - Más de 11.5",
-      "epistemic_tag": "CALCULATED",
+      "node_id": "N_PLAYER_CARRILLO_TARGET",
+      "node_type": "player_profile",
+      "label": "Ronie Carrillo (Mushuc Runa): referencia de área con 23% de cuota rematadora",
+      "epistemic_tag": "EXTRACTED",
       "degree": 1,
-      "excitatory_mass": 0.96,
+      "excitatory_mass": 0.92,
       "inhibitory_mass": 0.0,
-      "flow_bridge_score": 0.73,
-      "god_node_score": 1.868
+      "flow_bridge_score": 0.71,
+      "god_node_score": 1.836
     }
   ],
   "sheaf_contradictions": [],
   "market_graph_support": {
     "__meta__": {
       "has_shot_block_duel": false,
-      "total_edges": 11
+      "total_edges": 11,
+      "tactical_traps": []
     },
     "cat_11_shots_home_over_13.5": {
-      "graph_support": 0.8373,
-      "direct_pos": 0.95,
+      "graph_support": 0.8449,
+      "direct_pos": 0.988,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.95,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.988,
       "n_edges": 1
     },
     "cat_14_shots_alt_home_over_11.5": {
-      "graph_support": 0.8393,
-      "direct_pos": 0.96,
+      "graph_support": 0.8469,
+      "direct_pos": 0.9984,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.96,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.9984,
       "n_edges": 1
     },
     "cat_08_corners_home_over_5.5": {
-      "graph_support": 0.8312,
-      "direct_pos": 0.92,
+      "graph_support": 0.8387,
+      "direct_pos": 0.9568,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.92,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.9568,
       "n_edges": 1
     },
     "cat_08_corners_home_over_4.5": {
-      "graph_support": 0.8373,
-      "direct_pos": 0.95,
+      "graph_support": 0.8449,
+      "direct_pos": 0.988,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.95,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.988,
       "n_edges": 1
     },
     "cat_12_shots_away_under_9.5": {
-      "graph_support": 0.8332,
-      "direct_pos": 0.93,
+      "graph_support": 0.8408,
+      "direct_pos": 0.9672,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.93,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.9672,
       "n_edges": 1
     },
     "cat_19_sot_away_under_3.5": {
-      "graph_support": 0.8312,
-      "direct_pos": 0.92,
+      "graph_support": 0.8387,
+      "direct_pos": 0.9568,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.92,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.9568,
       "n_edges": 1
     },
     "cat_17_shots_carrillo_over_2.5": {
-      "graph_support": 0.8312,
-      "direct_pos": 0.92,
+      "graph_support": 0.8387,
+      "direct_pos": 0.9568,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.92,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.9568,
       "n_edges": 1
     },
     "cat_17_shots_gracia_over_1.5": {
-      "graph_support": 0.8269,
-      "direct_pos": 0.9,
+      "graph_support": 0.8345,
+      "direct_pos": 0.936,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.9,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.936,
       "n_edges": 1
     },
     "cat_01_1x2_home": {
-      "graph_support": 0.8291,
-      "direct_pos": 0.91,
+      "graph_support": 0.7647,
+      "direct_pos": 0.6451,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.91,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.6451,
       "n_edges": 1
     },
     "cat_02_double_chance_1x": {
-      "graph_support": 0.8373,
-      "direct_pos": 0.95,
+      "graph_support": 0.7724,
+      "direct_pos": 0.6735,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.95,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.6735,
       "n_edges": 1
     },
     "cat_25_saves_heras_over_3.5": {
-      "graph_support": 0.8291,
-      "direct_pos": 0.91,
+      "graph_support": 0.8366,
+      "direct_pos": 0.9464,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.91,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.9464,
       "n_edges": 1
     }
   },
@@ -162,6 +174,7 @@
   },
   "graphify_export": {
     "nodes": 18,
-    "links": 11
+    "links": 11,
+    "communities": 5
   }
 }

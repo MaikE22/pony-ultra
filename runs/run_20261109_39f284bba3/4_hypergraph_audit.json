@@ -45,23 +45,23 @@
       "god_node_score": 4.972
     },
     {
-      "node_id": "mkt_16_shots_total_alt_over_24.5",
-      "node_type": "MARKET",
-      "label": "Remates Alternativos Totales - Más de 24.5",
-      "epistemic_tag": "CALCULATED",
+      "node_id": "N_ORBAN_LUKEBA_SHOT_BLOCK",
+      "node_type": "TACTICAL_DUEL",
+      "label": "Bloqueo frontal de Willi Orbán y Castello Lukeba ante disparos lejanos de El Mala (desvío a córner en vez de SOT)",
+      "epistemic_tag": "EXTRACTED",
       "degree": 2,
-      "excitatory_mass": 1.85,
-      "inhibitory_mass": 0.0,
-      "flow_bridge_score": 1.175,
-      "god_node_score": 3.58
+      "excitatory_mass": 0.85,
+      "inhibitory_mass": 0.72,
+      "flow_bridge_score": 1.035,
+      "god_node_score": 3.356
     }
   ],
   "sheaf_contradictions": [
     {
       "target_node_id": "mkt_24_player_sot_elmala_over_0.5",
-      "frustration_score": 0.4898,
-      "excitatory_weight": 0.75,
-      "inhibitory_weight": 0.72,
+      "frustration_score": 0.4783,
+      "excitatory_weight": 0.663,
+      "inhibitory_weight": 0.723,
       "supporting_mechanisms": [
         "Alto volumen de remate bruto (4.00 tiros/p)."
       ],
@@ -72,9 +72,9 @@
     },
     {
       "target_node_id": "mkt_01_1x2_away",
-      "frustration_score": 0.4699,
-      "excitatory_weight": 0.78,
-      "inhibitory_weight": 0.88,
+      "frustration_score": 0.466,
+      "excitatory_weight": 0.703,
+      "inhibitory_weight": 0.805,
       "supporting_mechanisms": [
         "RB Leipzig marcha 3º/4º con 18 pts y 27 goles a favor en 9 PJ (3.00 GF/p) frente al 15º clasificado."
       ],
@@ -85,9 +85,9 @@
     },
     {
       "target_node_id": "mkt_17_player_shots_baumgartner_over_2.5",
-      "frustration_score": 0.414,
-      "excitatory_weight": 0.65,
-      "inhibitory_weight": 0.92,
+      "frustration_score": 0.3126,
+      "excitatory_weight": 0.428,
+      "inhibitory_weight": 0.942,
       "supporting_mechanisms": [
         "Baumgartner anotó doblete en el último H2H en Colonia (08/02/2026)."
       ],
@@ -100,78 +100,88 @@
   "market_graph_support": {
     "__meta__": {
       "has_shot_block_duel": true,
-      "total_edges": 16
+      "total_edges": 16,
+      "tactical_traps": []
     },
     "N_PLAYER_EL_MALA": {
-      "graph_support": 0.8353,
-      "direct_pos": 0.94,
+      "graph_support": 0.8398,
+      "direct_pos": 0.9624,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.94,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.9624,
       "n_edges": 1
     },
     "mkt_17_player_shots_elmala_over_2.5": {
-      "graph_support": 0.877,
-      "direct_pos": 0.95,
+      "graph_support": 0.8848,
+      "direct_pos": 0.9727,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.2232,
-      "raw_signal": 1.1732,
+      "two_hop_flow": 0.2533,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.226,
       "n_edges": 1
     },
     "mkt_16_shots_total_alt_over_24.5": {
-      "graph_support": 0.9625,
-      "direct_pos": 1.85,
+      "graph_support": 0.9649,
+      "direct_pos": 1.8942,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.4278,
-      "raw_signal": 2.2778,
+      "two_hop_flow": 0.4747,
+      "three_hop_flow": 0.0,
+      "raw_signal": 2.3689,
       "n_edges": 2
     },
     "N_PLAYER_NUSA": {
-      "graph_support": 0.8291,
-      "direct_pos": 0.91,
+      "graph_support": 0.8217,
+      "direct_pos": 0.8758,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.91,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.8758,
       "n_edges": 1
     },
     "N_TACTIC_WIDE_FUNNEL_CORNERS": {
-      "graph_support": 0.9754,
-      "direct_pos": 2.67,
+      "graph_support": 0.9752,
+      "direct_pos": 2.625,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.4093,
-      "raw_signal": 3.0793,
+      "two_hop_flow": 0.427,
+      "three_hop_flow": 0.0,
+      "raw_signal": 3.052,
       "n_edges": 3
     },
     "mkt_07_corners_over_9.5": {
-      "graph_support": 0.9615,
-      "direct_pos": 1.78,
+      "graph_support": 0.9614,
+      "direct_pos": 1.755,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.465,
-      "raw_signal": 2.245,
+      "two_hop_flow": 0.437,
+      "three_hop_flow": 0.0501,
+      "raw_signal": 2.242,
       "n_edges": 2
     },
     "mkt_24_player_sot_elmala_over_0.5": {
-      "graph_support": 0.6246,
-      "direct_pos": 0.75,
-      "direct_neg": 0.72,
-      "two_hop_flow": 0.1762,
-      "raw_signal": 0.2063,
+      "graph_support": 0.591,
+      "direct_pos": 0.6631,
+      "direct_neg": 0.7234,
+      "two_hop_flow": 0.1727,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.1124,
       "n_edges": 2
     },
     "mkt_01_1x2_away": {
-      "graph_support": 0.4903,
-      "direct_pos": 0.78,
-      "direct_neg": 0.88,
+      "graph_support": 0.4889,
+      "direct_pos": 0.7028,
+      "direct_neg": 0.8052,
       "two_hop_flow": 0.0,
-      "raw_signal": -0.1,
+      "three_hop_flow": 0.0,
+      "raw_signal": -0.1025,
       "n_edges": 2
     },
     "mkt_17_player_shots_baumgartner_over_2.5": {
-      "graph_support": 0.4032,
-      "direct_pos": 0.65,
-      "direct_neg": 0.92,
+      "graph_support": 0.3047,
+      "direct_pos": 0.4283,
+      "direct_neg": 0.942,
       "two_hop_flow": 0.0,
-      "raw_signal": -0.27,
+      "three_hop_flow": 0.0,
+      "raw_signal": -0.5137,
       "n_edges": 2
     }
   },
@@ -186,6 +196,7 @@
   },
   "graphify_export": {
     "nodes": 15,
-    "links": 16
+    "links": 16,
+    "communities": 5
   }
 }

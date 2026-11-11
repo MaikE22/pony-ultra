@@ -5,6 +5,7 @@ Supervivencia Empírica al Estrés (H5), Margen Estructural (z_buffer / tail_saf
 """
 import math
 import random
+import re
 import unicodedata
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
@@ -41,6 +42,13 @@ class TeamParams:
     league_prior_goals: float = 1.40
     shrinkage_k: float = 3.0
     referee_discipline_multiplier: float = 1.0
+    # Optional tactical & calendar context metrics (v3.5)
+    rest_days: Optional[float] = None
+    matches_21d: Optional[int] = None
+    ppda: Optional[float] = None
+    field_tilt: Optional[float] = None
+    set_piece_xg_share: Optional[float] = None
+    gk_save_rate: Optional[float] = None
     # Top players share of team shots: list of {"player": name, "share": float, "sot_rate": float, "starter_confirmed": bool, "expected_minutes": int}
     player_profiles: List[Dict[str, Any]] = field(default_factory=list)
 
@@ -53,6 +61,18 @@ class TeamParams:
         self.opponent_block_rate = min(0.60, max(0.0, float(self.opponent_block_rate)))
         self.xi_uncertainty = min(0.40, max(0.0, float(self.xi_uncertainty)))
         self.sample_n = max(1, int(self.sample_n))
+        if self.rest_days is not None:
+            self.rest_days = max(0.0, float(self.rest_days))
+        if self.matches_21d is not None:
+            self.matches_21d = max(0, int(self.matches_21d))
+        if self.ppda is not None:
+            self.ppda = min(30.0, max(3.0, float(self.ppda)))
+        if self.field_tilt is not None:
+            self.field_tilt = min(0.90, max(0.10, float(self.field_tilt)))
+        if self.set_piece_xg_share is not None:
+            self.set_piece_xg_share = min(0.75, max(0.0, float(self.set_piece_xg_share)))
+        if self.gk_save_rate is not None:
+            self.gk_save_rate = min(0.92, max(0.40, float(self.gk_save_rate)))
 
 
 TEAM_PARAM_FIELDS = set(TeamParams.__dataclass_fields__.keys())
@@ -73,14 +93,18 @@ def apply_causal_graph_to_params(
     active_instincts: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """
-    Pre-Simulation Graph -> Parameter Modulation Bridge (v3.4):
+    Pre-Simulation Graph -> Parameter Modulation Bridge (v3.5):
     Reads tactical/context nodes and causal edges from the Hypergraph and applies bounded,
     auditable adjustments to `home` and `away` TeamParams before running the 5,000 simulations.
     Includes:
-    - Single-lock anti-double-counting per team for `opponent_block_rate` (excludes referee/env nodes)
+    - Single-lock anti-double-counting per team for `opponent_block_rate` (excludes referee/env/corner nodes)
     - NFKD Unicode normalization (`Delfín` == `DELFIN`, `Atlético` == `ATLETICO`)
-    - High-altitude (>2000m) aerodynamic shot boost + hypoxic visitor decay
+    - Wide funnel / corner mechanism -> corners + throw-ins boost
+    - High-altitude (>2000m) aerodynamic shot/goal-kick boost + hypoxic visitor decay
     - Extreme heat/humidity (>30C) tempo/pass compression + foul friction boost
+    - Referee rigor/lenience -> discipline multiplier & expected cards
+    - High-press / PPDA / Derby friction -> expected tackles & fouls
+    - Structured calendar rest/congestion (`rest_days <= 3` or `matches_21d >= 5`) fallback
     """
     modulations: List[str] = []
     inst_map = {i["pattern_key"]: float(i.get("confidence", 0.8)) for i in (active_instincts or [])}
@@ -92,12 +116,30 @@ def apply_causal_graph_to_params(
     away_u = _norm_ascii(away.name)
     home_toks = [t for t in home_u.replace("_", " ").split() if len(t) >= 4]
     away_toks = [t for t in away_u.replace("_", " ").split() if len(t) >= 4]
+    # Strip tokens shared by both team names (e.g. "WOMEN", "FEMENINO") and generic club words:
+    # a shared token makes every node look like it belongs to both sides (Inter Women vs Man City Women bug).
+    _generic_toks = {"WOMEN", "FEMENINO", "FEMININE", "FEMININO", "LADIES", "FEMMINILE", "FRAUEN", "FEMENIL", "CLUB", "UNITED"}
+    _shared_toks = set(home_toks) & set(away_toks)
+    home_toks = [t for t in home_toks if t not in _shared_toks and t not in _generic_toks] or home_toks
+    away_toks = [t for t in away_toks if t not in _shared_toks and t not in _generic_toks] or away_toks
+
+    def _first_team_mention(text_u: str) -> str:
+        """Return 'home'/'away'/'' by earliest team-token mention in text (owner of the node)."""
+        pos_h = min([text_u.find(t) for t in home_toks if t in text_u] or [10 ** 9])
+        pos_a = min([text_u.find(t) for t in away_toks if t in text_u] or [10 ** 9])
+        if pos_h == pos_a == 10 ** 9:
+            return ""
+        return "home" if pos_h < pos_a else "away"
 
     applied_block_for_home_shots = False
     applied_block_for_away_shots = False
     applied_corner_funnel = False
     applied_altitude = False
     applied_heat = False
+    applied_referee = False
+    applied_press_duel = False
+    applied_fatigue_home = False
+    applied_fatigue_away = False
 
     for n in nodes:
         nid = _norm_ascii(n.get("node_id", ""))
@@ -105,10 +147,14 @@ def apply_causal_graph_to_params(
         label = str(n.get("label", ""))
         label_u = _norm_ascii(label)
 
-        is_ref_or_env = ("REFEREE" in ntype or "REFEREE" in nid or "ENVIRONMENTAL" in ntype or "ARBITR" in label_u)
+        is_ref = ("REFEREE" in ntype or "REFEREE" in nid or "REF_" in nid or "ARBITR" in label_u)
+        is_env = ("ENVIRONMENTAL" in ntype)
+        is_ref_or_env = is_ref or is_env
+        is_corner_or_wide = ("CORNER" in nid or "WIDE" in nid)
 
-        # 1. Shot-blocking tactical/duel node (single-lock per team, excludes referee/env nodes)
-        if not is_ref_or_env and (
+        # 1. Shot-blocking tactical/duel node (single-lock per team, excludes referee/env/corner nodes)
+        matched_block_branch = False
+        if not is_ref_or_env and not is_corner_or_wide and (
             "SHOT_BLOCK" in nid
             or "LOW_BLOCK" in nid
             or "CENTRAL_BLOCK" in nid
@@ -118,8 +164,9 @@ def apply_causal_graph_to_params(
             or "BLOQUE BAJO" in label_u
             or "BLOQUEO" in label_u
         ):
+            matched_block_branch = True
             delta_b = min(0.055, round(0.06 * block_inst_conf, 4))
-            if "BILATERAL" in nid:
+            if "BILATERAL" in nid or "BILATERAL" in label_u or "AMBOS BLOQUES" in label_u:
                 if not applied_block_for_home_shots:
                     old_bh = home.opponent_block_rate
                     home.opponent_block_rate = min(0.42, round(home.opponent_block_rate + 0.75 * delta_b, 4))
@@ -135,8 +182,9 @@ def apply_causal_graph_to_params(
                         f"Graph node '{n.get('node_id')}' (bilateral) -> away.opponent_block_rate {old_ba} -> {away.opponent_block_rate}"
                     )
             else:
+                _owner = _first_team_mention(nid.replace("_", " ")) or _first_team_mention(label_u)
                 mentions_home_def = ("HOME" in nid and "AWAY" not in nid) or (
-                    any(t in label_u for t in home_toks) and not any(t in label_u for t in away_toks) and "VISITANTE" not in label_u
+                    _owner == "home" and "VISITANTE" not in label_u
                 )
                 if mentions_home_def and not any(tok in label_u for tok in ("ORBAN", "LUKEBA")):
                     if not applied_block_for_away_shots:
@@ -155,11 +203,13 @@ def apply_causal_graph_to_params(
                             f"Graph node '{n.get('node_id')}' -> home.opponent_block_rate {old_b} -> {home.opponent_block_rate}"
                         )
 
-        # 2. Wide funnel / high corner mechanism node (single-lock per match)
+        # 2. Wide funnel / high corner & touchline throw-in mechanism node (single-lock per match)
         if not applied_corner_funnel and ("CORNER" in nid or "WIDE_FUNNEL" in nid) and ntype in ("TACTICAL_MECHANISM", "TACTICAL"):
             old_ch, old_ca = home.expected_corners, away.expected_corners
             home.expected_corners = round(home.expected_corners * 1.03, 3)
             away.expected_corners = round(away.expected_corners * 1.03, 3)
+            home.expected_throw_ins = round(home.expected_throw_ins * 1.025, 3)
+            away.expected_throw_ins = round(away.expected_throw_ins * 1.025, 3)
             applied_corner_funnel = True
             modulations.append(
                 f"Graph node '{n.get('node_id')}' -> corners boost ({old_ch},{old_ca}) -> ({home.expected_corners},{away.expected_corners})"
@@ -179,6 +229,7 @@ def apply_causal_graph_to_params(
                 away.expected_goals = round(max(0.4, away.expected_goals * (1.0 - penalty)), 4)
                 away.xi_uncertainty = round(min(0.35, away.xi_uncertainty + 0.015), 4)
                 home.trailing_volume_boost = round(min(1.40, home.trailing_volume_boost + 0.02), 4)
+                applied_fatigue_away = True
                 modulations.append(
                     f"Graph node '{n.get('node_id')}' (inst_04_multicomp_rest) -> away.expected_goals {old_g} -> {away.expected_goals}, away.xi_uncertainty={away.xi_uncertainty}"
                 )
@@ -186,15 +237,18 @@ def apply_causal_graph_to_params(
                 old_g = home.expected_goals
                 home.expected_goals = round(max(0.4, home.expected_goals * (1.0 - penalty)), 4)
                 home.xi_uncertainty = round(min(0.35, home.xi_uncertainty + 0.015), 4)
+                applied_fatigue_home = True
                 modulations.append(
                     f"Graph node '{n.get('node_id')}' -> home.expected_goals {old_g} -> {home.expected_goals}"
                 )
 
-        # 4. High Altitude (>=2000 msnm) aerodynamic shot boost + visitor hypoxic decay
+        # 4. High Altitude (>=2000 msnm) aerodynamic shot/goal-kick boost + visitor hypoxic decay
         if not applied_altitude and ("ALTITUDE" in nid or "MSNM" in label_u or "ALTURA" in label_u):
             old_sh, old_sa = home.expected_shots, away.expected_shots
             home.expected_shots = round(home.expected_shots * 1.03, 3)
             away.expected_shots = round(away.expected_shots * 1.02, 3)
+            home.expected_goal_kicks = round(home.expected_goal_kicks * 1.02, 3)
+            away.expected_goal_kicks = round(away.expected_goal_kicks * 1.025, 3)
             applied_altitude = True
             if "PARITY" not in nid and "GUARNE" not in label_u and "PARIDAD" not in label_u:
                 old_ga = away.expected_goals
@@ -209,7 +263,13 @@ def apply_causal_graph_to_params(
                 )
 
         # 5. Extreme Heat / Humidity (>30C / tropical thermal friction)
-        if not applied_heat and ("HEAT" in nid or "HUMIDITY" in nid or "BOCHORNO" in label_u or "HUMEDAD" in label_u):
+        _temp_m = re.search(r"(-?\d{1,2}(?:[.,]\d)?)\s*(?:DEG|GRADOS)?\s*C\b", label_u)
+        _temp_c = float(_temp_m.group(1).replace(",", ".")) if _temp_m else None
+        _heat_kw = ("HEAT" in nid or "BOCHORNO" in label_u)
+        _humid_kw = ("HUMIDITY" in nid or "HUMEDAD" in label_u)
+        # Thermal stress only for real heat: explicit >=28C, or heat keyword without a contradicting cool reading.
+        _is_hot = (_temp_c is not None and _temp_c >= 28.0) or (_temp_c is None and _heat_kw)
+        if not applied_heat and (_heat_kw or _humid_kw) and _is_hot:
             old_ph, old_pa = home.expected_passes, away.expected_passes
             home.expected_passes = round(home.expected_passes * 0.965, 2)
             away.expected_passes = round(away.expected_passes * 0.965, 2)
@@ -219,6 +279,67 @@ def apply_causal_graph_to_params(
             modulations.append(
                 f"Graph node '{n.get('node_id')}' (thermal_stress) -> passes ({old_ph},{old_pa})->({home.expected_passes},{away.expected_passes})"
             )
+
+        # 6. Referee discipline rigor / lenience node (single-lock per match)
+        _ref_lenient = any(k in nid or k in label_u for k in ("LENIENT", "PERMISIV", "BAJO RIGOR", "FLUIDO"))
+        if not applied_referee and is_ref:
+            if not _ref_lenient and any(k in nid or k in label_u for k in ("RIGOR", "CARDS", "FRICTION", "AMARILLAS", "TARJETAS", "ESTRICTO")):
+                old_dm = home.referee_discipline_multiplier
+                home.referee_discipline_multiplier = round(min(1.25, home.referee_discipline_multiplier * 1.05), 4)
+                away.referee_discipline_multiplier = round(min(1.25, away.referee_discipline_multiplier * 1.05), 4)
+                home.expected_cards = round(home.expected_cards * 1.04, 3)
+                away.expected_cards = round(away.expected_cards * 1.04, 3)
+                applied_referee = True
+                modulations.append(
+                    f"Graph node '{n.get('node_id')}' (referee_rigor) -> disc_mult {old_dm}->{home.referee_discipline_multiplier}"
+                )
+            elif _ref_lenient:
+                old_dm = home.referee_discipline_multiplier
+                home.referee_discipline_multiplier = round(max(0.80, home.referee_discipline_multiplier * 0.95), 4)
+                away.referee_discipline_multiplier = round(max(0.80, away.referee_discipline_multiplier * 0.95), 4)
+                home.expected_cards = round(home.expected_cards * 0.96, 3)
+                away.expected_cards = round(away.expected_cards * 0.96, 3)
+                applied_referee = True
+                modulations.append(
+                    f"Graph node '{n.get('node_id')}' (referee_lenient) -> disc_mult {old_dm}->{home.referee_discipline_multiplier}"
+                )
+
+        # 7. High-press / PPDA / Derby duel friction -> tackles & fouls boost (excludes shot-block nodes)
+        if not applied_press_duel and not is_ref_or_env and not matched_block_branch and (
+            "PRESS" in nid or "PPDA" in nid or "DERBY" in nid or "TRANSITION_SCREEN" in nid or "PPDA" in label_u
+        ):
+            old_th, old_ta = home.expected_tackles, away.expected_tackles
+            home.expected_tackles = round(home.expected_tackles * 1.035, 3)
+            away.expected_tackles = round(away.expected_tackles * 1.035, 3)
+            home.expected_fouls = round(home.expected_fouls * 1.03, 3)
+            away.expected_fouls = round(away.expected_fouls * 1.03, 3)
+            applied_press_duel = True
+            modulations.append(
+                f"Graph node '{n.get('node_id')}' (press_duel_friction) -> tackles ({old_th},{old_ta})->({home.expected_tackles},{away.expected_tackles})"
+            )
+
+    # 8. Structured rest_days <= 3 / matches_21d >= 5 congestion fallback (when not already triggered by fatigue node)
+    penalty_rest = round(0.035 * rest_inst_conf, 4)
+    if not applied_fatigue_home and (
+        (home.rest_days is not None and home.rest_days <= 3.0)
+        or (home.matches_21d is not None and home.matches_21d >= 5)
+    ):
+        old_gh = home.expected_goals
+        home.expected_goals = round(max(0.4, home.expected_goals * (1.0 - penalty_rest)), 4)
+        home.xi_uncertainty = round(min(0.35, home.xi_uncertainty + 0.015), 4)
+        modulations.append(
+            f"TeamParams 'home.calendar_21d' -> home.expected_goals {old_gh} -> {home.expected_goals}"
+        )
+    if not applied_fatigue_away and (
+        (away.rest_days is not None and away.rest_days <= 3.0)
+        or (away.matches_21d is not None and away.matches_21d >= 5)
+    ):
+        old_ga = away.expected_goals
+        away.expected_goals = round(max(0.4, away.expected_goals * (1.0 - penalty_rest)), 4)
+        away.xi_uncertainty = round(min(0.35, away.xi_uncertainty + 0.015), 4)
+        modulations.append(
+            f"TeamParams 'away.calendar_21d' -> away.expected_goals {old_ga} -> {away.expected_goals}"
+        )
 
     return {"applied_count": len(modulations), "modulations": modulations, "nodes_inspected": len(node_by_id)}
 
@@ -308,11 +429,11 @@ def simulate_fixture_ft90(
     - Bayesian shrinkage + xG blend (callumfm/dixon-coles)
     - 2-Phase Game-State Transition Kernel (H3/I5): halftime score state dynamically modulates
       both 2nd-half shots and corners (`trailing_volume_boost`)
-    - Poisson-Binomial shot -> SOT -> goal thinning (maxk92/poisson-binomial)
-    - Balanced Dixon-Coles low-score dependence (transitions equally to 0-0 and 1-1)
-    - Physical coupling of Goal Kicks to rival off-target shots not deflected to corners
-    - Physical coupling of Tackles, Throw-ins, and Passes to tempo, fouls, and game state
-    - Starter vs bench rotation sampling for `starter_confirmed: false` players
+    - Poisson-Binomial shot -> SOT -> goal thinning (maxk92/poisson-binomial) with excess shot-block SOT attenuation
+    - Balanced Dixon-Coles low-score dependence (transitions equally to 0-0 and 1-1 while preserving marginal goal means)
+    - Gamma-Poisson overdispersion on Corners & halftime-modulated Goal Kicks, plus excess shot-block corner deflections
+    - Damped tempo & close-score 2H friction on Fouls, Cards (no disc_mult^2), Tackles, Throw-ins, and Passes
+    - Starter minute/share Gamma dispersion & shot-block SOT attenuation + bench rotation sampling
     """
     rng = random.Random(seed)
     records: List[Dict[str, Any]] = []
@@ -320,17 +441,23 @@ def simulate_fixture_ft90(
     lam_goals_h = compute_shrunk_and_blended_lambda(home)
     lam_goals_a = compute_shrunk_and_blended_lambda(away)
 
-    home_expected_sot = max(0.5, home.expected_shots * home.sot_accuracy_rate)
-    away_expected_sot = max(0.5, away.expected_shots * away.sot_accuracy_rate)
+    # Excess opponent shot-blocking (>0.25) compresses effective SOT rate while keeping Total Shots intact (Instinct 01)
+    eff_sot_h = min(0.80, max(0.05, home.sot_accuracy_rate * (1.0 - 0.32 * max(0.0, home.opponent_block_rate - 0.25))))
+    eff_sot_a = min(0.80, max(0.05, away.sot_accuracy_rate * (1.0 - 0.32 * max(0.0, away.opponent_block_rate - 0.25))))
+
+    home_expected_sot = max(0.5, home.expected_shots * eff_sot_h)
+    away_expected_sot = max(0.5, away.expected_shots * eff_sot_a)
     p_goal_given_sot_home = min(0.85, max(0.05, lam_goals_h / home_expected_sot))
     p_goal_given_sot_away = min(0.85, max(0.05, lam_goals_a / away_expected_sot))
 
     defl_rate_h = min(0.55, max(0.18, 0.22 + 0.30 * home.opponent_block_rate))
     defl_rate_a = min(0.55, max(0.18, 0.22 + 0.30 * away.opponent_block_rate))
+    base_defl_h = min(0.55, max(0.18, 0.22 + 0.30 * min(0.25, home.opponent_block_rate)))
+    base_defl_a = min(0.55, max(0.18, 0.22 + 0.30 * min(0.25, away.opponent_block_rate)))
 
     p_gk_given_miss = 0.55
-    exp_miss_clear_h = home.expected_shots * (1.0 - home.sot_accuracy_rate) * (1.0 - defl_rate_h)
-    exp_miss_clear_a = away.expected_shots * (1.0 - away.sot_accuracy_rate) * (1.0 - defl_rate_a)
+    exp_miss_clear_h = home.expected_shots * (1.0 - eff_sot_h) * (1.0 - defl_rate_h)
+    exp_miss_clear_a = away.expected_shots * (1.0 - eff_sot_a) * (1.0 - defl_rate_a)
     gk_base_h = max(1.2, home.expected_goal_kicks - p_gk_given_miss * exp_miss_clear_a)
     gk_base_a = max(1.2, away.expected_goal_kicks - p_gk_given_miss * exp_miss_clear_h)
 
@@ -353,8 +480,8 @@ def simulate_fixture_ft90(
         # --- PHASE 1 (0-45') ---
         shots_h_1 = _sample_neg_binomial(home.expected_shots * alpha_1 * pace_shift, k_h1, rng)
         shots_a_1 = _sample_neg_binomial(away.expected_shots * alpha_1 * pace_shift, k_a1, rng)
-        sot_h_1 = _sample_binomial(shots_h_1, home.sot_accuracy_rate, rng)
-        sot_a_1 = _sample_binomial(shots_a_1, away.sot_accuracy_rate, rng)
+        sot_h_1 = _sample_binomial(shots_h_1, eff_sot_h, rng)
+        sot_a_1 = _sample_binomial(shots_a_1, eff_sot_a, rng)
         goals_h_1 = _sample_binomial(sot_h_1, p_goal_given_sot_home, rng)
         goals_a_1 = _sample_binomial(sot_a_1, p_goal_given_sot_away, rng)
 
@@ -373,8 +500,8 @@ def simulate_fixture_ft90(
         # --- PHASE 2 (45-90') ---
         shots_h_2 = _sample_neg_binomial(home.expected_shots * alpha_2 * pace_shift * state_vol_h, k_h2, rng)
         shots_a_2 = _sample_neg_binomial(away.expected_shots * alpha_2 * pace_shift * state_vol_a, k_a2, rng)
-        sot_h_2 = _sample_binomial(shots_h_2, home.sot_accuracy_rate, rng)
-        sot_a_2 = _sample_binomial(shots_a_2, away.sot_accuracy_rate, rng)
+        sot_h_2 = _sample_binomial(shots_h_2, eff_sot_h, rng)
+        sot_a_2 = _sample_binomial(shots_a_2, eff_sot_a, rng)
         goals_h_2 = _sample_binomial(sot_h_2, p_goal_given_sot_home, rng)
         goals_a_2 = _sample_binomial(sot_a_2, p_goal_given_sot_away, rng)
 
@@ -388,22 +515,20 @@ def simulate_fixture_ft90(
         # 3. Balanced Dixon-Coles low-score dependence coupling (preserves marginal goal means)
         if goals_h <= 1 and goals_a <= 1 and dixon_coles_rho != 0.0:
             tau = dixon_coles_tau(goals_h, goals_a, lam_goals_h, lam_goals_a, dixon_coles_rho)
-            if tau < 1.0 and rng.random() > tau:
+            if tau < 1.0 and sot_h >= 1 and sot_a >= 1 and rng.random() > tau:
                 # Transition 50% to (0, 0) and 50% to (1, 1) so global goal average is invariant
                 if rng.random() < 0.50:
                     goals_h = 0
                     goals_a = 0
                 else:
-                    if goals_h == 1 and goals_a == 0 and sot_a >= 1:
-                        goals_a = 1
-                    elif goals_h == 0 and goals_a == 1 and sot_h >= 1:
-                        goals_h = 1
+                    goals_h = 1
+                    goals_a = 1
 
         # 4. Goalkeeper Saves = Rival SOT - Rival Goals (guarantees Saves + Rival_Goals == Rival_SOT)
         saves_h = max(0, sot_a - goals_a)
         saves_a = max(0, sot_h - goals_h)
 
-        # 5. Corners & Goal Kicks (physically coupled via off-target/blocked shots)
+        # 5. Corners & Goal Kicks (physically coupled via off-target/blocked shots + Gamma-Poisson overdispersion)
         off_target_h = max(0, shots_h - sot_h)
         off_target_a = max(0, shots_a - sot_a)
         shot_corners_h = _sample_binomial(off_target_h, defl_rate_h, rng)
@@ -411,35 +536,40 @@ def simulate_fixture_ft90(
 
         corner_state_mult_h = home.trailing_volume_boost if (goals_h < goals_a or diff_1 < 0) else (0.92 if goals_h >= goals_a + 2 else 1.0)
         corner_state_mult_a = away.trailing_volume_boost if (goals_a < goals_h or diff_1 > 0) else (0.92 if goals_a >= goals_h + 2 else 1.0)
-        corner_base_h = max(0.5, (home.expected_corners * corner_state_mult_h) - defl_rate_h * (home.expected_shots * (1.0 - home.sot_accuracy_rate)))
-        corner_base_a = max(0.5, (away.expected_corners * corner_state_mult_a) - defl_rate_a * (away.expected_shots * (1.0 - away.sot_accuracy_rate)))
-        corners_h = _sample_poisson(corner_base_h, rng) + shot_corners_h
-        corners_a = _sample_poisson(corner_base_a, rng) + shot_corners_a
+        corner_base_h = max(0.5, (home.expected_corners * corner_state_mult_h) - base_defl_h * (home.expected_shots * (1.0 - home.sot_accuracy_rate)))
+        corner_base_a = max(0.5, (away.expected_corners * corner_state_mult_a) - base_defl_a * (away.expected_shots * (1.0 - away.sot_accuracy_rate)))
+        corners_h = _sample_neg_binomial(corner_base_h, 12.0, rng) + shot_corners_h
+        corners_a = _sample_neg_binomial(corner_base_a, 12.0, rng) + shot_corners_a
 
         missed_clear_h = max(0, off_target_h - shot_corners_h)
         missed_clear_a = max(0, off_target_a - shot_corners_a)
-        gkicks_h = _sample_poisson(gk_base_h, rng) + _sample_binomial(missed_clear_a, p_gk_given_miss, rng)
-        gkicks_a = _sample_poisson(gk_base_a, rng) + _sample_binomial(missed_clear_h, p_gk_given_miss, rng)
+        gk_state_h = 1.05 if diff_1 >= 1 else (0.95 if diff_1 < 0 else 1.0)
+        gk_state_a = 1.05 if diff_1 <= -1 else (0.95 if diff_1 > 0 else 1.0)
+        gkicks_h = _sample_neg_binomial(gk_base_h * gk_state_h, 12.0, rng) + _sample_binomial(missed_clear_a, p_gk_given_miss, rng)
+        gkicks_a = _sample_neg_binomial(gk_base_a * gk_state_a, 12.0, rng) + _sample_binomial(missed_clear_h, p_gk_given_miss, rng)
 
-        # 6. Fouls & Cards (coupled to tempo and referee discipline multiplier)
-        fouls_h = _sample_neg_binomial(home.expected_fouls * tempo * disc_mult, 12.0, rng)
-        fouls_a = _sample_neg_binomial(away.expected_fouls * tempo * disc_mult, 12.0, rng)
-        p_card_h = min(0.45, max(0.05, (home.expected_cards * disc_mult) / max(1.0, home.expected_fouls)))
-        p_card_a = min(0.45, max(0.05, (away.expected_cards * disc_mult) / max(1.0, away.expected_fouls)))
+        # 6. Fouls & Cards (damped tempo + halftime competitive friction, no duplicate disc_mult^2)
+        foul_pace = (1.0 + 0.28 * (tempo - 1.0)) * (1.03 if abs(diff_1) <= 1 else 0.96)
+        fouls_h = _sample_neg_binomial(home.expected_fouls * foul_pace * disc_mult, 20.0, rng)
+        fouls_a = _sample_neg_binomial(away.expected_fouls * foul_pace * disc_mult, 20.0, rng)
+        card_state = 1.03 if abs(goals_h - goals_a) <= 1 else 0.96
+        p_card_h = min(0.45, max(0.05, (home.expected_cards * card_state) / max(1.0, home.expected_fouls)))
+        p_card_a = min(0.45, max(0.05, (away.expected_cards * card_state) / max(1.0, away.expected_fouls)))
         cards_h = _sample_binomial(fouls_h, p_card_h, rng)
         cards_a = _sample_binomial(fouls_a, p_card_a, rng)
 
-        # 7. Tackles, Throw-ins & Passes (coupled to tempo, fouls, duel intensity, and game state)
+        # 7. Tackles, Throw-ins & Passes (coupled to damped tempo, fouls, rival shot pressure, and game state)
         fouls_total = fouls_h + fouls_a
-        duel_factor_h = 0.65 * tempo + 0.35 * (fouls_a / max(1.0, away.expected_fouls))
-        duel_factor_a = 0.65 * tempo + 0.35 * (fouls_h / max(1.0, home.expected_fouls))
-        tackles_h = _sample_neg_binomial(home.expected_tackles * (0.50 + 0.50 * duel_factor_h), 12.0, rng)
-        tackles_a = _sample_neg_binomial(away.expected_tackles * (0.50 + 0.50 * duel_factor_a), 12.0, rng)
+        tackle_tempo = 1.0 + 0.35 * (tempo - 1.0)
+        duel_factor_h = 0.50 * tackle_tempo + 0.25 * (fouls_a / max(1.0, away.expected_fouls)) + 0.25 * (shots_a / max(1.0, away.expected_shots))
+        duel_factor_a = 0.50 * tackle_tempo + 0.25 * (fouls_h / max(1.0, home.expected_fouls)) + 0.25 * (shots_h / max(1.0, home.expected_shots))
+        tackles_h = _sample_neg_binomial(home.expected_tackles * (0.45 + 0.55 * duel_factor_h), 18.0, rng)
+        tackles_a = _sample_neg_binomial(away.expected_tackles * (0.45 + 0.55 * duel_factor_a), 18.0, rng)
         tackles_total = tackles_h + tackles_a
 
         lat_factor = max(0.75, min(1.30, 1.0 + 0.18 * (tempo - 1.0) + 0.10 * (tackles_total / exp_tackles_total - 1.0)))
-        throwins_h = _sample_neg_binomial(home.expected_throw_ins * lat_factor, 15.0, rng)
-        throwins_a = _sample_neg_binomial(away.expected_throw_ins * lat_factor, 15.0, rng)
+        throwins_h = _sample_neg_binomial(home.expected_throw_ins * lat_factor, 18.0, rng)
+        throwins_a = _sample_neg_binomial(away.expected_throw_ins * lat_factor, 18.0, rng)
 
         dead_balls = corners_h + corners_a + gkicks_h + gkicks_a
         bip_factor = max(
@@ -461,15 +591,16 @@ def simulate_fixture_ft90(
         passes_h = max(80, int(round(rng.gauss(mu_pass_h, sig_pass_h))))
         passes_a = max(80, int(round(rng.gauss(mu_pass_a, sig_pass_a))))
 
-        # 8. Player-level shots & SOT conditioned on team totals + starter/sub participation
+        # 8. Player-level shots & SOT conditioned on team totals + starter share dispersion & block attenuation
         player_stats: Dict[str, Tuple[int, int]] = {}
-        for team_profiles, team_shots, team_sot, default_sot_p in (
-            (home.player_profiles, shots_h, sot_h, home.sot_accuracy_rate),
-            (away.player_profiles, shots_a, sot_a, away.sot_accuracy_rate),
+        for team_profiles, team_shots, team_sot, default_sot_p, team_block_r in (
+            (home.player_profiles, shots_h, sot_h, eff_sot_h, home.opponent_block_rate),
+            (away.player_profiles, shots_a, sot_a, eff_sot_a, away.opponent_block_rate),
         ):
             rem_shots = team_shots
             rem_sot = team_sot
             rem_share = 1.0
+            block_atten = 1.0 - 0.32 * max(0.0, team_block_r - 0.25)
             for p in team_profiles:
                 p_name = p["player"]
                 base_share = min(0.60, max(0.01, float(p.get("share", 0.18))))
@@ -484,9 +615,11 @@ def simulate_fixture_ft90(
                     else:
                         eff_share = base_share
                 else:
-                    eff_share = base_share * min(1.0, max(0.35, exp_mins / 90.0))
+                    share_disp = rng.gammavariate(18.0, 1.0 / 18.0)
+                    eff_share = min(0.70, base_share * min(1.0, max(0.35, exp_mins / 90.0)) * share_disp)
 
-                p_sot_rate = min(0.75, max(0.10, float(p.get("sot_rate", default_sot_p))))
+                raw_p_sot = float(p.get("sot_rate", default_sot_p))
+                p_sot_rate = min(0.75, max(0.10, raw_p_sot * block_atten))
                 if eff_share <= 0.0 or rem_shots <= 0:
                     player_stats[p_name] = (0, 0)
                     continue
@@ -626,8 +759,8 @@ def evaluate_offer_on_simulations(
     """
     Maps a specific market offer (from any of the 40 categories) to:
     - Simulated probability & push probability
-    - Expected stat, std_stat, structural margin z_buffer & tail_safety
-    - Endogenous adverse-scenario stress survival (`computed_stress_survival`, Sistema H5)
+    - Expected stat, std_stat, Cornish-Fisher skewness-adjusted z_buffer & tail_safety
+    - Category- and target-aware endogenous stress survival (`computed_stress_survival`, Sistema H5)
     - Delta-method & role-sensitive 95% confidence interval (`ci_95_low`, `ci_95_high`)
     - Integer bitmask `hit_mask` for O(1) POPCNT joint dependency calculation
     NEVER uses odds to rank or compute EV.
@@ -662,6 +795,8 @@ def evaluate_offer_on_simulations(
 
     lv = float(line) if line is not None else 0.0
     player_idx = 0 if cat_id == "17" else 1
+    is_home_target = cat_id in ("11", "14", "18", "21", "27", "29", "32", "35", "38") or target in ("home", "local", "1")
+    is_away_target = cat_id in ("12", "15", "19", "22", "28", "30", "33", "36", "39") or target in ("away", "visitante", "2")
 
     for idx, r in enumerate(records):
         hit = 0
@@ -751,16 +886,35 @@ def evaluate_offer_on_simulations(
         if hit == 1:
             hit_mask |= (1 << idx)
 
-        # Evaluate Sistema H5 Adverse Stress Subset (slow tempo, high foul friction, or adverse halftime score script)
+        # Evaluate Sistema H5 Category- & Target-Aware Adverse Stress Subset
         t_val = r.get("tempo", 1.0)
         g1_h = r.get("goals_h_1", 0)
         g1_a = r.get("goals_a_1", 0)
-        if cat_id in ("38", "39", "40") and direction == "over":
-            is_adverse = (t_val < 0.93) or (r.get("fouls_total", 22) >= 26) or ((g1_h - g1_a) >= 1 if cat_id == "38" else (g1_a - g1_h) >= 1)
-        elif direction == "under":
+        d1 = g1_h - g1_a
+        if cat_id in ("38", "39", "40"):
+            if direction == "over":
+                is_adverse = (t_val < 0.93) or (r.get("fouls_total", 22) >= 26) or (d1 >= 1 if is_home_target else (-d1 >= 1 if is_away_target else abs(d1) >= 2))
+            else:
+                is_adverse = (t_val > 1.06 and r.get("fouls_total", 22) <= 20) or (d1 < 0 if is_home_target else (-d1 < 0 if is_away_target else d1 == 0))
+        elif cat_id in ("07", "08", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24"):
+            if direction == "over":
+                is_adverse = (t_val < 0.92) or (d1 >= 2 if is_home_target else (-d1 >= 2 if is_away_target else abs(d1) >= 2))
+            else:
+                is_adverse = (t_val > 1.08) or (d1 < 0 if is_home_target else (-d1 < 0 if is_away_target else abs(d1) == 1))
+        elif cat_id in ("09", "10", "26", "27", "28", "35", "36", "37"):
+            if direction == "over":
+                is_adverse = (t_val < 0.92) or (abs(d1) >= 2)
+            else:
+                is_adverse = (t_val > 1.08) or (abs(d1) <= 1 and (g1_h + g1_a) >= 1)
+        elif cat_id in ("25", "29", "30", "31"):
+            if direction == "over":
+                is_adverse = (t_val < 0.92) or (-d1 >= 1 if is_home_target else (d1 >= 1 if is_away_target else abs(d1) >= 2))
+            else:
+                is_adverse = (t_val > 1.08) or (-d1 < 0 if is_home_target else (d1 < 0 if is_away_target else abs(d1) == 1))
+        elif direction in ("under", "no"):
             is_adverse = (t_val > 1.10) or ((g1_h + g1_a) >= 2)
         else:
-            is_adverse = (t_val < 0.92) or (abs(g1_h - g1_a) >= 2)
+            is_adverse = (t_val < 0.92) or (abs(d1) >= 2)
         if is_adverse:
             stress_trials += 1
             stress_hits += win_inc
@@ -771,22 +925,31 @@ def evaluate_offer_on_simulations(
     variance = sum((x - expected_stat) ** 2 for x in stat_values) / max(1, len(stat_values) - 1)
     std_stat = math.sqrt(max(1e-6, variance))
 
-    # Structural margin z_buffer and tail_safety
+    if len(stat_values) > 2 and std_stat > 1e-4:
+        m3 = sum((x - expected_stat) ** 3 for x in stat_values) / len(stat_values)
+        skew = max(-2.0, min(2.5, m3 / (std_stat ** 3)))
+    else:
+        skew = 0.0
+
+    # Structural margin z_buffer (with Cornish-Fisher skewness adjustment on discrete count markets) and tail_safety
     if line is not None and cat_id not in ("01", "02", "03", "04", "06"):
+        is_count_cat = cat_id not in ("38", "39", "40")
         if direction == "over":
-            z_buffer = (expected_stat - lv) / max(0.25, std_stat)
+            z_raw = (expected_stat - lv) / max(0.25, std_stat)
+            z_buffer = z_raw + (0.05 * skew if is_count_cat else 0.0)
         elif direction == "under":
-            z_buffer = (lv - expected_stat) / max(0.25, std_stat)
+            z_raw = (lv - expected_stat) / max(0.25, std_stat)
+            z_buffer = z_raw - (0.12 * skew if is_count_cat else 0.0)
         else:
             z_buffer = (prob - 0.50) / math.sqrt(max(0.01, prob * (1.0 - prob)))
     else:
         z_buffer = (prob - 0.50) / math.sqrt(max(0.01, prob * (1.0 - prob)))
     tail_safety = 1.0 / (1.0 + math.exp(-1.75 * z_buffer))
 
-    # Endogenous stress survival (Sistema H5)
+    # Endogenous stress survival (Sistema H5 — never exceeds baseline prob on low-prob picks)
     p_stress = (stress_hits / stress_trials) if stress_trials >= 20 else prob
     retention = min(1.0, p_stress / max(0.05, prob))
-    computed_stress_survival = min(0.96, max(0.10, 0.65 * p_stress + 0.35 * retention))
+    computed_stress_survival = min(0.96, max(0.10, min(prob, p_stress) * (0.72 + 0.28 * retention)))
 
     # Delta-method and lineup-role sensitive CI95 width
     mc_se = math.sqrt(max(1e-9, prob * (1.0 - prob)) / n)

@@ -8,13 +8,13 @@ description: >-
 # Deep-Dive Gap Analysis (`kimsb2429/deep-dive-skill`)
 
 ## Protocolo de Detección y Cierre de Brechas (Entre Fase 3 y Fase 4)
-1. **Construcción de Matriz de Cobertura (Sistemas A–J):**
+1. **Construcción de Matriz de Cobertura de 5 Pilares (`deep_dive_5_pillars` en `validate_bundle_dict`):**
    Al recibir los handoffs de `scout-context`, `tac-22-graph` y `mkt-scanner-40`, verifica si alguno de los siguientes **5 pilares críticos** quedó en estado `AMBIGUOUS` o `UNKNOWN`:
-   - (1) **Entrenador actual y muestra `sample_n`** bajo su mando.
-   - (2) **Titularidad proyectada (`starter_confirmed`)** del jugador objetivo en mercados `17`, `24` o `25`.
-   - (3) **Calendario multicompetición de 21 días** (incluyendo Champions/Europa/Conference/Copa).
-   - (4) **Árbitro designado** (si afecta mercados `09`, `10`, `26`–`28`).
-   - (5) **Tasa de bloqueo defensivo (`opponent_block_rate`) y xG (`expected_xg`)**.
+   - (1) **Entrenador actual, régimen táctico (`ppda`, `field_tilt`) y muestra `sample_n`** bajo su mando.
+   - (2) **Titularidad proyectada (`starter_confirmed: true`) y `dnp_rule_verified: true`** del jugador/arquero objetivo en mercados `17`, `24` o `25` (`gk_save_rate` / `PSxG`).
+   - (3) **Calendario multicompetición cuantificado de 21 días** (`rest_days`, `matches_21d` incluyendo Liga + Copa + Continental).
+   - (4) **Árbitro designado y rigor disciplinario** (`referee_discipline_multiplier`, ratio faltas/tarjeta en nodo `N_REF_*` cuando se evalúan mercados `09`, `10`, `26`–`28`).
+   - (5) **Tasa de bloqueo defensivo (`opponent_block_rate`), `expected_xg` y `set_piece_xg_share`**.
 2. **Iteración Focalizada (Máximo 1 Ronda Adicional):**
    - Si existe una brecha verificable en los 5 pilares, lanza **1 única búsqueda quirúrgica** con `keenable_keenable` o `parallel_parallel-search` apuntando exclusivamente al dato faltante.
-   - Si tras esa consulta el dato sigue sin publicarse oficialmente antes de `as_of_utc`, regístralo honestamente como `NO_DISPONIBLE(causa)` y refleja la mayor incertidumbre en `xi_uncertainty`.
+   - Si tras esa consulta el dato sigue sin publicarse oficialmente antes de `as_of_utc`, regístralo honestamente como `NO_DISPONIBLE(causa)`, documenta las categorías no ofrecidas en `not_offered_verified_categories` y refleja la mayor incertidumbre en `xi_uncertainty`.

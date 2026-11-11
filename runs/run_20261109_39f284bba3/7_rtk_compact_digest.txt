@@ -1,30 +1,30 @@
 === [RTK COMPACT DIGEST | PONY-ULTRA 3.4] run_id=run_20261109_39f284bba3 | fixture=fix_fc_köln_vs_rb_leipzig_2026-11-09 ===
 SIMS=5000 (2-Phase 45'+45') | INVARIANTS_OK=True | LAMBDA_SHRUNK=(1.415, 1.6843) | DC_RHO=-0.07 | TEMPORAL=STANDARD_PRE_MATCH (xi_floor=0.065)
-K2_CERT: eligibles=44/44 | pareto_opt=1 | frontier=8 | pairs=28 | BT_CR=0.0 | unresolved=0 | VERIFIED=True
-GRAPH->SIM_MODS: actions=3 [Graph node 'N_TACTIC_WIDE_FUNNEL_CORNERS' -> corners boost (6.2,5.9) -> (6.386,6.077); Graph node 'N_ORBAN_LUKEBA_SHOT_BLOCK' -> home.opponent_block_rate 0.25 -> 0.305; Graph node 'N_RBL_AWAY_FRAGILITY' (inst_04_multicomp_rest) -> away.expected_goals 1.85 -> 1.779, away.xi_uncertainty=0.085] | RECEIPT_SHA256=6b6543c2fc849970818270210f2cec8a65a64d2064bc0e05622d622836c3768b
+K2_CERT: eligibles=44/44 | pareto_opt=1 (depth=0.956) | frontier=8 | pairs=28 | BT_CR=0.0 | unresolved=0 | VERIFIED=True
+GRAPH->SIM_MODS: actions=3 [Graph node 'N_TACTIC_WIDE_FUNNEL_CORNERS' -> corners boost (6.2,5.9) -> (6.386,6.077); Graph node 'N_ORBAN_LUKEBA_SHOT_BLOCK' -> home.opponent_block_rate 0.25 -> 0.305; Graph node 'N_RBL_AWAY_FRAGILITY' (inst_04_multicomp_rest) -> away.expected_goals 1.85 -> 1.779, away.xi_uncertainty=0.085] | RECEIPT_SHA256=bcc580e52b0274fe57d32404a1405a171f8cca8fc57d1253ab33f2ca2f86cef7
 --- GOD NODES (Graphify + xT 2-Hop Flow Bridge) ---
   * N_PLAYER_EL_MALA [PLAYER|EXTRACTED] deg=5 exc=4.44 flow_bridge=5.76 :: Saïd El Mala (FC Köln #10 - Atacante flotante: 4.00 tiros/p en 26/27, 88% hit rate 2+ tiros, 25% SOT/Tiro)
   * N_TACTIC_WIDE_FUNNEL_CORNERS [TACTICAL_MECHANISM|EXTRACTED] deg=4 exc=3.6 flow_bridge=4.5331 :: Embudo exterior 5-3-2 de Wagner vs proyección de Raum (3.25 KP/p)/Baku y respuesta de Sosa (12.3 córners/p en juegos de Köln)
   * N_PLAYER_NUSA [PLAYER|EXTRACTED] deg=3 exc=2.73 flow_bridge=3.2712 :: Antonio Nusa (RB Leipzig #7 - Extremo Izquierdo 1v1: 2.31 tiros/p, 1.08 SOT/p, 2.08 KP/p)
   * N_COACH_DEMICHELIS [COACH|EXTRACTED] deg=3 exc=2.34 flow_bridge=1.42 :: Martín Demichelis (DT RB Leipzig - 4-3-3 vertical: 16.2-16.9 tiros/p y 6.3-6.9 SOT/p)
 --- SHEAF CONTRADICTIONS (Recall H^1 Frustrated Cycles) ---
-  * mkt_24_player_sot_elmala_over_0.5 [CRITICAL_CONFLICT] frust=0.4898 (+0.75/-0.72) | inhib: Willi Orbán y Castello Lukeba cierran el embudo frontal, bloqueando los disparos diagonales de El Mala antes del arco (concentración excesiva si ya se lleva su volumen de remates).
-  * mkt_01_1x2_away [CRITICAL_CONFLICT] frust=0.4699 (+0.78/-0.88) | inhib: RB Leipzig acumula 1V-0E-5D como visitante en todas las competiciones (19 GC en 6 salidas) y viene de jugar 6 partidos en 17 días incluyendo Real Madrid y Man City (inst_04_multicomp_rest).
-  * mkt_17_player_shots_baumgartner_over_2.5 [CRITICAL_CONFLICT] frust=0.414 (+0.65/-0.92) | inhib: Baumgartner solo suma 2 apariciones como suplente en la Bundesliga 2026/27 tras su lesión; Gruda, Nkunku y Banzuzi ocupan los puestos interiores.
+  * mkt_24_player_sot_elmala_over_0.5 [CRITICAL_CONFLICT] frust=0.4783 (+0.663/-0.723) | inhib: Willi Orbán y Castello Lukeba cierran el embudo frontal, bloqueando los disparos diagonales de El Mala antes del arco (concentración excesiva si ya se lleva su volumen de remates).
+  * mkt_01_1x2_away [CRITICAL_CONFLICT] frust=0.466 (+0.703/-0.805) | inhib: RB Leipzig acumula 1V-0E-5D como visitante en todas las competiciones (19 GC en 6 salidas) y viene de jugar 6 partidos en 17 días incluyendo Real Madrid y Man City (inst_04_multicomp_rest).
+  * mkt_17_player_shots_baumgartner_over_2.5 [CRITICAL_CONFLICT] frust=0.3126 (+0.428/-0.942) | inhib: Baumgartner solo suma 2 apariciones como suplente en la Bundesliga 2026/27 tras su lesión; Gruda, Nkunku y Banzuzi ocupan los puestos interiores.
 --- PARETO FRONTIER & BRADLEY-TERRY TOP 8 ---
-  #1 mkt_07_corners_over_9.5 (Cat 07) | BT=0.7355 | Score=0.8119 | P=81.8% [CI95_low=72.8%] | Tail=0.833 | Graph=0.980 (orphan=False) | Pareto=True
-  #2 mkt_16_shots_total_alt_over_24.5 (Cat 16) | BT=0.1853 | Score=0.7730 | P=76.9% [CI95_low=67.5%] | Tail=0.792 | Graph=0.980 (orphan=False) | Pareto=False
-  #3 mkt_17_player_shots_elmala_over_2.5 (Cat 17) | BT=0.0601 | Score=0.7488 | P=75.0% [CI95_low=64.5%] | Tail=0.780 | Graph=0.950 (orphan=False) | Pareto=False
-  #4 mkt_08_corners_home_over_4.5 (Cat 08) | BT=0.0153 | Score=0.5750 | P=78.6% [CI95_low=69.3%] | Tail=0.806 | Graph=0.509 (orphan=True) | Pareto=False
-  #5 mkt_23_sot_total_alt_over_8.5 (Cat 23) | BT=0.0023 | Score=0.5362 | P=74.7% [CI95_low=65.1%] | Tail=0.774 | Graph=0.456 (orphan=True) | Pareto=False
-  #6 mkt_14_shots_home_alt_over_11.5 (Cat 14) | BT=0.0010 | Score=0.5292 | P=72.9% [CI95_low=63.0%] | Tail=0.760 | Graph=0.520 (orphan=True) | Pareto=False
-  #7 mkt_08_corners_away_over_4.5 (Cat 08) | BT=0.0004 | Score=0.5208 | P=72.8% [CI95_low=62.9%] | Tail=0.757 | Graph=0.481 (orphan=True) | Pareto=False
-  #8 mkt_24_player_sot_nusa_over_0.5 (Cat 24) | BT=0.0001 | Score=0.5110 | P=71.8% [CI95_low=61.1%] | Tail=0.768 | Graph=0.461 (orphan=True) | Pareto=False
+  #1 mkt_07_corners_over_9.5 (Cat 07) | BT=0.5386 | Score=0.8001 | P=80.8% [CI95_low=71.8%] | Tail=0.830 | Graph=0.980 (orphan=False) | Pareto=True
+  #2 mkt_16_shots_total_alt_over_24.5 (Cat 16) | BT=0.2148 | Score=0.7602 | P=76.0% [CI95_low=66.5%] | Tail=0.794 | Graph=0.980 (orphan=False) | Pareto=False
+  #3 mkt_17_player_shots_elmala_over_2.5 (Cat 17) | BT=0.0911 | Score=0.7255 | P=72.7% [CI95_low=62.1%] | Tail=0.777 | Graph=0.958 (orphan=False) | Pareto=False
+  #4 mkt_08_corners_home_over_4.5 (Cat 08) | BT=0.0728 | Score=0.5726 | P=79.1% [CI95_low=69.9%] | Tail=0.816 | Graph=0.509 (orphan=True) | Pareto=False
+  #5 mkt_23_sot_total_alt_over_8.5 (Cat 23) | BT=0.0333 | Score=0.5272 | P=74.5% [CI95_low=64.8%] | Tail=0.775 | Graph=0.456 (orphan=True) | Pareto=False
+  #6 mkt_14_shots_home_alt_over_11.5 (Cat 14) | BT=0.0204 | Score=0.5140 | P=71.6% [CI95_low=61.8%] | Tail=0.765 | Graph=0.520 (orphan=True) | Pareto=False
+  #7 mkt_24_player_sot_nusa_over_0.5 (Cat 24) | BT=0.0156 | Score=0.4942 | P=70.3% [CI95_low=59.7%] | Tail=0.777 | Graph=0.461 (orphan=True) | Pareto=False
+  #8 mkt_08_corners_away_over_4.5 (Cat 08) | BT=0.0135 | Score=0.4989 | P=70.9% [CI95_low=61.1%] | Tail=0.753 | Graph=0.481 (orphan=True) | Pareto=False
 --- SELECTED TOP 3 (COMPLETE_TOP_3) ---
-  [PICK 1] mkt_07_corners_over_9.5 | Cat=07 | Title='Córners Totales - Más de 9.5' | OddsID=1.8 | P=81.78% | E[stat]=13.078 (SD=3.902, z=0.917) | CI95=[72.8% - 90.8%] | BT=0.7355 | GraphSup=0.98 (orphan=False, frust=0.0) | Stress=0.8779 | n=9 | Rule=Opta / Betano Standard
-  [PICK 2] mkt_16_shots_total_alt_over_24.5 | Cat=16 | Title='Remates Alternativos Totales - Más de 24.5' | OddsID=1.55 | P=76.94% | E[stat]=31.555 (SD=9.228, z=0.7645) | CI95=[67.5% - 86.4%] | BT=0.1853 | GraphSup=0.98 (orphan=False, frust=0.0) | Stress=0.8657 | n=9 | Rule=Opta / Betano Standard
-  [PICK 3] mkt_17_player_shots_elmala_over_2.5 | Cat=17 | Title='Remates Saïd El Mala (FC Köln) - Más de 2.5' | OddsID=1.72 | P=75.02% | E[stat]=4.305 (SD=2.492, z=0.7243) | CI95=[64.5% - 85.6%] | BT=0.0601 | GraphSup=0.9503 (orphan=False, frust=0.0) | Stress=0.8496 | n=9 | Rule=Opta / Betano Player Props
---- JOINT DEPENDENCY MATRIX P(A ^ B) & PHI CORRELATION ---
-  * mkt_07_corners_over_9.5 ^ mkt_16_shots_total_alt_over_24.5: P(A)=81.78%, P(B)=76.94% -> P(A^B)=66.94% | P(B|A)=81.85% | Indep=62.92% | Lift=1.064x | phi=0.247 | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).
-  * mkt_07_corners_over_9.5 ^ mkt_17_player_shots_elmala_over_2.5: P(A)=81.78%, P(B)=75.02% -> P(A^B)=63.48% | P(B|A)=77.62% | Indep=61.35% | Lift=1.035x | phi=0.127 | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).
-  * mkt_16_shots_total_alt_over_24.5 ^ mkt_17_player_shots_elmala_over_2.5: P(A)=76.94%, P(B)=75.02% -> P(A^B)=62.96% | P(B|A)=81.83% | Indep=57.72% | Lift=1.091x | phi=0.287 | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).
+  [PICK 1] mkt_07_corners_over_9.5 | Cat=07 | Title='Córners Totales - Más de 9.5' | OddsID=1.8 | P=80.78% | E[stat]=13.25 (SD=4.232, z=0.9063) | CI95=[71.8% - 89.8%] | BT=0.5386 | GraphSup=0.98 (orphan=False, frust=0.0) | Stress=0.8294 | n=9 | Rule=Opta / Betano Standard
+  [PICK 2] mkt_16_shots_total_alt_over_24.5 | Cat=16 | Title='Remates Alternativos Totales - Más de 24.5' | OddsID=1.55 | P=76.00% | E[stat]=31.491 (SD=9.4, z=0.7704) | CI95=[66.5% - 85.5%] | BT=0.2148 | GraphSup=0.98 (orphan=False, frust=0.0) | Stress=0.797 | n=9 | Rule=Opta / Betano Standard
+  [PICK 3] mkt_17_player_shots_elmala_over_2.5 | Cat=17 | Title='Remates Saïd El Mala (FC Köln) - Más de 2.5' | OddsID=1.72 | P=72.68% | E[stat]=4.292 (SD=2.691, z=0.7147) | CI95=[62.1% - 83.3%] | BT=0.0911 | GraphSup=0.9578 (orphan=False, frust=0.0) | Stress=0.763 | n=9 | Rule=Opta / Betano Player Props
+--- JOINT DEPENDENCY MATRIX P(A ^ B) & PHI CORRELATION [PORTFOLIO_3WAY: P(1^2^3)=52.2% | P(>=2)=81.7% | P(0/3)=4.4% | Lift3=1.169x | EntropyEff=0.965] ---
+  * mkt_07_corners_over_9.5 ^ mkt_16_shots_total_alt_over_24.5: P(A)=80.78%, P(B)=76.00% -> P(A^B)=65.52% | P(B|A)=81.11% | Indep=61.39% | Lift=1.067x | phi=0.245 | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).
+  * mkt_07_corners_over_9.5 ^ mkt_17_player_shots_elmala_over_2.5: P(A)=80.78%, P(B)=72.68% -> P(A^B)=60.46% | P(B|A)=74.85% | Indep=58.71% | Lift=1.03x | phi=0.100 | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).
+  * mkt_16_shots_total_alt_over_24.5 ^ mkt_17_player_shots_elmala_over_2.5: P(A)=76.00%, P(B)=72.68% -> P(A^B)=60.04% | P(B|A)=79.00% | Indep=55.24% | Lift=1.087x | phi=0.252 | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).

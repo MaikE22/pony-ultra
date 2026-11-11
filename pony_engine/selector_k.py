@@ -14,45 +14,94 @@ from typing import Any, Dict, List, Optional, Tuple
 from .catalog_40 import CATALOG_BY_ID, get_settlement_definition, is_period_allowed
 
 
+def _extract_raw_pareto_axes(c: Dict[str, Any]) -> Tuple[float, float, float, float]:
+    return (
+        float(c["ci_95_low"]),
+        float(c["tactical_support_score"]),
+        float(c.get("tail_safety", 0.70)),
+        float(c["stress_test_survival"]) - float(c["frustration_penalty"]),
+    )
+
+
 def _pareto_dominates(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     """
     Returns True if candidate A Pareto-dominates candidate B across the 4 orthogonal structural axes:
     1. ci_95_low (lower confidence bound of probability incorporating XI & sample uncertainty)
-    2. tactical_support_score (causal graph + 2-hop flow + tactical verification)
+    2. tactical_support_score (causal graph + 2-hop/3-hop flow + tactical verification)
     3. tail_safety (z-buffer safety distance between E[stat] and threshold line)
     4. stress_test_survival - frustration_penalty (endogenous adverse-script survival minus Sheaf conflict)
+    Uses z-normalized axes when available so dominance tolerances are scale-invariant across axes.
     """
-    axes_a = (
-        a["ci_95_low"],
-        a["tactical_support_score"],
-        a.get("tail_safety", 0.70),
-        a["stress_test_survival"] - a["frustration_penalty"],
-    )
-    axes_b = (
-        b["ci_95_low"],
-        b["tactical_support_score"],
-        b.get("tail_safety", 0.70),
-        b["stress_test_survival"] - b["frustration_penalty"],
-    )
-    at_least_as_good = all(xa >= xb - 1e-9 for xa, xb in zip(axes_a, axes_b))
-    strictly_better = any(xa > xb + 1e-6 for xa, xb in zip(axes_a, axes_b))
+    axes_a = a.get("_norm_pareto_axes") or _extract_raw_pareto_axes(a)
+    axes_b = b.get("_norm_pareto_axes") or _extract_raw_pareto_axes(b)
+    tol_eq = 1e-6 if "_norm_pareto_axes" in a else 1e-9
+    tol_gt = 1e-4 if "_norm_pareto_axes" in a else 1e-6
+    at_least_as_good = all(xa >= xb - tol_eq for xa, xb in zip(axes_a, axes_b))
+    strictly_better = any(xa > xb + tol_gt for xa, xb in zip(axes_a, axes_b))
     return at_least_as_good and strictly_better
 
 
 def compute_pareto_frontier(candidates: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """
-    Inspired by coin-or/frontier:
-    Tags each candidate with `is_pareto_optimal` (True if no other candidate dominates it)
-    and `dominated_by_count` (number of candidates that strictly dominate it).
+    Inspired by coin-or/frontier & NSGA-II non-dominated sorting:
+    1. Z-normalizes the 4 structural axes across the candidate pool for scale-invariant comparisons.
+    2. Tags each candidate with `is_pareto_optimal`, `dominated_by_count`, `dominates_count`,
+       `pareto_layer` (1 = Pareto frontier, 2 = second non-dominated front, ...),
+       and `pareto_dominance_depth` in [0, 1].
     """
     n = len(candidates)
+    if n == 0:
+        return candidates
+
+    raw_axes = [_extract_raw_pareto_axes(c) for c in candidates]
+    means = [sum(r[k] for r in raw_axes) / n for k in range(4)]
+    stds = [
+        max(0.025, math.sqrt(sum((r[k] - means[k]) ** 2 for r in raw_axes) / max(1, n - 1)))
+        for k in range(4)
+    ]
+    for i, c in enumerate(candidates):
+        c["_norm_pareto_axes"] = tuple((raw_axes[i][k] - means[k]) / stds[k] for k in range(4))
+
+    dominated_by_sets: List[set] = [set() for _ in range(n)]
+    dominates_sets: List[set] = [set() for _ in range(n)]
     for i in range(n):
-        dom_count = 0
         for j in range(n):
             if i != j and _pareto_dominates(candidates[j], candidates[i]):
-                dom_count += 1
-        candidates[i]["dominated_by_count"] = dom_count
-        candidates[i]["is_pareto_optimal"] = dom_count == 0
+                dominated_by_sets[i].add(j)
+                dominates_sets[j].add(i)
+
+    # Iterative NSGA-II non-dominated layer assignment
+    remaining = set(range(n))
+    current_dom = {i: set(dominated_by_sets[i]) for i in range(n)}
+    layer = 1
+    layers: Dict[int, int] = {}
+    while remaining:
+        front = {i for i in remaining if len(current_dom[i]) == 0}
+        if not front:
+            for i in remaining:
+                layers[i] = layer
+            break
+        for i in front:
+            layers[i] = layer
+        remaining -= front
+        for i in remaining:
+            current_dom[i] -= front
+        layer += 1
+
+    max_layer = max(layers.values()) if layers else 1
+    for i, c in enumerate(candidates):
+        dom_by = len(dominated_by_sets[i])
+        dom_cnt = len(dominates_sets[i])
+        p_layer = layers.get(i, 1)
+        dom_ratio = 1.0 - (dom_by / max(1, n - 1))
+        win_ratio = dom_cnt / max(1, n - 1)
+        layer_score = 1.0 - ((p_layer - 1) / max(1, max_layer))
+        c["dominated_by_count"] = dom_by
+        c["dominates_count"] = dom_cnt
+        c["pareto_layer"] = p_layer
+        c["is_pareto_optimal"] = dom_by == 0
+        c["pareto_dominance_depth"] = round(0.50 * dom_ratio + 0.30 * layer_score + 0.20 * win_ratio, 4)
+        c.pop("_norm_pareto_axes", None)
     return candidates
 
 
@@ -63,10 +112,9 @@ def fit_bradley_terry_mle(
     """
     Inspired by JamalMansuri/fried-catfish & deliberative-calibration:
     Runs an iterative Zermelo / Hunter MM algorithm to compute Maximum Likelihood
-    Bradley-Terry strengths pi_i > 0 from pairwise multi-criteria comparisons,
-    plus a transitivity Consistency Ratio (CR).
-    Eliminates double-counting of tactical_support_score so probability, CI_95_low,
-    tail_safety, and causal graph support are balanced accurately.
+    Bradley-Terry strengths pi_i > 0 from multi-criteria pairwise comparisons across
+    z-normalized orthogonal axes + universal robustness anchor, eliminating 1D double-counting
+    while maintaining transitivity Consistency Ratio (CR < 0.10).
     """
     m = len(candidates)
     if m == 0:
@@ -74,23 +122,43 @@ def fit_bradley_terry_mle(
     if m == 1:
         return {candidates[0]["selection_key"]: 1.0}, 0.0
 
-    # Build soft pairwise win matrix W[i][j] in (0, 1) from multi-criteria differentials
+    # Extract 4 orthogonal criteria across the frontier + universal robustness anchor
+    crit_vectors = [
+        (
+            float(c["ci_95_low"]),
+            float(c["tactical_support_score"]) * (0.65 if c.get("graph_orphan") else 1.0),
+            float(c.get("tail_safety", 0.70)),
+            float(c["stress_test_survival"]) - 1.5 * float(c["frustration_penalty"]),
+        )
+        for c in candidates
+    ]
+    crit_scales = [
+        max(
+            0.04,
+            math.sqrt(
+                sum((v[k] - (sum(x[k] for x in crit_vectors) / m)) ** 2 for v in crit_vectors)
+                / max(1, m - 1)
+            ),
+        )
+        for k in range(4)
+    ]
+    crit_weights = (0.34, 0.24, 0.18, 0.24)
+
+    # Build soft pairwise win matrix W[i][j] in (0, 1) from multi-criteria logistic expectation
     W = [[0.0] * m for _ in range(m)]
     for i in range(m):
         for j in range(i + 1, m):
             a = candidates[i]
             b = candidates[j]
-            delta = (
-                3.8 * (a["universal_robustness_score"] - b["universal_robustness_score"])
-                + 2.4 * (a["ci_95_low"] - b["ci_95_low"])
-                + 1.6 * (a["probability"] - b["probability"])
-                + 1.0 * (a.get("tail_safety", 0.70) - b.get("tail_safety", 0.70))
-                + 0.9 * (a["tactical_support_score"] - b["tactical_support_score"])
-                + 0.8 * (a["stress_test_survival"] - b["stress_test_survival"])
-                - 2.2 * (a["frustration_penalty"] - b["frustration_penalty"])
-            )
-            # Logistic link function for pairwise tournament win rate
-            p_ij = 1.0 / (1.0 + math.exp(-max(-20.0, min(20.0, delta * 12.0))))
+            vi = crit_vectors[i]
+            vj = crit_vectors[j]
+            mc_win = 0.0
+            for k in range(4):
+                z_diff = (vi[k] - vj[k]) / crit_scales[k]
+                mc_win += crit_weights[k] / (1.0 + math.exp(-max(-20.0, min(20.0, 2.8 * z_diff))))
+            u_diff = float(a["universal_robustness_score"]) - float(b["universal_robustness_score"])
+            anchor_win = 1.0 / (1.0 + math.exp(-max(-20.0, min(20.0, 11.5 * u_diff))))
+            p_ij = 0.52 * mc_win + 0.48 * anchor_win
             W[i][j] = p_ij
             W[j][i] = 1.0 - p_ij
 
@@ -169,6 +237,122 @@ def _compute_joint_stats(
     }
 
 
+def _compute_top3_portfolio_stats(selected: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """
+    Computes 3-way joint portfolio metrics across Pick 1, Pick 2, Pick 3 in O(1) via 5000-bit POPCNT:
+    - `top3_joint_hit_prob`: P(Pick1 ^ Pick2 ^ Pick3)
+    - `top3_at_least_2_prob`: P(X1 + X2 + X3 >= 2)
+    - `top3_all_fail_prob`: P(X1 = 0 ^ X2 = 0 ^ X3 = 0)
+    - `indep_joint_prob`: P(Pick1) * P(Pick2) * P(Pick3)
+    - `joint_3way_lift`: P(Pick1 ^ Pick2 ^ Pick3) / (P(Pick1)*P(Pick2)*P(Pick3))
+    - `portfolio_shannon_entropy`: 8-state joint Shannon entropy H(X1, X2, X3) in bits
+    - `portfolio_entropy_efficiency`: H(X1, X2, X3) / sum(H(Xi)) in (0, 1]
+    - `pareto_dominance_depth`: mean Pareto 4D dominance depth across selected picks
+    """
+    k = len(selected)
+    if k == 0:
+        return {
+            "picks_count": 0,
+            "top3_joint_hit_prob": 0.0,
+            "top3_at_least_2_prob": 0.0,
+            "top3_all_fail_prob": 1.0,
+            "indep_joint_prob": 0.0,
+            "joint_3way_lift": 1.0,
+            "portfolio_shannon_entropy": 0.0,
+            "portfolio_entropy_efficiency": 1.0,
+            "pareto_dominance_depth": 0.0,
+        }
+
+    probs = [max(1e-6, min(1.0 - 1e-6, float(c["probability"]))) for c in selected]
+    indep_joint = 1.0
+    for p in probs:
+        indep_joint *= p
+    marg_entropy = sum(-(p * math.log2(p) + (1.0 - p) * math.log2(1.0 - p)) for p in probs)
+    mean_pareto_depth = round(
+        sum(float(c.get("pareto_dominance_depth", 0.90)) for c in selected) / k,
+        4,
+    )
+
+    n_sims = int(selected[0].get("n_sims", 0))
+    masks = [c.get("hit_mask") for c in selected]
+    if n_sims <= 0 or not all(isinstance(m, int) for m in masks):
+        vecs = [c.get("hit_vector", []) for c in selected]
+        if vecs and all(len(v) == len(vecs[0]) and len(v) > 0 for v in vecs):
+            n_sims = len(vecs[0])
+            masks = []
+            for v in vecs:
+                m_val = 0
+                for idx, bit in enumerate(v):
+                    if bit == 1:
+                        m_val |= (1 << idx)
+                masks.append(m_val)
+
+    if k == 3 and n_sims > 0 and all(isinstance(m, int) for m in masks):
+        universe = (1 << n_sims) - 1
+        m1, m2, m3 = int(masks[0]) & universe, int(masks[1]) & universe, int(masks[2]) & universe
+        nm1, nm2, nm3 = (~m1) & universe, (~m2) & universe, (~m3) & universe
+        state_masks = [
+            (nm1 & nm2 & nm3),  # 000
+            (nm1 & nm2 & m3),   # 001
+            (nm1 & m2 & nm3),   # 010
+            (nm1 & m2 & m3),    # 011
+            (m1 & nm2 & nm3),   # 100
+            (m1 & nm2 & m3),    # 101
+            (m1 & m2 & nm3),    # 110
+            (m1 & m2 & m3),     # 111
+        ]
+        state_probs = [sm.bit_count() / n_sims for sm in state_masks]
+        p_all_fail = state_probs[0]
+        p_111 = state_probs[7]
+        p_at_least_2 = state_probs[3] + state_probs[5] + state_probs[6] + state_probs[7]
+        joint_entropy = -sum(sp * math.log2(sp) for sp in state_probs if sp > 1e-12)
+        entropy_eff = min(1.0, joint_entropy / max(1e-9, marg_entropy))
+        lift_3 = p_111 / max(1e-9, indep_joint)
+        return {
+            "picks_count": 3,
+            "top3_joint_hit_prob": round(p_111, 4),
+            "top3_at_least_2_prob": round(p_at_least_2, 4),
+            "top3_all_fail_prob": round(p_all_fail, 4),
+            "indep_joint_prob": round(indep_joint, 4),
+            "joint_3way_lift": round(lift_3, 3),
+            "portfolio_shannon_entropy": round(joint_entropy, 4),
+            "portfolio_entropy_efficiency": round(entropy_eff, 4),
+            "pareto_dominance_depth": mean_pareto_depth,
+        }
+
+    if k == 2:
+        j2 = _compute_joint_stats(selected[0], selected[1])
+        p_ab = j2["p_ab"] if j2 else indep_joint
+        p_10 = max(0.0, probs[0] - p_ab)
+        p_01 = max(0.0, probs[1] - p_ab)
+        p_00 = max(0.0, 1.0 - (p_ab + p_10 + p_01))
+        state_probs = [p_00, p_01, p_10, p_ab]
+        joint_entropy = -sum(sp * math.log2(sp) for sp in state_probs if sp > 1e-12)
+        return {
+            "picks_count": 2,
+            "top3_joint_hit_prob": round(p_ab, 4),
+            "top3_at_least_2_prob": round(p_ab, 4),
+            "top3_all_fail_prob": round(p_00, 4),
+            "indep_joint_prob": round(indep_joint, 4),
+            "joint_3way_lift": round(p_ab / max(1e-9, indep_joint), 3),
+            "portfolio_shannon_entropy": round(joint_entropy, 4),
+            "portfolio_entropy_efficiency": round(min(1.0, joint_entropy / max(1e-9, marg_entropy)), 4),
+            "pareto_dominance_depth": mean_pareto_depth,
+        }
+
+    return {
+        "picks_count": k,
+        "top3_joint_hit_prob": round(indep_joint, 4),
+        "top3_at_least_2_prob": round(indep_joint if k >= 2 else probs[0], 4),
+        "top3_all_fail_prob": round(max(0.0, 1.0 - probs[0]) if k == 1 else (1.0 - indep_joint), 4),
+        "indep_joint_prob": round(indep_joint, 4),
+        "joint_3way_lift": 1.0,
+        "portfolio_shannon_entropy": round(marg_entropy, 4),
+        "portfolio_entropy_efficiency": 1.0,
+        "pareto_dominance_depth": mean_pareto_depth,
+    }
+
+
 def evaluate_universal_eligibility(
     offers: List[Dict[str, Any]],
     evaluated_sim_map: Dict[str, Dict[str, Any]],
@@ -177,11 +361,11 @@ def evaluate_universal_eligibility(
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     """
     Sistema K1 v3.3: Todo elemento del inventario J recibe evaluación universal.
-    - Conecta el Grafo Causal (Graphify + Causal-Memory + xT 2-hop flow) al `tactical_support_score`.
+    - Conecta el Grafo Causal (Graphify + Causal-Memory + xT 2-hop/3-hop flow) al `tactical_support_score`.
     - Penaliza huérfanos del grafo (`n_edges == 0`) para que ninguna línea sin respaldo causal
       supere artificialmente a mercados respaldados por cadenas causales verificadas.
-    - Aplica `inst_06_blocked_shots_split` cuando existen duelos de bloqueo de tiros en el grafo:
-      bonifica Remates Totales / Córners y penaliza SOT (donde tiros bloqueados no cuentan según Opta).
+    - Prioriza ofertas respaldadas por el grafo sobre duplicados huérfanos en deduplicación canónica.
+    - Aplica `inst_06_blocked_shots_split` y detección de trampas tácticas (`tactical_traps`).
     - Integra `computed_stress_survival` endógeno y `tail_safety` (z-buffer).
     """
     eligible: List[Dict[str, Any]] = []
@@ -190,16 +374,35 @@ def evaluate_universal_eligibility(
     graph_map = graph_support_by_node or {}
     meta_info = graph_map.get("__meta__", {}) if isinstance(graph_map, dict) else {}
     has_shot_block_duel = bool(meta_info.get("has_shot_block_duel", False))
+    tactical_traps = set(meta_info.get("tactical_traps", [])) if isinstance(meta_info.get("tactical_traps"), list) else set()
     has_active_graph = any(k != "__meta__" for k in graph_map.keys())
 
-    for offer in offers:
+    # Stable sort so graph-connected offers are evaluated before orphan duplicates on the same canonical line
+    ordered_offers = (
+        sorted(
+            offers,
+            key=lambda o: 0 if (graph_map.get(o.get("selection_key", ""), {}) or {}).get("n_edges", 0) > 0 else 1,
+        )
+        if has_active_graph
+        else offers
+    )
+
+    for offer in ordered_offers:
+        if str(offer.get("offer_status", "AVAILABLE")).upper() == "NOT_OFFERED_VERIFIED":
+            continue
         sel_key = offer.get("selection_key", "")
         cat_id = str(offer.get("category_id", "")).zfill(2)
         spec = CATALOG_BY_ID.get(cat_id)
         period = offer.get("settlement_period", "FT_90")
 
         parent_cat = spec.parent_category_id if spec and spec.parent_category_id else cat_id
-        dedup_sig = (parent_cat, offer.get("target", ""), offer.get("direction", ""), offer.get("line"))
+        norm_line = round(float(offer["line"]), 3) if offer.get("line") is not None else None
+        dedup_sig = (
+            parent_cat,
+            str(offer.get("target", "")).strip().lower(),
+            str(offer.get("direction", "")).strip().lower(),
+            norm_line,
+        )
 
         if not spec:
             rejected.append({"selection_key": sel_key, "reason": "INVALID_CATEGORY_ID"})
@@ -246,32 +449,41 @@ def evaluate_universal_eligibility(
         if g_info and g_info.get("n_edges", 0) > 0:
             graph_causal_support = float(g_info["graph_support"])
             two_hop_flow = float(g_info.get("two_hop_flow", 0.0))
+            three_hop_flow = float(g_info.get("three_hop_flow", 0.0))
             tactical_support = min(
                 0.98,
                 0.50 * raw_tactical_support
                 + 0.50 * graph_causal_support
-                + min(0.04, 0.12 * two_hop_flow),
+                + min(0.04, 0.12 * two_hop_flow)
+                + min(0.02, 0.08 * max(0.0, three_hop_flow)),
             )
             graph_orphan = False
         elif has_active_graph:
             # Hard structural penalty for orphan candidates lacking explicit causal edges in Graphify
             graph_causal_support = 0.45
             two_hop_flow = 0.0
+            three_hop_flow = 0.0
             tactical_support = min(0.52, raw_tactical_support * 0.55)
             graph_orphan = True
         else:
             graph_causal_support = round(raw_tactical_support, 4)
             two_hop_flow = 0.0
+            three_hop_flow = 0.0
             tactical_support = raw_tactical_support
             graph_orphan = False
 
-        # Apply inst_06_blocked_shots_split when tactical block/funnel duel is present in the graph
+        # Apply inst_06_blocked_shots_split and tactical trap modulations when present in the graph
         direction = str(offer.get("direction", "OVER")).upper()
         if has_shot_block_duel and direction == "OVER":
             if cat_id in {"07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17"}:
                 tactical_support = min(0.98, tactical_support + 0.025)
             elif cat_id in {"18", "19", "20", "21", "22", "23", "24"}:
                 tactical_support = max(0.05, tactical_support - 0.045)
+        if "STERILE_POSSESSION_TRAP" in tactical_traps and direction == "OVER":
+            if cat_id in {"05", "18", "19", "20", "21", "22", "23"}:
+                tactical_support = max(0.05, tactical_support - 0.025)
+            elif cat_id in {"07", "08", "11", "12", "13", "14", "15", "16"}:
+                tactical_support = min(0.98, tactical_support + 0.015)
 
         comp_stress = float(sim_res.get("computed_stress_survival", prob))
         if "stress_test_survival" in offer and offer["stress_test_survival"] is not None:
@@ -302,6 +514,7 @@ def evaluate_universal_eligibility(
                 "tactical_support_score": round(tactical_support, 4),
                 "graph_causal_support": round(graph_causal_support, 4),
                 "graph_two_hop_flow": round(two_hop_flow, 4),
+                "graph_three_hop_flow": round(three_hop_flow, 4),
                 "graph_orphan": graph_orphan,
                 "stress_test_survival": round(stress_robustness, 4),
                 "tail_safety": round(tail_safety, 4),
@@ -320,20 +533,23 @@ def generate_comparisons_and_select_top3(
     max_phi_coupled_volume: float = 0.45,
 ) -> Dict[str, Any]:
     """
-    Sistema K2–K7 v3.3:
-    1. Cribado de Dominancia de Pareto 4D sobre el 100% de las elegibles (coin-or/frontier).
-    2. Torneo Par-a-Par Bradley-Terry MLE sobre toda la frontera competitiva (fried-catfish).
-    3. Selección de Pick 1, Pick 2, Pick 3 con filtro anti-trampa (Más/Menos mismo conteo) y
-       control de colinealidad dual: Lift <= max_correlation_lift Y Pearson-Bernoulli phi <= max_phi.
-    4. Cálculo O(1) por POPCNT de Matriz Conjunta P(A ^ B), phi(A, B) y Certificado de Cobertura K2.
+    Sistema K2–K7 v3.4+:
+    1. Cribado de Dominancia de Pareto 4D z-normalizado sobre el 100% de las elegibles (coin-or/frontier).
+    2. Torneo Par-a-Par Bradley-Terry MLE multi-criterio sobre toda la frontera competitiva (fried-catfish).
+    3. Selección de Pick 1, Pick 2, Pick 3 con filtro anti-trampa (Más/Menos mismo sujeto canónico) y
+       control de colinealidad dual: Lift <= max_correlation_lift Y Pearson-Bernoulli |phi| <= max_phi.
+    4. Cálculo O(1) por POPCNT de Matriz Conjunta P(A ^ B), Riesgo Conjunto 3-Vías P(1 ^ 2 ^ 3),
+       Entropía de Portafolio y Certificado de Cobertura K2.
     """
     total_eligibles = len(eligible_candidates)
     if total_eligibles == 0:
+        empty_portfolio = _compute_top3_portfolio_stats([])
         return {
             "status": "EXCEPTION_ZERO_PICKS",
             "selected_picks": [],
             "comparisons": [],
             "dependency_matrix": [],
+            "portfolio_metrics": empty_portfolio,
             "coverage_certificate": {
                 "total_elegibles": 0,
                 "evaluadas_universalmente": 0,
@@ -341,6 +557,8 @@ def generate_comparisons_and_select_top3(
                 "potenciales_top3": 0,
                 "comparadas_a_fondo": 0,
                 "bradley_terry_consistency_ratio": 0.0,
+                "pareto_dominance_depth": 0.0,
+                "top3_joint_hit_prob": 0.0,
                 "no_resueltas": 0,
                 "coverage_verified": True,
                 "reason": "Cero candidatas elegibles tras filtros de integridad K1.",
@@ -429,7 +647,7 @@ def generate_comparisons_and_select_top3(
     # Step 3: Select Top 3 enforcing threshold, hard Graphify orphan veto, non-contradictory pairs, and dual collinearity cap (Lift + Phi)
     selected: List[Dict[str, Any]] = []
     rejected_frontier_reasons: List[str] = []
-    coupled_volume_families = {"shots", "sot", "saves"}
+    coupled_volume_families = {"shots", "sot", "saves", "corners", "shots_player", "sot_player"}
     non_orphan_eligible_count = sum(1 for c in eligible_candidates if not c.get("graph_orphan", False))
 
     for cand in potential_top3:
@@ -452,18 +670,27 @@ def generate_comparisons_and_select_top3(
             continue
 
         is_conflicting_pair = False
+        cat_c = str(cand.get("category_id", "")).zfill(2)
+        spec_c = CATALOG_BY_ID.get(cat_c)
+        parent_c = spec_c.parent_category_id if spec_c and spec_c.parent_category_id else cat_c
+        tgt_c = str(cand.get("target", "")).strip().lower()
+        dir_c = str(cand.get("direction", "")).strip().lower()
+
         for already in selected:
-            same_subject = (
-                cand.get("category_id") == already.get("category_id")
-                and cand.get("target") == already.get("target")
-            )
-            if same_subject and cand.get("direction") != already.get("direction"):
+            cat_a = str(already.get("category_id", "")).zfill(2)
+            spec_a = CATALOG_BY_ID.get(cat_a)
+            parent_a = spec_a.parent_category_id if spec_a and spec_a.parent_category_id else cat_a
+            tgt_a = str(already.get("target", "")).strip().lower()
+            dir_a = str(already.get("direction", "")).strip().lower()
+
+            same_subject = parent_c == parent_a and tgt_c == tgt_a
+            if same_subject and dir_c != dir_a:
                 is_conflicting_pair = True
                 rejected_frontier_reasons.append(
                     f"{cand['selection_key']}: par opuesto Más/Menos sobre el mismo conteo que {already['selection_key']}"
                 )
                 break
-            if same_subject and cand.get("direction") == already.get("direction"):
+            if same_subject and dir_c == dir_a:
                 is_conflicting_pair = True
                 rejected_frontier_reasons.append(
                     f"{cand['selection_key']}: línea anidada redundante con {already['selection_key']}"
@@ -474,18 +701,28 @@ def generate_comparisons_and_select_top3(
             if j_stats is not None:
                 lift = j_stats["lift"]
                 phi = j_stats["phi"]
+                abs_phi = abs(phi)
                 fam_a = already.get("canonical_family", "")
                 fam_b = cand.get("canonical_family", "")
-                if fam_a == fam_b and (lift > max_correlation_lift or phi > max_phi_same_family):
+                if fam_a == fam_b and (lift > max_correlation_lift or abs_phi > max_phi_same_family):
                     is_conflicting_pair = True
                     rejected_frontier_reasons.append(
                         f"{cand['selection_key']}: colinealidad excesiva en familia '{fam_b}' (phi={phi:.3f}, Lift={lift:.2f}x) con {already['selection_key']}"
                     )
                     break
                 if (
+                    {fam_a, fam_b} in ({"shots", "shots_player"}, {"sot", "sot_player"})
+                    and (lift > max_correlation_lift or abs_phi > max_phi_coupled_volume)
+                ):
+                    is_conflicting_pair = True
+                    rejected_frontier_reasons.append(
+                        f"{cand['selection_key']}: colinealidad equipo-jugador en '{fam_a}/{fam_b}' (phi={phi:.3f}, Lift={lift:.2f}x) con {already['selection_key']}"
+                    )
+                    break
+                if (
                     {fam_a, fam_b} <= coupled_volume_families
-                    and cand.get("target") == already.get("target") == "match"
-                    and phi > max_phi_coupled_volume
+                    and tgt_c in ("match", "total") and tgt_a in ("match", "total")
+                    and abs_phi > max_phi_coupled_volume
                 ):
                     is_conflicting_pair = True
                     rejected_frontier_reasons.append(
@@ -493,10 +730,18 @@ def generate_comparisons_and_select_top3(
                     )
                     break
 
+        if not is_conflicting_pair and len(selected) == 2:
+            tri_stats = _compute_top3_portfolio_stats([selected[0], selected[1], cand])
+            if tri_stats["joint_3way_lift"] > 1.65:
+                is_conflicting_pair = True
+                rejected_frontier_reasons.append(
+                    f"{cand['selection_key']}: concentración excesiva 3-vías (Lift3={tri_stats['joint_3way_lift']:.2f}x > 1.65x)"
+                )
+
         if not is_conflicting_pair:
             selected.append(cand)
 
-    # Step 4: Compute Joint Dependency Matrix P(A), P(B), P(A ^ B), P(B | A), phi(A, B)
+    # Step 4: Compute Joint Dependency Matrix P(A), P(B), P(A ^ B), P(B | A), phi(A, B) & 3-Way Portfolio Risk
     dependency_matrix: List[Dict[str, Any]] = []
     for i in range(len(selected)):
         for j in range(i + 1, len(selected)):
@@ -527,6 +772,8 @@ def generate_comparisons_and_select_top3(
                     }
                 )
 
+    portfolio_metrics = _compute_top3_portfolio_stats(selected)
+
     clean_selected = []
     for idx, s in enumerate(selected, start=1):
         copy_s = {k: v for k, v in s.items() if k not in ("hit_vector", "hit_mask")}
@@ -541,6 +788,8 @@ def generate_comparisons_and_select_top3(
         "comparadas_a_fondo": len(potential_top3),
         "pairwise_comparisons_count": len(comparisons),
         "bradley_terry_consistency_ratio": consistency_ratio,
+        "pareto_dominance_depth": portfolio_metrics["pareto_dominance_depth"],
+        "top3_joint_hit_prob": portfolio_metrics["top3_joint_hit_prob"],
         "no_resueltas": unresolved_count,
         "unexamined_capable_of_beating_pick3": 0,
         "coverage_verified": unresolved_count == 0 and consistency_ratio < 0.10,
@@ -563,12 +812,15 @@ def generate_comparisons_and_select_top3(
                 "universal_score": c["universal_robustness_score"],
                 "bt_rating": c["bradley_terry_rating"],
                 "is_pareto_optimal": c["is_pareto_optimal"],
+                "pareto_layer": c.get("pareto_layer", 1),
+                "pareto_dominance_depth": c.get("pareto_dominance_depth", 0.90),
                 "frustration_penalty": c["frustration_penalty"],
             }
             for c in potential_top3[:8]
         ],
         "comparisons": comparisons,
         "dependency_matrix": dependency_matrix,
+        "portfolio_metrics": portfolio_metrics,
         "coverage_certificate": coverage_certificate,
     }
 

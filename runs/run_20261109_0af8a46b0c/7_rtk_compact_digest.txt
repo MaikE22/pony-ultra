@@ -1,29 +1,29 @@
 === [RTK COMPACT DIGEST | PONY-ULTRA 3.4] run_id=run_20261109_0af8a46b0c | fixture=fix_tecnico_universitario_vs_manta_2026-11-09 ===
-SIMS=5000 (2-Phase 45'+45') | INVARIANTS_OK=True | LAMBDA_SHRUNK=(1.548, 0.9601) | DC_RHO=-0.07 | TEMPORAL=MATCHDAY_24H (xi_floor=0.05)
-K2_CERT: eligibles=60/60 | pareto_opt=4 | frontier=8 | pairs=28 | BT_CR=0.0 | unresolved=0 | VERIFIED=True
-GRAPH->SIM_MODS: actions=3 [Graph node 'N_CONTEXT_ALTITUDE_BELLAVISTA' (altitude_hypoxia) -> shots (14.8,8.4)->(15.244,8.568), away.expected_goals 0.85->0.8202; Graph node 'N_TACTIC_DUARTE_LOW_BLOCK' -> home.opponent_block_rate 0.28 -> 0.335; Graph node 'N_TACTIC_WIDE_FUNNEL_CORNERS' -> corners boost (6.4,3.2) -> (6.592,3.296)] | RECEIPT_SHA256=a764405aec95b026cee74f9203f93e911fd68147b4f6003bd91a2c729d1567a9
+SIMS=5000 (2-Phase 45'+45') | INVARIANTS_OK=True | LAMBDA_SHRUNK=(1.548, 0.9601) | DC_RHO=-0.07 | TEMPORAL=STANDARD_PRE_MATCH (xi_floor=0.065)
+K2_CERT: eligibles=60/60 | pareto_opt=4 (depth=0.9216) | frontier=8 | pairs=28 | BT_CR=0.0 | unresolved=0 | VERIFIED=True
+GRAPH->SIM_MODS: actions=4 [Graph node 'N_CONTEXT_ALTITUDE_BELLAVISTA' (altitude_hypoxia) -> shots (14.8,8.4)->(15.244,8.568), away.expected_goals 0.85->0.8202; Graph node 'N_TACTIC_USUCAR_PRESS_HIGH' (press_duel_friction) -> tackles (14.5,18.0)->(15.007,18.63); Graph node 'N_TACTIC_DUARTE_LOW_BLOCK' -> home.opponent_block_rate 0.28 -> 0.335; Graph node 'N_TACTIC_WIDE_FUNNEL_CORNERS' -> corners boost (6.4,3.2) -> (6.592,3.296)] | RECEIPT_SHA256=da4eaa8fca90a1cf97f3518a36778ef0466dd7dace3863e17ca53d31413349d4
 --- GOD NODES (Graphify + xT 2-Hop Flow Bridge) ---
   * N_CONTEXT_ALTITUDE_BELLAVISTA [context_environmental|EXTRACTED] deg=5 exc=4.53 flow_bridge=2.515 :: Altitud 2.580 msnm Bellavista de Ambato: ventaja fisiológica y balística para el Rodillo Rojo ante rival costero (Manta, 6 msnm)
   * N_TACTIC_WIDE_FUNNEL_CORNERS [tactical_mechanism|EXTRACTED] deg=4 exc=3.63 flow_bridge=5.359 :: Desbordes de Estupiñán y Bocanegra forzando centros rasos y desvíos a córner
   * N_TACTIC_USUCAR_PRESS_HIGH [tactical_system|EXTRACTED] deg=2 exc=1.87 flow_bridge=1.185 :: Francisco Usúcar 4-2-3-1 de presión media-alta y circulación rápida exterior
-  * cat_14_shots_alt_home_over_11.5 [market_target|CALCULATED] deg=1 exc=0.95 flow_bridge=0.725 :: Remates Alternativos Técnico - Más de 11.5
+  * N_PLAYER_ESTUPINAN_CROSS [player_profile|EXTRACTED] deg=1 exc=0.94 flow_bridge=0.72 :: Luis Estupiñán (Técnico Universitario): desborde 1v1 y centros constantes desde banda derecha
 --- SHEAF CONTRADICTIONS (Recall H^1 Frustrated Cycles) ---
   * NONE (0 frustrated cycles)
 --- PARETO FRONTIER & BRADLEY-TERRY TOP 8 ---
-  #1 cat_08_corners_home_over_4.5 (Cat 08) | BT=0.7622 | Score=0.7787 | P=78.3% [CI95_low=70.3%] | Tail=0.803 | Graph=0.913 (orphan=False) | Pareto=True
-  #2 cat_14_shots_alt_home_over_11.5 (Cat 14) | BT=0.1167 | Score=0.7050 | P=68.9% [CI95_low=60.3%] | Tail=0.729 | Graph=0.919 (orphan=False) | Pareto=True
-  #3 cat_07_corners_over_8.5 (Cat 07) | BT=0.0976 | Score=0.7036 | P=68.3% [CI95_low=59.6%] | Tail=0.716 | Graph=0.961 (orphan=False) | Pareto=True
-  #4 cat_08_corners_home_over_5.5 (Cat 08) | BT=0.0193 | Score=0.6787 | P=65.2% [CI95_low=56.3%] | Tail=0.693 | Graph=0.963 (orphan=False) | Pareto=True
-  #5 cat_17_shots_delgado_over_2.5 (Cat 17) | BT=0.0022 | Score=0.6381 | P=61.3% [CI95_low=51.7%] | Tail=0.677 | Graph=0.895 (orphan=False) | Pareto=False
-  #6 cat_12_shots_away_under_9.5 (Cat 12) | BT=0.0012 | Score=0.6364 | P=63.4% [CI95_low=54.1%] | Tail=0.587 | Graph=0.871 (orphan=False) | Pareto=False
-  #7 cat_19_sot_away_under_3.5 (Cat 19) | BT=0.0009 | Score=0.6342 | P=63.5% [CI95_low=54.2%] | Tail=0.579 | Graph=0.865 (orphan=False) | Pareto=False
-  #8 cat_11_shots_home_over_13.5 (Cat 11) | BT=0.0000 | Score=0.6011 | P=56.6% [CI95_low=47.4%] | Tail=0.613 | Graph=0.899 (orphan=False) | Pareto=False
+  #1 cat_08_corners_home_over_4.5 (Cat 08) | BT=0.4259 | Score=0.7874 | P=79.9% [CI95_low=71.9%] | Tail=0.824 | Graph=0.919 (orphan=False) | Pareto=True
+  #2 cat_07_corners_over_8.5 (Cat 07) | BT=0.1801 | Score=0.7086 | P=69.8% [CI95_low=61.0%] | Tail=0.737 | Graph=0.963 (orphan=False) | Pareto=True
+  #3 cat_08_corners_home_over_5.5 (Cat 08) | BT=0.1503 | Score=0.6983 | P=68.6% [CI95_low=59.7%] | Tail=0.731 | Graph=0.965 (orphan=False) | Pareto=True
+  #4 cat_14_shots_alt_home_over_11.5 (Cat 14) | BT=0.1322 | Score=0.6930 | P=68.2% [CI95_low=59.3%] | Tail=0.738 | Graph=0.925 (orphan=False) | Pareto=True
+  #5 cat_17_shots_delgado_over_2.5 (Cat 17) | BT=0.0323 | Score=0.6141 | P=59.4% [CI95_low=49.4%] | Tail=0.683 | Graph=0.901 (orphan=False) | Pareto=False
+  #6 cat_19_sot_away_under_3.5 (Cat 19) | BT=0.0299 | Score=0.6191 | P=62.5% [CI95_low=52.9%] | Tail=0.537 | Graph=0.871 (orphan=False) | Pareto=False
+  #7 cat_12_shots_away_under_9.5 (Cat 12) | BT=0.0284 | Score=0.6156 | P=61.7% [CI95_low=52.2%] | Tail=0.548 | Graph=0.877 (orphan=False) | Pareto=False
+  #8 cat_11_shots_home_over_13.5 (Cat 11) | BT=0.0208 | Score=0.5839 | P=55.5% [CI95_low=46.1%] | Tail=0.628 | Graph=0.906 (orphan=False) | Pareto=False
 --- SELECTED TOP 3 (COMPLETE_TOP_3) ---
-  [PICK 1] cat_08_corners_home_over_4.5 | Cat=08 | Title='Córners Técnico Universitario - Más de 4.5' | OddsID=1.48 | P=78.28% | E[stat]=6.873 (SD=2.954, z=0.8034) | CI95=[70.3% - 86.3%] | BT=0.7622 | GraphSup=0.9127 (orphan=False, frust=0.0) | Stress=0.8635 | n=12 | Rule=Opta / Betano Standard
-  [PICK 2] cat_14_shots_alt_home_over_11.5 | Cat=14 | Title='Remates Alternativos Técnico - Más de 11.5' | OddsID=1.42 | P=68.94% | E[stat]=15.247 (SD=6.633, z=0.5649) | CI95=[60.3% - 77.6%] | BT=0.1167 | GraphSup=0.9187 (orphan=False, frust=0.0) | Stress=0.8264 | n=12 | Rule=Opta / Betano Standard
-  [PICK 3] cat_17_shots_delgado_over_2.5 | Cat=17 | Title='Remates Bagner Delgado - Más de 2.5' | OddsID=1.75 | P=61.26% | E[stat]=3.456 (SD=2.264, z=0.4223) | CI95=[51.7% - 70.9%] | BT=0.0022 | GraphSup=0.8946 (orphan=False, frust=0.0) | Stress=0.7838 | n=12 | Rule=Opta / Betano Player Props
---- JOINT DEPENDENCY MATRIX P(A ^ B) & PHI CORRELATION ---
-  * cat_08_corners_home_over_4.5 ^ cat_14_shots_alt_home_over_11.5: P(A)=78.28%, P(B)=68.94% -> P(A^B)=58.30% | P(B|A)=74.48% | Indep=53.97% | Lift=1.08x | phi=0.227 | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).
-  * cat_08_corners_home_over_4.5 ^ cat_17_shots_delgado_over_2.5: P(A)=78.28%, P(B)=61.26% -> P(A^B)=51.26% | P(B|A)=65.48% | Indep=47.95% | Lift=1.069x | phi=0.165 | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).
-  * cat_14_shots_alt_home_over_11.5 ^ cat_17_shots_delgado_over_2.5: P(A)=68.94%, P(B)=61.26% -> P(A^B)=52.54% | P(B|A)=76.21% | Indep=42.23% | Lift=1.244x | phi=0.457 | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).
---- FILTERED IN FRONTIER: cat_07_corners_over_8.5: colinealidad excesiva en familia 'corners' (phi=0.560, Lift=1.20x) con cat_08_corners_home_over_4.5 | cat_08_corners_home_over_5.5: línea anidada redundante con cat_08_corners_home_over_4.5 ---
+  [PICK 1] cat_08_corners_home_over_4.5 | Cat=08 | Title='Córners Técnico Universitario - Más de 4.5' | OddsID=1.48 | P=79.92% | E[stat]=7.222 (SD=3.208, z=0.8816) | CI95=[71.9% - 88.0%] | BT=0.4259 | GraphSup=0.9188 (orphan=False, frust=0.0) | Stress=0.8157 | n=12 | Rule=Opta / Betano Standard
+  [PICK 2] cat_14_shots_alt_home_over_11.5 | Cat=14 | Title='Remates Alternativos Técnico - Más de 11.5' | OddsID=1.42 | P=68.20% | E[stat]=15.287 (SD=6.812, z=0.5918) | CI95=[59.3% - 77.1%] | BT=0.1322 | GraphSup=0.9248 (orphan=False, frust=0.0) | Stress=0.7438 | n=12 | Rule=Opta / Betano Standard
+  [PICK 3] cat_19_sot_away_under_3.5 | Cat=19 | Title='Tiros al Arco Manta FC - Menos de 3.5' | OddsID=1.65 | P=62.46% | E[stat]=3.134 (SD=2.033, z=0.0856) | CI95=[52.9% - 72.0%] | BT=0.0299 | GraphSup=0.8707 (orphan=False, frust=0.0) | Stress=0.6885 | n=12 | Rule=Opta / Betano Standard
+--- JOINT DEPENDENCY MATRIX P(A ^ B) & PHI CORRELATION [PORTFOLIO_3WAY: P(1^2^3)=35.1% | P(>=2)=78.6% | P(0/3)=3.1% | Lift3=1.03x | EntropyEff=0.987] ---
+  * cat_08_corners_home_over_4.5 ^ cat_14_shots_alt_home_over_11.5: P(A)=79.92%, P(B)=68.20% -> P(A^B)=58.48% | P(B|A)=73.17% | Indep=54.51% | Lift=1.073x | phi=0.213 | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).
+  * cat_08_corners_home_over_4.5 ^ cat_19_sot_away_under_3.5: P(A)=79.92%, P(B)=62.46% -> P(A^B)=48.84% | P(B|A)=61.11% | Indep=49.92% | Lift=0.978x | phi=-0.056 | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).
+  * cat_14_shots_alt_home_over_11.5 ^ cat_19_sot_away_under_3.5: P(A)=68.20%, P(B)=62.46% -> P(A^B)=41.40% | P(B|A)=60.70% | Indep=42.60% | Lift=0.972x | phi=-0.053 | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).
+--- FILTERED IN FRONTIER: cat_07_corners_over_8.5: colinealidad excesiva en familia 'corners' (phi=0.535, Lift=1.18x) con cat_08_corners_home_over_4.5 | cat_08_corners_home_over_5.5: línea anidada redundante con cat_08_corners_home_over_4.5 | cat_17_shots_delgado_over_2.5: colinealidad equipo-jugador en 'shots/shots_player' (phi=0.451, Lift=1.25x) con cat_14_shots_alt_home_over_11.5 ---

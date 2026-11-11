@@ -23,15 +23,15 @@
       "god_node_score": 5.348
     },
     {
-      "node_id": "cat_15_shots_alt_away_over_11.5",
-      "node_type": "market_target",
-      "label": "Remates Barcelona Alternativo - Más de 11.5",
-      "epistemic_tag": "CALCULATED",
+      "node_id": "node_atleti_120m_ucl_fatigue",
+      "node_type": "context_fatigue",
+      "label": "Fatiga crítica Atlético: 120 min + penaltis vs Real Madrid 93.5h antes (5 PJ en 19d) vs 118h de descanso del Barça (inst_04_multicomp_rest)",
+      "epistemic_tag": "EXTRACTED",
       "degree": 3,
-      "excitatory_mass": 2.76,
-      "inhibitory_mass": 0.0,
-      "flow_bridge_score": 1.63,
-      "god_node_score": 5.308
+      "excitatory_mass": 1.8,
+      "inhibitory_mass": 0.92,
+      "flow_bridge_score": 1.61,
+      "god_node_score": 5.276
     },
     {
       "node_id": "node_simeone_low_block_funnel",
@@ -45,23 +45,23 @@
       "god_node_score": 5.108
     },
     {
-      "node_id": "node_atleti_120m_ucl_fatigue",
-      "node_type": "context_fatigue",
-      "label": "Fatiga crítica Atlético: 120 min + penaltis vs Real Madrid 93.5h antes (5 PJ en 19d) vs 118h de descanso del Barça (inst_04_multicomp_rest)",
+      "node_id": "node_barca_high_line_trap",
+      "node_type": "tactical_system",
+      "label": "Línea adelantada extrema de Hansi Flick (48m, PPDA 8.4, 3.4 fueras de juego/90 y 67.4% posesión)",
       "epistemic_tag": "EXTRACTED",
-      "degree": 3,
-      "excitatory_mass": 1.8,
-      "inhibitory_mass": 0.92,
+      "degree": 2,
+      "excitatory_mass": 0.9,
+      "inhibitory_mass": 0.9,
       "flow_bridge_score": 1.15,
-      "god_node_score": 5.092
+      "god_node_score": 3.54
     }
   ],
   "sheaf_contradictions": [
     {
       "target_node_id": "cat_11_shots_home_over_12.5",
-      "frustration_score": 0.4194,
-      "excitatory_weight": 0.65,
-      "inhibitory_weight": 0.9,
+      "frustration_score": 0.3886,
+      "excitatory_weight": 0.642,
+      "inhibitory_weight": 1.011,
       "supporting_mechanisms": [
         "El Atlético promedia 12.8 tiros/p en el global de LaLiga."
       ],
@@ -72,9 +72,9 @@
     },
     {
       "target_node_id": "cat_01_1x2_home",
-      "frustration_score": 0.4321,
-      "excitatory_weight": 0.7,
-      "inhibitory_weight": 0.92,
+      "frustration_score": 0.4006,
+      "excitatory_weight": 0.663,
+      "inhibitory_weight": 0.992,
       "supporting_mechanisms": [
         "Atlético llega invicto como local en LaLiga (10V-3E-0D en 13 PJ en el Metropolitano)."
       ],
@@ -85,9 +85,9 @@
     },
     {
       "target_node_id": "cat_17_shots_sorloth_over_2.5",
-      "frustration_score": 0.4026,
-      "excitatory_weight": 0.62,
-      "inhibitory_weight": 0.92,
+      "frustration_score": 0.349,
+      "excitatory_weight": 0.554,
+      "inhibitory_weight": 1.033,
       "supporting_mechanisms": [
         "Sørloth promedia 4.60 remates por 90 minutos y marcó en los dos H2Hs anteriores entrando desde el banquillo."
       ],
@@ -100,76 +100,90 @@
   "market_graph_support": {
     "__meta__": {
       "has_shot_block_duel": true,
-      "total_edges": 15
+      "total_edges": 15,
+      "tactical_traps": [
+        "STERILE_POSSESSION_TRAP",
+        "LOW_BLOCK_COUNTER_TRAP",
+        "HIGH_PRESS_BUILDUP_TRAP"
+      ]
     },
     "cat_15_shots_alt_away_over_11.5": {
-      "graph_support": 0.9722,
-      "direct_pos": 2.76,
+      "graph_support": 0.9746,
+      "direct_pos": 2.9781,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 2.76,
+      "three_hop_flow": 0.0,
+      "raw_signal": 2.9781,
       "n_edges": 3
     },
     "cat_17_shots_yamal_over_2.5": {
-      "graph_support": 0.8353,
-      "direct_pos": 0.94,
+      "graph_support": 0.8575,
+      "direct_pos": 1.0558,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.94,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.0558,
       "n_edges": 1
     },
     "cat_08_corners_away_over_4.5": {
-      "graph_support": 0.9433,
-      "direct_pos": 1.83,
+      "graph_support": 0.952,
+      "direct_pos": 1.9941,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 1.83,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.9941,
       "n_edges": 2
     },
     "cat_04_btts_yes": {
-      "graph_support": 0.9519,
-      "direct_pos": 1.79,
+      "graph_support": 0.9604,
+      "direct_pos": 1.9505,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.2025,
-      "raw_signal": 1.9925,
+      "two_hop_flow": 0.2605,
+      "three_hop_flow": 0.0,
+      "raw_signal": 2.2111,
       "n_edges": 2
     },
     "node_alvarez_giuliano_transitions": {
-      "graph_support": 0.8269,
-      "direct_pos": 0.9,
+      "graph_support": 0.8374,
+      "direct_pos": 0.9502,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.9,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.9502,
       "n_edges": 1
     },
     "cat_11_shots_home_over_12.5": {
-      "graph_support": 0.4881,
-      "direct_pos": 0.65,
-      "direct_neg": 0.9,
-      "two_hop_flow": 0.1463,
-      "raw_signal": -0.1038,
+      "graph_support": 0.4356,
+      "direct_pos": 0.6425,
+      "direct_neg": 1.0109,
+      "two_hop_flow": 0.1656,
+      "three_hop_flow": 0.0,
+      "raw_signal": -0.2028,
       "n_edges": 2
     },
     "cat_01_1x2_home": {
-      "graph_support": 0.4271,
-      "direct_pos": 0.7,
-      "direct_neg": 0.92,
+      "graph_support": 0.3767,
+      "direct_pos": 0.6629,
+      "direct_neg": 0.992,
       "two_hop_flow": 0.0,
-      "raw_signal": -0.22,
+      "three_hop_flow": 0.0,
+      "raw_signal": -0.3291,
       "n_edges": 2
     },
     "cat_17_shots_sorloth_over_2.5": {
-      "graph_support": 0.4573,
-      "direct_pos": 0.62,
-      "direct_neg": 0.92,
-      "two_hop_flow": 0.1395,
-      "raw_signal": -0.1605,
+      "graph_support": 0.3734,
+      "direct_pos": 0.5539,
+      "direct_neg": 1.0333,
+      "two_hop_flow": 0.1428,
+      "three_hop_flow": 0.0,
+      "raw_signal": -0.3367,
       "n_edges": 2
     }
   },
   "graph_param_modulations": {
-    "applied_count": 2,
+    "applied_count": 3,
     "modulations": [
+      "Graph node 'node_barca_high_line_trap' (press_duel_friction) -> tackles (17.2,16.2)->(17.802,16.767)",
       "Graph node 'node_atleti_120m_ucl_fatigue' -> home.expected_goals 1.52 -> 1.4616",
       "Graph node 'node_simeone_low_block_funnel' -> home.opponent_block_rate 0.25 -> 0.305"
     ],
@@ -177,6 +191,7 @@
   },
   "graphify_export": {
     "nodes": 13,
-    "links": 15
+    "links": 15,
+    "communities": 5
   }
 }

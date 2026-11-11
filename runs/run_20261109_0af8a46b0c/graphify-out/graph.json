@@ -3,7 +3,8 @@
   "multigraph": false,
   "graph": {
     "fixture_id": "fix_tecnico_universitario_vs_manta_2026-11-09",
-    "run_id": "run_20261109_0af8a46b0c"
+    "run_id": "run_20261109_0af8a46b0c",
+    "communities_count": 4
   },
   "nodes": [
     {
@@ -12,7 +13,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "node_type": "context_environmental",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 0,
+      "community_name": "Context, Referee & Environment"
     },
     {
       "id": "N_TACTIC_USUCAR_PRESS_HIGH",
@@ -20,7 +23,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "node_type": "tactical_system",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 1,
+      "community_name": "Home Tactical & Attacking Chain"
     },
     {
       "id": "N_TACTIC_WIDE_FUNNEL_CORNERS",
@@ -28,7 +33,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "node_type": "tactical_mechanism",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 1,
+      "community_name": "Home Tactical & Attacking Chain"
     },
     {
       "id": "N_DUEL_SHOT_BLOCK_MANTA_BOX",
@@ -36,7 +43,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "node_type": "tactical_mechanism",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 1,
+      "community_name": "Home Tactical & Attacking Chain"
     },
     {
       "id": "N_PLAYER_DELGADO_VOLUME",
@@ -44,7 +53,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "node_type": "player_profile",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 1,
+      "community_name": "Home Tactical & Attacking Chain"
     },
     {
       "id": "N_PLAYER_ESTUPINAN_CROSS",
@@ -52,7 +63,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "node_type": "player_profile",
-      "epistemic_tag": "EXTRACTED"
+      "epistemic_tag": "EXTRACTED",
+      "community": 1,
+      "community_name": "Home Tactical & Attacking Chain"
     },
     {
       "id": "cat_01_1x2_home",
@@ -60,7 +73,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 4,
+      "community_name": "Goal, Result & SOT/Saves Markets"
     },
     {
       "id": "cat_02_double_chance_1x",
@@ -68,7 +83,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 4,
+      "community_name": "Goal, Result & SOT/Saves Markets"
     },
     {
       "id": "cat_08_corners_home_over_4.5",
@@ -76,7 +93,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_08_corners_home_over_5.5",
@@ -84,7 +103,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_07_corners_over_8.5",
@@ -92,7 +113,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_11_shots_home_over_13.5",
@@ -100,7 +123,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_14_shots_alt_home_over_11.5",
@@ -108,7 +133,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_12_shots_away_under_9.5",
@@ -116,7 +143,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_17_shots_delgado_over_2.5",
@@ -124,7 +153,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 3,
+      "community_name": "Volume & Discipline Markets (Shots/Corners/Cards/Passes)"
     },
     {
       "id": "cat_19_sot_away_under_3.5",
@@ -132,7 +163,9 @@
       "file_type": "concept",
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "node_type": "market_target",
-      "epistemic_tag": "CALCULATED"
+      "epistemic_tag": "CALCULATED",
+      "community": 4,
+      "community_name": "Goal, Result & SOT/Saves Markets"
     }
   ],
   "links": [
@@ -141,132 +174,156 @@
       "target": "N_TACTIC_WIDE_FUNNEL_CORNERS",
       "relation": "enabled",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "weight": 0.88,
       "polarity": 1,
       "rationale": "El desgaste físico de Manta en 2.580m a partir del 45' abre los costados defensivos para Técnico.",
-      "counter_hypothesis": "Manta mantiene repliegue compacto sin desfondarse."
+      "counter_hypothesis": "Manta mantiene repliegue compacto sin desfondarse.",
+      "sample_n": 12
     },
     {
       "source": "N_TACTIC_USUCAR_PRESS_HIGH",
       "target": "N_TACTIC_WIDE_FUNNEL_CORNERS",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "weight": 0.92,
       "polarity": 1,
       "rationale": "La progresión por bandas de Estupiñán y Bocanegra fuerza centros desviados a saque de esquina.",
-      "counter_hypothesis": "Ataques contenidos en el centro del campo."
+      "counter_hypothesis": "Ataques contenidos en el centro del campo.",
+      "sample_n": 12
     },
     {
       "source": "N_PLAYER_ESTUPINAN_CROSS",
       "target": "cat_08_corners_home_over_4.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "weight": 0.94,
       "polarity": 1,
       "rationale": "Los desbordes 1v1 de Estupiñán generan desvíos permanentes al córner (Técnico promedia 6.2 córners de local).",
-      "counter_hypothesis": "Despejes laterales a saque de banda."
+      "counter_hypothesis": "Despejes laterales a saque de banda.",
+      "sample_n": 12
     },
     {
       "source": "N_TACTIC_WIDE_FUNNEL_CORNERS",
       "target": "cat_08_corners_home_over_5.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "weight": 0.9,
       "polarity": 1,
       "rationale": "El asedio exterior sostenido supera los 5 córners locales en el Bellavista.",
-      "counter_hypothesis": "Gol rápido que enfríe el partido."
+      "counter_hypothesis": "Gol rápido que enfríe el partido.",
+      "sample_n": 12
     },
     {
       "source": "N_TACTIC_WIDE_FUNNEL_CORNERS",
       "target": "cat_07_corners_over_8.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "weight": 0.93,
       "polarity": 1,
       "rationale": "El volumen de córners locales empuja la línea general por encima de 8.5.",
-      "counter_hypothesis": "Manta no suma ningún córner."
+      "counter_hypothesis": "Manta no suma ningún córner.",
+      "sample_n": 12
     },
     {
       "source": "N_DUEL_SHOT_BLOCK_MANTA_BOX",
       "target": "cat_11_shots_home_over_13.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "weight": 0.91,
       "polarity": 1,
       "rationale": "El bloque de 30m de Manta acumula piernas en la frontal; bajo Opta, los tiros bloqueados suman como Remates Totales.",
-      "counter_hypothesis": "Tiros que no logran salir de los pies de los delanteros."
+      "counter_hypothesis": "Tiros que no logran salir de los pies de los delanteros.",
+      "sample_n": 12
     },
     {
       "source": "N_TACTIC_USUCAR_PRESS_HIGH",
       "target": "cat_14_shots_alt_home_over_11.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "weight": 0.95,
       "polarity": 1,
       "rationale": "Línea alternativa ultraconservadora garantizada por el promedio de 14.6 tiros de Técnico en casa.",
-      "counter_hypothesis": "Partido anormalmente cerrado con menos de 12 tiros."
+      "counter_hypothesis": "Partido anormalmente cerrado con menos de 12 tiros.",
+      "sample_n": 12
     },
     {
       "source": "N_CONTEXT_ALTITUDE_BELLAVISTA",
       "target": "cat_12_shots_away_under_9.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "weight": 0.92,
       "polarity": 1,
       "rationale": "Manta apenas promedia 8.4 remates fuera y la altitud merma su volumen ofensivo en el 2T.",
-      "counter_hypothesis": "Contragolpes constantes con finalización rápida."
+      "counter_hypothesis": "Contragolpes constantes con finalización rápida.",
+      "sample_n": 12
     },
     {
       "source": "N_CONTEXT_ALTITUDE_BELLAVISTA",
       "target": "cat_19_sot_away_under_3.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "weight": 0.91,
       "polarity": 1,
       "rationale": "Manta registra solo 2.7 tiros al arco por partido en la sierra, neutralizado por la zaga de Usúcar.",
-      "counter_hypothesis": "Tiros libres directos peligrosos de Joaquín Vergés."
+      "counter_hypothesis": "Tiros libres directos peligrosos de Joaquín Vergés.",
+      "sample_n": 12
     },
     {
       "source": "N_PLAYER_DELGADO_VOLUME",
       "target": "cat_17_shots_delgado_over_2.5",
       "relation": "caused",
       "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "weight": 0.91,
       "polarity": 1,
       "rationale": "Delgado concentra el 24% de los disparos del equipo con tiros desde media y corta distancia.",
-      "counter_hypothesis": "Sustitución prematura en el minuto 65."
+      "counter_hypothesis": "Sustitución prematura en el minuto 65.",
+      "sample_n": 12
     },
     {
       "source": "N_CONTEXT_ALTITUDE_BELLAVISTA",
       "target": "cat_01_1x2_home",
       "relation": "supports",
       "confidence": "EXTRACTED",
+      "confidence_score": 0.938,
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "weight": 0.88,
       "polarity": 1,
       "rationale": "La ventaja física de localía a 2.580m y la necesidad urgente de puntos favorecen el triunfo del Rodillo Rojo.",
-      "counter_hypothesis": "Empate 0-0 por falta de puntería."
+      "counter_hypothesis": "Empate 0-0 por falta de puntería.",
+      "sample_n": 12
     },
     {
       "source": "N_CONTEXT_ALTITUDE_BELLAVISTA",
       "target": "cat_02_double_chance_1x",
       "relation": "supports",
       "confidence": "EXTRACTED",
+      "confidence_score": 0.938,
       "source_file": "runs/run_20261109_0af8a46b0c/input_bundle.json",
       "weight": 0.94,
       "polarity": 1,
       "rationale": "Técnico Universitario tiene una tasa superior al 80% de no perder en casa frente a equipos de la costa.",
-      "counter_hypothesis": "Victoria sorpresiva de Manta."
+      "counter_hypothesis": "Victoria sorpresiva de Manta.",
+      "sample_n": 12
     }
   ]
 }

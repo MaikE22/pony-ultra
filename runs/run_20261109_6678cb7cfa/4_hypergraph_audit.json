@@ -19,8 +19,8 @@
       "degree": 3,
       "excitatory_mass": 1.86,
       "inhibitory_mass": 0.93,
-      "flow_bridge_score": 2.0448,
-      "god_node_score": 5.4919
+      "flow_bridge_score": 3.384,
+      "god_node_score": 6.0276
     },
     {
       "node_id": "N_SVOGE_AWAY_STERILITY",
@@ -45,145 +45,166 @@
       "god_node_score": 3.612
     },
     {
-      "node_id": "cat_12_shots_away_under_8.5",
-      "node_type": "market_target",
-      "label": "Remates Sportist Svoge - Menos de 8.5",
-      "epistemic_tag": "CALCULATED",
+      "node_id": "N_COACH_RODE",
+      "node_type": "coach_regime",
+      "label": "Renārs Rode (DT Fratria): 4-2-3-1 posesión 56% y PPDA 10.5 con juego asociativo",
+      "epistemic_tag": "EXTRACTED",
       "degree": 2,
-      "excitatory_mass": 1.86,
+      "excitatory_mass": 1.8,
       "inhibitory_mass": 0.0,
-      "flow_bridge_score": 1.18,
-      "god_node_score": 3.588
+      "flow_bridge_score": 1.15,
+      "god_node_score": 3.54
     }
   ],
   "sheaf_contradictions": [],
   "market_graph_support": {
     "__meta__": {
       "has_shot_block_duel": true,
-      "total_edges": 16
+      "total_edges": 16,
+      "tactical_traps": [
+        "STERILE_POSSESSION_TRAP",
+        "LOW_BLOCK_COUNTER_TRAP",
+        "HIGH_PRESS_BUILDUP_TRAP"
+      ]
     },
     "N_TACTIC_FRATRIA_WIDE_OVERLOAD": {
-      "graph_support": 0.8312,
-      "direct_pos": 0.92,
+      "graph_support": 0.8387,
+      "direct_pos": 0.9568,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.92,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.9568,
       "n_edges": 1
     },
     "N_TACTIC_SVOGE_LOW_BLOCK": {
-      "graph_support": 0.8353,
-      "direct_pos": 0.94,
+      "graph_support": 0.8428,
+      "direct_pos": 0.9776,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.94,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.9776,
       "n_edges": 1
     },
     "cat_12_shots_away_under_8.5": {
-      "graph_support": 0.9555,
-      "direct_pos": 1.86,
+      "graph_support": 0.9577,
+      "direct_pos": 1.8795,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.2162,
-      "raw_signal": 2.0762,
+      "two_hop_flow": 0.2523,
+      "three_hop_flow": 0.0,
+      "raw_signal": 2.1319,
       "n_edges": 2
     },
     "cat_19_sot_away_under_2.5": {
-      "graph_support": 0.8332,
-      "direct_pos": 0.93,
+      "graph_support": 0.8297,
+      "direct_pos": 0.9129,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.93,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.9129,
       "n_edges": 1
     },
     "cat_08_corners_home_over_4.5": {
-      "graph_support": 0.8743,
-      "direct_pos": 0.94,
+      "graph_support": 0.8856,
+      "direct_pos": 0.9776,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.2162,
-      "raw_signal": 1.1562,
+      "two_hop_flow": 0.2534,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.231,
       "n_edges": 1
     },
     "cat_08_corners_home_over_5.5": {
-      "graph_support": 0.8684,
-      "direct_pos": 0.91,
+      "graph_support": 0.8798,
+      "direct_pos": 0.9464,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.2093,
-      "raw_signal": 1.1193,
+      "two_hop_flow": 0.2453,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.1917,
       "n_edges": 1
     },
     "cat_11_shots_home_over_11.5": {
-      "graph_support": 0.8704,
-      "direct_pos": 0.92,
+      "graph_support": 0.8818,
+      "direct_pos": 0.9568,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.2116,
-      "raw_signal": 1.1316,
+      "two_hop_flow": 0.248,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.2048,
       "n_edges": 1
     },
     "cat_14_shots_alt_home_over_9.5": {
-      "graph_support": 0.8763,
-      "direct_pos": 0.95,
+      "graph_support": 0.8874,
+      "direct_pos": 0.988,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.2185,
-      "raw_signal": 1.1685,
+      "two_hop_flow": 0.2561,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.2441,
       "n_edges": 1
     },
     "cat_15_shots_alt_away_under_9.5": {
-      "graph_support": 0.8373,
-      "direct_pos": 0.95,
+      "graph_support": 0.8338,
+      "direct_pos": 0.9326,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.95,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.9326,
       "n_edges": 1
     },
     "cat_17_shots_vakula_over_2.5": {
-      "graph_support": 0.8312,
-      "direct_pos": 0.92,
+      "graph_support": 0.8387,
+      "direct_pos": 0.9568,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.92,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.9568,
       "n_edges": 1
     },
     "cat_17_shots_trifonov_over_2.5": {
-      "graph_support": 0.8312,
-      "direct_pos": 0.92,
+      "graph_support": 0.8387,
+      "direct_pos": 0.9568,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.92,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.9568,
       "n_edges": 1
     },
     "cat_01_1x2_home": {
-      "graph_support": 0.9421,
-      "direct_pos": 1.81,
+      "graph_support": 0.9194,
+      "direct_pos": 1.5175,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 1.81,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.5175,
       "n_edges": 2
     },
     "cat_02_double_chance_1x": {
-      "graph_support": 0.8393,
-      "direct_pos": 0.96,
+      "graph_support": 0.7884,
+      "direct_pos": 0.7351,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.96,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.7351,
       "n_edges": 1
     },
     "cat_01_1x2_away": {
-      "graph_support": 0.1887,
+      "graph_support": 0.1345,
       "direct_pos": 0.0,
-      "direct_neg": 0.93,
-      "two_hop_flow": 0.0,
-      "raw_signal": -0.93,
+      "direct_neg": 0.9689,
+      "two_hop_flow": -0.2555,
+      "three_hop_flow": 0.0,
+      "raw_signal": -1.2244,
       "n_edges": 1
     }
   },
   "graph_param_modulations": {
-    "applied_count": 1,
+    "applied_count": 2,
     "modulations": [
+      "Graph node 'N_COACH_RODE' (press_duel_friction) -> tackles (15.0,18.2)->(15.525,18.837)",
       "Graph node 'N_COACH_SIRAKOV' -> home.opponent_block_rate 0.32 -> 0.375"
     ],
     "nodes_inspected": 26
   },
   "graphify_export": {
     "nodes": 20,
-    "links": 16
+    "links": 16,
+    "communities": 5
   }
 }

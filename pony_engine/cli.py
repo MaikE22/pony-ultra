@@ -54,14 +54,16 @@ def format_rtk_compact_digest(master: Dict[str, Any]) -> str:
     cert = master["coverage_certificate"]
     t_core = master.get("temporal_core", {})
     g_mod = master.get("graph_param_modulations", {})
+    p_met = master.get("portfolio_metrics", {}) or {}
     lf_info = master.get("langfuse_telemetry", {})
     lf_tag = f" | LF_TRACE={lf_info.get('trace_id', 'LOCAL')[:8]}({'SYNCED' if lf_info.get('synced') else 'LOCAL'})" if lf_info else ""
     mods_list = g_mod.get("modulations", [])
     mods_short = "; ".join(str(m) for m in mods_list[:4]) if mods_list else "NONE"
+    p_depth = cert.get("pareto_dominance_depth", p_met.get("pareto_dominance_depth", 0.90))
     lines = [
         f"=== [RTK COMPACT DIGEST | PONY-ULTRA 3.4] run_id={master['run_id']} | fixture={master['fixture_id']}{lf_tag} ===",
         f"SIMS={master['n_sims']} (2-Phase 45'+45') | INVARIANTS_OK={master['invariants_ok']} | LAMBDA_SHRUNK=({master['shrunk_lambda_home']}, {master['shrunk_lambda_away']}) | DC_RHO={master['dixon_coles_rho']} | TEMPORAL={t_core.get('temporal_regime', 'STANDARD')} (xi_floor={t_core.get('recommended_xi_uncertainty_floor', 0.065)})",
-        f"K2_CERT: eligibles={cert['total_elegibles']}/{cert['evaluadas_universalmente']} | pareto_opt={cert['pareto_optimal_count']} | frontier={cert['potenciales_top3']} | pairs={cert['pairwise_comparisons_count']} | BT_CR={cert['bradley_terry_consistency_ratio']} | unresolved={cert['no_resueltas']} | VERIFIED={cert['coverage_verified']}",
+        f"K2_CERT: eligibles={cert['total_elegibles']}/{cert['evaluadas_universalmente']} | pareto_opt={cert['pareto_optimal_count']} (depth={p_depth}) | frontier={cert['potenciales_top3']} | pairs={cert['pairwise_comparisons_count']} | BT_CR={cert['bradley_terry_consistency_ratio']} | unresolved={cert['no_resueltas']} | VERIFIED={cert['coverage_verified']}",
         f"GRAPH->SIM_MODS: actions={g_mod.get('applied_count', 0)} [{mods_short}] | RECEIPT_SHA256={master['receipt_sha256']}",
         "--- GOD NODES (Graphify + xT 2-Hop Flow Bridge) ---",
     ]
@@ -92,7 +94,12 @@ def format_rtk_compact_digest(master: Dict[str, Any]) -> str:
             f"  [PICK {p['pick_rank']}] {p['selection_key']} | Cat={p['category_id']} | Title='{p['market_title']}' | OddsID={p.get('odds_identification_only')} | P={p['probability']*100:.2f}% | E[stat]={p['expected_stat']} (SD={p.get('std_stat')}, z={p.get('z_buffer')}) | CI95=[{p['ci_95_low']*100:.1f}% - {p['ci_95_high']*100:.1f}%] | BT={p.get('bradley_terry_rating', 0):.4f} | GraphSup={p.get('tactical_support_score')} (orphan={p.get('graph_orphan', False)}, frust={p.get('frustration_penalty', 0.0)}) | Stress={p.get('stress_test_survival')} | n={unc.get('sample_n')} | Rule={p.get('settlement_rule')}"
         )
 
-    lines.append("--- JOINT DEPENDENCY MATRIX P(A ^ B) & PHI CORRELATION ---")
+    port_suffix = (
+        f" [PORTFOLIO_3WAY: P(1^2^3)={p_met['top3_joint_hit_prob']*100:.1f}% | P(>=2)={p_met.get('top3_at_least_2_prob', 0.0)*100:.1f}% | P(0/3)={p_met.get('top3_all_fail_prob', 0.0)*100:.1f}% | Lift3={p_met.get('joint_3way_lift', 1.0)}x | EntropyEff={p_met.get('portfolio_entropy_efficiency', 1.0):.3f}]"
+        if "top3_joint_hit_prob" in p_met
+        else ""
+    )
+    lines.append(f"--- JOINT DEPENDENCY MATRIX P(A ^ B) & PHI CORRELATION{port_suffix} ---")
     for d in master.get("dependency_matrix", []):
         if "p_a_and_b" in d:
             lines.append(
@@ -129,7 +136,14 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
     if not bundle_path.exists():
         raise FileNotFoundError(f"Input bundle not found at {bundle_path}")
 
-    bundle: Dict[str, Any] = json.loads(bundle_path.read_text(encoding="utf-8"))
+    raw_bundle_text = bundle_path.read_text(encoding="utf-8")
+    from scripts.hook_gate import _validate_input_bundle_content
+
+    valid_bundle, bundle_msg = _validate_input_bundle_content(raw_bundle_text)
+    if not valid_bundle:
+        raise ValueError(f"Input bundle validation failed in cli.py: {bundle_msg}")
+
+    bundle: Dict[str, Any] = json.loads(raw_bundle_text)
     fixture_id = bundle["fixture_id"]
     run_id = bundle.get("run_id", args.run_id)
     seed = int(bundle.get("seed", 42))
@@ -140,15 +154,23 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
     fixture_file = run_dir / "0_fixture.json"
     as_of_utc = bundle.get("as_of_utc")
     kickoff_utc = bundle.get("kickoff_utc")
+    if kickoff_utc and str(kickoff_utc).strip().upper() in ("", "NONE", "NULL", "UNSPECIFIED"):
+        kickoff_utc = None
+    fix_meta: Dict[str, Any] = {}
     if fixture_file.exists():
         try:
             fix_meta = json.loads(fixture_file.read_text(encoding="utf-8"))
             as_of_utc = as_of_utc or fix_meta.get("as_of_utc")
-            kickoff_utc = kickoff_utc or fix_meta.get("temporal_core", {}).get("kickoff_utc")
+            ko_meta = fix_meta.get("kickoff_utc") or (fix_meta.get("temporal_core") or {}).get("kickoff_utc")
+            if not kickoff_utc and ko_meta and str(ko_meta).strip().upper() not in ("", "NONE", "NULL", "UNSPECIFIED"):
+                kickoff_utc = ko_meta
         except Exception:
             pass
     as_of_utc = as_of_utc or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     temporal_ctx = compute_temporal_context(as_of_utc, kickoff_utc)
+    if fix_meta and kickoff_utc and (fix_meta.get("temporal_core") or {}).get("kickoff_utc") == "UNSPECIFIED":
+        fix_meta["temporal_core"] = temporal_ctx
+        fixture_file.write_text(json.dumps(fix_meta, indent=2, ensure_ascii=False), encoding="utf-8")
     xi_floor = float(temporal_ctx.get("recommended_xi_uncertainty_floor", 0.05))
 
     # 1. Validate 40 canonical markets
@@ -197,18 +219,25 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
     if not sim_bundle["invariants_ok"]:
         raise RuntimeError(f"Simulation invariants violated: {sim_bundle['invariant_errors']}")
 
-    # 4. Build 40-Market Inventory & Evaluate 100% of Offers
+    # 4. Build 40-Market Inventory & Evaluate 100% of Active Offers
     offers: List[Dict[str, Any]] = bundle.get("offers", [])
-    inventory_40 = build_default_40_inventory_status(offers)
+    not_offered_cats = bundle.get("not_offered_verified_categories")
+    try:
+        inventory_40 = build_default_40_inventory_status(offers, verified_not_offered_categories=not_offered_cats)
+    except TypeError:
+        inventory_40 = build_default_40_inventory_status(offers)
 
+    active_offers = [
+        o for o in offers if str(o.get("offer_status", "AVAILABLE")).strip().upper() != "NOT_OFFERED_VERIFIED"
+    ]
     evaluated_sim_map: Dict[str, Dict[str, Any]] = {}
-    for offer in offers:
+    for offer in active_offers:
         sim_eval = evaluate_offer_on_simulations(offer, sim_bundle, home_params, away_params)
         evaluated_sim_map[offer["selection_key"]] = sim_eval
 
     # 5. Universal Eligibility (K1) wired with Graph Support + Pareto Frontier & Bradley-Terry Selector (K2-K7)
     eligible, rejected = evaluate_universal_eligibility(
-        offers=offers,
+        offers=active_offers,
         evaluated_sim_map=evaluated_sim_map,
         contradictions_by_node=contradictions_map,
         graph_support_by_node=graph_support_map,
@@ -276,6 +305,7 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
         "pareto_frontier_top8": selection_result["pareto_frontier_top8"],
         "selected_picks": selection_result["selected_picks"],
         "dependency_matrix": selection_result["dependency_matrix"],
+        "portfolio_metrics": selection_result.get("portfolio_metrics", {}),
         "coverage_certificate": selection_result["coverage_certificate"],
     }
 

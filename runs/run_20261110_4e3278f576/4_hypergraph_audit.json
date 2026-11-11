@@ -12,17 +12,6 @@
       "god_node_score": 26.0667
     },
     {
-      "node_id": "N_ABS_CLARA_MATEO_SUSPENDED",
-      "node_type": "player_profile",
-      "label": "Baja por sancion de Clara Mateo (delantera/creadora #1 de Paris FC, roja vs Hacken) reduciendo -14% xG y concentrando tiros en Dufour/Bussy",
-      "epistemic_tag": "EXTRACTED",
-      "degree": 5,
-      "excitatory_mass": 6.98,
-      "inhibitory_mass": 0.0,
-      "flow_bridge_score": 3.74,
-      "god_node_score": 10.684
-    },
-    {
       "node_id": "N_PFC_CENTRAL_SHOT_BLOCK",
       "node_type": "tactical_mechanism",
       "label": "Muro central de Paris FC (Ould Hocine + Greboval + Korosec) con alta tasa de bloqueo frontal (block_rate=0.29) y despejes a banda/fondo",
@@ -32,6 +21,17 @@
       "inhibitory_mass": 0.0,
       "flow_bridge_score": 8.9676,
       "god_node_score": 10.977
+    },
+    {
+      "node_id": "N_ABS_CLARA_MATEO_SUSPENDED",
+      "node_type": "player_profile",
+      "label": "Baja por sancion de Clara Mateo (delantera/creadora #1 de Paris FC, roja vs Hacken) reduciendo -14% xG y concentrando tiros en Dufour/Bussy",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 5,
+      "excitatory_mass": 6.98,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 3.74,
+      "god_node_score": 10.684
     },
     {
       "node_id": "N_PLAYER_WEIR_BRUUN_AXIS",
@@ -60,202 +60,232 @@
   "market_graph_support": {
     "__meta__": {
       "has_shot_block_duel": true,
-      "total_edges": 24
+      "total_edges": 24,
+      "tactical_traps": [
+        "STERILE_POSSESSION_TRAP",
+        "HIGH_PRESS_BUILDUP_TRAP"
+      ]
     },
     "N_COACH_PAU_QUESADA_WIDE_SIEGE": {
-      "graph_support": 0.9719,
-      "direct_pos": 2.74,
+      "graph_support": 0.9727,
+      "direct_pos": 2.8026,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 2.74,
+      "three_hop_flow": 0.0,
+      "raw_signal": 2.8026,
       "n_edges": 2
     },
     "cat_38_passes_home_over_445.5": {
-      "graph_support": 0.9587,
-      "direct_pos": 1.44,
+      "graph_support": 0.9609,
+      "direct_pos": 1.5174,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.72,
-      "raw_signal": 2.16,
+      "two_hop_flow": 0.7079,
+      "three_hop_flow": 0.0,
+      "raw_signal": 2.2254,
       "n_edges": 1
     },
     "cat_39_passes_away_under_395.5": {
-      "graph_support": 0.9094,
-      "direct_pos": 1.42,
+      "graph_support": 0.9154,
+      "direct_pos": 1.4768,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 1.42,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.4768,
       "n_edges": 1
     },
     "N_PFC_CENTRAL_SHOT_BLOCK": {
-      "graph_support": 0.9553,
-      "direct_pos": 1.38,
+      "graph_support": 0.9577,
+      "direct_pos": 1.4542,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.69,
-      "raw_signal": 2.07,
+      "two_hop_flow": 0.6784,
+      "three_hop_flow": 0.0,
+      "raw_signal": 2.1326,
       "n_edges": 1
     },
     "cat_08_corners_home_over_4.5": {
-      "graph_support": 0.9499,
-      "direct_pos": 1.45,
+      "graph_support": 0.9597,
+      "direct_pos": 1.528,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.5002,
-      "raw_signal": 1.9503,
+      "two_hop_flow": 0.5368,
+      "three_hop_flow": 0.1248,
+      "raw_signal": 2.1896,
       "n_edges": 1
     },
     "cat_08_corners_home_over_5.5": {
-      "graph_support": 0.9448,
-      "direct_pos": 1.38,
+      "graph_support": 0.9558,
+      "direct_pos": 1.4542,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.4761,
-      "raw_signal": 1.8561,
+      "two_hop_flow": 0.5109,
+      "three_hop_flow": 0.1188,
+      "raw_signal": 2.0839,
       "n_edges": 1
     },
     "cat_07_corners_over_8.5": {
-      "graph_support": 0.954,
-      "direct_pos": 1.36,
+      "graph_support": 0.9565,
+      "direct_pos": 1.4331,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.68,
-      "raw_signal": 2.04,
+      "two_hop_flow": 0.6686,
+      "three_hop_flow": 0.0,
+      "raw_signal": 2.1017,
       "n_edges": 1
     },
     "cat_14_shots_alt_home_over_12.5": {
-      "graph_support": 0.9492,
-      "direct_pos": 1.44,
+      "graph_support": 0.9592,
+      "direct_pos": 1.5174,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.4968,
-      "raw_signal": 1.9368,
+      "two_hop_flow": 0.5331,
+      "three_hop_flow": 0.124,
+      "raw_signal": 2.1745,
       "n_edges": 1
     },
     "cat_11_shots_home_over_13.5": {
-      "graph_support": 0.9564,
-      "direct_pos": 1.4,
+      "graph_support": 0.9588,
+      "direct_pos": 1.4753,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.7,
-      "raw_signal": 2.1,
+      "two_hop_flow": 0.6883,
+      "three_hop_flow": 0.0,
+      "raw_signal": 2.1636,
       "n_edges": 1
     },
     "cat_30_gkicks_away_over_7.5": {
-      "graph_support": 0.9206,
-      "direct_pos": 1.02,
+      "graph_support": 0.9248,
+      "direct_pos": 1.0749,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.51,
-      "raw_signal": 1.53,
+      "two_hop_flow": 0.5015,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.5763,
       "n_edges": 1
     },
     "cat_17_shots_weir_over_2.5": {
-      "graph_support": 0.9071,
-      "direct_pos": 1.4,
+      "graph_support": 0.9152,
+      "direct_pos": 1.4753,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 1.4,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.4753,
       "n_edges": 1
     },
     "cat_24_sot_weir_over_0.5": {
-      "graph_support": 0.9094,
-      "direct_pos": 1.42,
+      "graph_support": 0.9174,
+      "direct_pos": 1.4964,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 1.42,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.4964,
       "n_edges": 1
     },
     "cat_24_sot_bruun_over_0.5": {
-      "graph_support": 0.9025,
-      "direct_pos": 1.36,
+      "graph_support": 0.9108,
+      "direct_pos": 1.4331,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 1.36,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.4331,
       "n_edges": 1
     },
     "cat_22_sot_alt_away_under_4.5": {
-      "graph_support": 0.9126,
-      "direct_pos": 1.45,
+      "graph_support": 0.9185,
+      "direct_pos": 1.508,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 1.45,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.508,
       "n_edges": 1
     },
     "cat_19_sot_away_under_3.5": {
-      "graph_support": 0.9013,
-      "direct_pos": 1.35,
+      "graph_support": 0.9076,
+      "direct_pos": 1.404,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 1.35,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.404,
       "n_edges": 1
     },
     "cat_15_shots_alt_away_under_11.5": {
-      "graph_support": 0.9071,
-      "direct_pos": 1.4,
+      "graph_support": 0.9133,
+      "direct_pos": 1.456,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 1.4,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.456,
       "n_edges": 1
     },
     "cat_12_shots_away_under_10.5": {
-      "graph_support": 0.9001,
-      "direct_pos": 1.34,
+      "graph_support": 0.9064,
+      "direct_pos": 1.3936,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 1.34,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.3936,
       "n_edges": 1
     },
     "cat_02_dc_1x": {
-      "graph_support": 0.9116,
-      "direct_pos": 1.44,
+      "graph_support": 0.9101,
+      "direct_pos": 1.4264,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 1.44,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.4264,
       "n_edges": 1
     },
     "cat_01_1x2_home": {
-      "graph_support": 0.9048,
-      "direct_pos": 1.38,
+      "graph_support": 0.9131,
+      "direct_pos": 1.4542,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 1.38,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.4542,
       "n_edges": 1
     },
     "cat_21_sot_alt_home_over_3.5": {
-      "graph_support": 0.9553,
-      "direct_pos": 1.38,
+      "graph_support": 0.9577,
+      "direct_pos": 1.4542,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.69,
-      "raw_signal": 2.07,
+      "two_hop_flow": 0.6784,
+      "three_hop_flow": 0.0,
+      "raw_signal": 2.1326,
       "n_edges": 1
     },
     "cat_26_fouls_total_under_24.5": {
-      "graph_support": 0.9025,
-      "direct_pos": 1.36,
+      "graph_support": 0.9108,
+      "direct_pos": 1.4331,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 1.36,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.4331,
       "n_edges": 1
     },
     "cat_09_cards_total_under_4.5": {
-      "graph_support": 0.9048,
-      "direct_pos": 1.38,
+      "graph_support": 0.9131,
+      "direct_pos": 1.4542,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 1.38,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.4542,
       "n_edges": 1
     },
     "cat_10_cards_home_under_2.5": {
-      "graph_support": 0.9071,
-      "direct_pos": 1.4,
+      "graph_support": 0.9152,
+      "direct_pos": 1.4753,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 1.4,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.4753,
       "n_edges": 1
     }
   },
   "graph_param_modulations": {
-    "applied_count": 1,
+    "applied_count": 3,
     "modulations": [
-      "Graph node 'N_COACH_SOUBEYRAND_MIDLOW_BLOCK' -> home.opponent_block_rate 0.29 -> 0.345"
+      "Graph node 'N_COACH_PAU_QUESADA_WIDE_SIEGE' (press_duel_friction) -> tackles (14.8,16.5)->(15.318,17.077)",
+      "Graph node 'N_COACH_SOUBEYRAND_MIDLOW_BLOCK' -> home.opponent_block_rate 0.29 -> 0.345",
+      "Graph node 'N_REFEREE_EMILY_HEASLIP' (referee_rigor) -> disc_mult 0.92->0.966"
     ],
     "nodes_inspected": 29
   },
   "graphify_export": {
     "nodes": 29,
-    "links": 24
+    "links": 24,
+    "communities": 5
   }
 }

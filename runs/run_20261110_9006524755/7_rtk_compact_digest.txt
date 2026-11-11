@@ -1,7 +1,7 @@
 === [RTK COMPACT DIGEST | PONY-ULTRA 3.4] run_id=run_20261110_9006524755 | fixture=fix_las_palmas_vs_eldense_2026-11-10 ===
-SIMS=5000 (2-Phase 45'+45') | INVARIANTS_OK=True | LAMBDA_SHRUNK=(1.44, 0.908) | DC_RHO=-0.07 | TEMPORAL=MATCHDAY_24H (xi_floor=0.05)
-K2_CERT: eligibles=53/53 | pareto_opt=5 | frontier=13 | pairs=78 | BT_CR=0.0 | unresolved=0 | VERIFIED=True
-GRAPH->SIM_MODS: actions=4 [Graph node 'N_COACH_CALLEJA_LOW_BLOCK' -> home.opponent_block_rate 0.29 -> 0.345; Graph node 'N_SERRADELL_RECIO_SHOT_BLOCK' -> away.opponent_block_rate 0.22 -> 0.275; Graph node 'N_TACTIC_WIDE_FUNNEL_CORNERS' -> corners boost (5.5,3.2) -> (5.665,3.296); Graph node 'N_CTX_INSULAR_FATIGUE_ELDENSE' (inst_04_multicomp_rest) -> away.expected_goals 0.78 -> 0.75, away.xi_uncertainty=0.08] | RECEIPT_SHA256=0c852741751e1ace4cfc40985344a3877a0b0cdac017bddd5ec42207ea55bc31
+SIMS=5000 (2-Phase 45'+45') | INVARIANTS_OK=True | LAMBDA_SHRUNK=(1.44, 0.908) | DC_RHO=-0.07 | TEMPORAL=STANDARD_PRE_MATCH (xi_floor=0.065)
+K2_CERT: eligibles=53/53 | pareto_opt=4 (depth=0.9396) | frontier=8 | pairs=28 | BT_CR=0.0 | unresolved=0 | VERIFIED=True
+GRAPH->SIM_MODS: actions=5 [Graph node 'N_COACH_CALLEJA_LOW_BLOCK' -> home.opponent_block_rate 0.29 -> 0.345; Graph node 'N_SERRADELL_RECIO_SHOT_BLOCK' -> away.opponent_block_rate 0.22 -> 0.275; Graph node 'N_TACTIC_WIDE_FUNNEL_CORNERS' -> corners boost (5.5,3.2) -> (5.665,3.296); Graph node 'N_CTX_INSULAR_FATIGUE_ELDENSE' (inst_04_multicomp_rest) -> away.expected_goals 0.78 -> 0.75, away.xi_uncertainty=0.08] | RECEIPT_SHA256=c884f5b1dbf515b84bd26b514f84c306b475dc390f9e7667ccae9b195469dd20
 --- GOD NODES (Graphify + xT 2-Hop Flow Bridge) ---
   * N_TACTIC_WIDE_FUNNEL_CORNERS [tactical_mechanism|EXTRACTED] deg=4 exc=5.34 flow_bridge=8.172 :: Embudo exterior de Manu Fuster, Miyashiro y Pezzolesi generando centros, desvios a corner (5.5 locales) y saques de meta rivales
   * N_SERRADELL_RECIO_SHOT_BLOCK [tactical_mechanism|EXTRACTED] deg=3 exc=4.03 flow_bridge=5.883 :: Muro central Alex Serradell + Iker Recio + Justin Smith bloqueando tiros frontales de Las Palmas (block_rate=0.29)
@@ -10,19 +10,19 @@ GRAPH->SIM_MODS: actions=4 [Graph node 'N_COACH_CALLEJA_LOW_BLOCK' -> home.oppon
 --- SHEAF CONTRADICTIONS (Recall H^1 Frustrated Cycles) ---
   * NONE (0 frustrated cycles)
 --- PARETO FRONTIER & BRADLEY-TERRY TOP 8 ---
-  #1 cat_22_sot_alt_away_under_4.5 (Cat 22) | BT=0.4577 | Score=0.8288 | P=86.7% [CI95_low=79.4%] | Tail=0.881 | Graph=0.803 (orphan=False) | Pareto=True
-  #2 cat_39_passes_away_under_375.5 (Cat 39) | BT=0.3365 | Score=0.8224 | P=85.7% [CI95_low=78.1%] | Tail=0.866 | Graph=0.801 (orphan=False) | Pareto=True
-  #3 cat_05_goals_under_3.5 (Cat 05) | BT=0.0915 | Score=0.7418 | P=78.0% [CI95_low=69.4%] | Tail=0.776 | Graph=0.802 (orphan=False) | Pareto=False
-  #4 cat_15_shots_alt_away_under_10.5 (Cat 15) | BT=0.0718 | Score=0.7356 | P=76.4% [CI95_low=67.7%] | Tail=0.760 | Graph=0.802 (orphan=False) | Pareto=False
-  #5 cat_38_passes_home_over_445.5 (Cat 38) | BT=0.0172 | Score=0.6825 | P=68.3% [CI95_low=59.1%] | Tail=0.698 | Graph=0.865 (orphan=False) | Pareto=True
-  #6 cat_08_corners_home_over_4.5 (Cat 08) | BT=0.0159 | Score=0.6805 | P=67.2% [CI95_low=58.1%] | Tail=0.711 | Graph=0.885 (orphan=False) | Pareto=True
-  #7 cat_12_shots_away_under_9.5 (Cat 12) | BT=0.0061 | Score=0.6666 | P=68.6% [CI95_low=59.3%] | Tail=0.669 | Graph=0.800 (orphan=False) | Pareto=False
-  #8 cat_17_shots_jese_over_1.5 (Cat 17) | BT=0.0013 | Score=0.6435 | P=64.1% [CI95_low=54.0%] | Tail=0.696 | Graph=0.825 (orphan=False) | Pareto=False
+  #1 cat_22_sot_alt_away_under_4.5 (Cat 22) | BT=0.3318 | Score=0.8386 | P=88.2% [CI95_low=80.7%] | Tail=0.873 | Graph=0.808 (orphan=False) | Pareto=True
+  #2 cat_39_passes_away_under_375.5 (Cat 39) | BT=0.2596 | Score=0.8227 | P=87.2% [CI95_low=79.8%] | Tail=0.879 | Graph=0.806 (orphan=False) | Pareto=True
+  #3 cat_15_shots_alt_away_under_10.5 (Cat 15) | BT=0.0911 | Score=0.7325 | P=77.0% [CI95_low=68.1%] | Tail=0.737 | Graph=0.807 (orphan=False) | Pareto=False
+  #4 cat_09_cards_total_over_4.5 (Cat 09) | BT=0.0877 | Score=0.7185 | P=74.3% [CI95_low=65.7%] | Tail=0.778 | Graph=0.831 (orphan=False) | Pareto=True
+  #5 cat_08_corners_home_over_4.5 (Cat 08) | BT=0.0723 | Score=0.7001 | P=70.4% [CI95_low=61.5%] | Tail=0.748 | Graph=0.911 (orphan=False) | Pareto=True
+  #6 cat_05_goals_under_3.5 (Cat 05) | BT=0.0677 | Score=0.7268 | P=77.9% [CI95_low=69.0%] | Tail=0.734 | Graph=0.807 (orphan=False) | Pareto=False
+  #7 cat_10_cards_away_over_2.5 (Cat 10) | BT=0.0573 | Score=0.6906 | P=70.9% [CI95_low=62.1%] | Tail=0.759 | Graph=0.831 (orphan=False) | Pareto=False
+  #8 cat_12_shots_away_under_9.5 (Cat 12) | BT=0.0326 | Score=0.6657 | P=69.7% [CI95_low=60.3%] | Tail=0.641 | Graph=0.805 (orphan=False) | Pareto=False
 --- SELECTED TOP 3 (COMPLETE_TOP_3) ---
-  [PICK 1] cat_22_sot_alt_away_under_4.5 | Cat=22 | Title='Tiros al Arco Alt Eldense - Menos de 4.5' | OddsID=1.32 | P=86.74% | E[stat]=2.473 (SD=1.775, z=1.1421) | CI95=[79.4% - 94.1%] | BT=0.4577 | GraphSup=0.8035 (orphan=False, frust=0.0) | Stress=0.8735 | n=12 | Rule=Opta / Betano Standard
-  [PICK 2] cat_39_passes_away_under_375.5 | Cat=39 | Title='Pases Eldense - Menos de 375.5' | OddsID=1.8 | P=85.74% | E[stat]=319.493 (SD=52.508, z=1.0666) | CI95=[78.1% - 93.3%] | BT=0.3365 | GraphSup=0.8006 (orphan=False, frust=0.0) | Stress=0.9029 | n=12 | Rule=Opta / Betano FT_90
-  [PICK 3] cat_05_goals_under_3.5 | Cat=05 | Title='Goles Totales - Menos de 3.5' | OddsID=1.25 | P=78.02% | E[stat]=2.338 (SD=1.636, z=0.7105) | CI95=[69.4% - 86.6%] | BT=0.0915 | GraphSup=0.8024 (orphan=False, frust=0.0) | Stress=0.7279 | n=12 | Rule=Opta / Betano FT_90
---- JOINT DEPENDENCY MATRIX P(A ^ B) & PHI CORRELATION ---
-  * cat_22_sot_alt_away_under_4.5 ^ cat_39_passes_away_under_375.5: P(A)=86.74%, P(B)=85.74% -> P(A^B)=74.24% | P(B|A)=85.59% | Indep=74.37% | Lift=0.998x | phi=-0.011 | Dependencia moderada vía factor latente de ritmo/posesiones del partido.
-  * cat_22_sot_alt_away_under_4.5 ^ cat_05_goals_under_3.5: P(A)=86.74%, P(B)=78.02% -> P(A^B)=71.48% | P(B|A)=82.41% | Indep=67.67% | Lift=1.056x | phi=0.271 | Dependencia por estado del marcador y ritmo de posesiones (Kernel H3/I5).
-  * cat_39_passes_away_under_375.5 ^ cat_05_goals_under_3.5: P(A)=85.74%, P(B)=78.02% -> P(A^B)=67.10% | P(B|A)=78.26% | Indep=66.89% | Lift=1.003x | phi=0.014 | Dependencia por estado del marcador y ritmo de posesiones (Kernel H3/I5).
+  [PICK 1] cat_22_sot_alt_away_under_4.5 | Cat=22 | Title='Tiros al Arco Alt Eldense - Menos de 4.5' | OddsID=1.32 | P=88.18% | E[stat]=2.446 (SD=1.72, z=1.0988) | CI95=[80.7% - 95.6%] | BT=0.3318 | GraphSup=0.8085 (orphan=False, frust=0.0) | Stress=0.8818 | n=12 | Rule=Opta / Betano Standard
+  [PICK 2] cat_39_passes_away_under_375.5 | Cat=39 | Title='Pases Eldense - Menos de 375.5' | OddsID=1.8 | P=87.22% | E[stat]=315.111 (SD=53.354, z=1.1319) | CI95=[79.8% - 94.6%] | BT=0.2596 | GraphSup=0.8057 (orphan=False, frust=0.0) | Stress=0.7804 | n=12 | Rule=Opta / Betano FT_90
+  [PICK 3] cat_15_shots_alt_away_under_10.5 | Cat=15 | Title='Remates Alt Eldense - Menos de 10.5' | OddsID=1.45 | P=76.98% | E[stat]=7.889 (SD=3.885, z=0.5882) | CI95=[68.1% - 85.9%] | BT=0.0911 | GraphSup=0.8074 (orphan=False, frust=0.0) | Stress=0.746 | n=12 | Rule=Opta / Betano Standard
+--- JOINT DEPENDENCY MATRIX P(A ^ B) & PHI CORRELATION [PORTFOLIO_3WAY: P(1^2^3)=64.2% | P(>=2)=89.1% | P(0/3)=0.9% | Lift3=1.084x | EntropyEff=0.939] ---
+  * cat_22_sot_alt_away_under_4.5 ^ cat_39_passes_away_under_375.5: P(A)=88.18%, P(B)=87.22% -> P(A^B)=76.62% | P(B|A)=86.89% | Indep=76.91% | Lift=0.996x | phi=-0.027 | Dependencia moderada vía factor latente de ritmo/posesiones del partido.
+  * cat_22_sot_alt_away_under_4.5 ^ cat_15_shots_alt_away_under_10.5: P(A)=88.18%, P(B)=76.98% -> P(A^B)=73.76% | P(B|A)=83.65% | Indep=67.88% | Lift=1.087x | phi=0.433 | Cadena causal de volumen ofensivo (Remates -> SOT -> Atajadas / Rechaces a Córner).
+  * cat_39_passes_away_under_375.5 ^ cat_15_shots_alt_away_under_10.5: P(A)=87.22%, P(B)=76.98% -> P(A^B)=67.14% | P(B|A)=76.98% | Indep=67.14% | Lift=1.0x | phi=-0.000 | Dependencia moderada vía factor latente de ritmo/posesiones del partido.

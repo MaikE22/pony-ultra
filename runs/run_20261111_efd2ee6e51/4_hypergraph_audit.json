@@ -1,0 +1,423 @@
+{
+  "god_nodes": [
+    {
+      "node_id": "N_PLAYER_LICHA_CASAREZ",
+      "node_type": "player",
+      "label": "Alicia Cervantes (share 0.31) + Jasmine Casarez (share 0.22, ley del ex en Juárez) titulares confirmadas",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 16,
+      "excitatory_mass": 13.93,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 19.305,
+      "god_node_score": 32.08
+    },
+    {
+      "node_id": "N_PLAYER_JUAREZ_ATTACK",
+      "node_type": "player",
+      "label": "Aisha Solórzano (share 0.25) + Karime Abud (0.18) + Asantewaa/Mercado atacando con piernas frescas (9d vs 4d)",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 7,
+      "excitatory_mass": 6.15,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 8.0064,
+      "god_node_score": 13.8926
+    },
+    {
+      "node_id": "N_TAC_CENTRAL_BLOCK_WALL",
+      "node_type": "tactical",
+      "label": "Muro central en ambos bloques (block_rate 0.26-0.27) infla Remates Totales y Córners sobre SOT (Instinct 06)",
+      "epistemic_tag": "INFERRED",
+      "degree": 7,
+      "excitatory_mass": 5.21,
+      "inhibitory_mass": 0.45,
+      "flow_bridge_score": 7.364,
+      "god_node_score": 13.3416
+    },
+    {
+      "node_id": "N_TAC_WING_CROSS_CORNERS",
+      "node_type": "tactical",
+      "label": "Desborde exterior (Martin/Abud vs Villarreal/López) + bloqueos frontales desvían remates a córner",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 6,
+      "excitatory_mass": 5.37,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 9.3432,
+      "god_node_score": 12.9593
+    },
+    {
+      "node_id": "N_CTX_LIGUILLA_IDA_REST",
+      "node_type": "context",
+      "label": "Cuartos Ida (1130m, 11°C): Juárez 9d descanso y obligado a ganar vs Chivas 4d descanso (desempate global por tabla)",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 6,
+      "excitatory_mass": 5.07,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 2.785,
+      "god_node_score": 10.156
+    }
+  ],
+  "sheaf_contradictions": [
+    {
+      "target_node_id": "mkt_05_goals_over_2_5",
+      "frustration_score": 0.3536,
+      "excitatory_weight": 0.857,
+      "inhibitory_weight": 0.469,
+      "supporting_mechanisms": [
+        "Potencial ofensivo combinado (lambda total ~3.0) sostiene probabilidad competitiva de 3+ goles"
+      ],
+      "inhibiting_mechanisms": [
+        "Línea de 5 de Contreras y antecedentes H2H cerrados (1-0 en J10) frenan marcadores abiertos"
+      ],
+      "status": "MODERATE_TENSION"
+    }
+  ],
+  "market_graph_support": {
+    "__meta__": {
+      "has_shot_block_duel": true,
+      "total_edges": 44,
+      "tactical_traps": [
+        "LOW_BLOCK_COUNTER_TRAP"
+      ]
+    },
+    "N_COACH_FERNANDEZ": {
+      "graph_support": 0.8308,
+      "direct_pos": 0.9181,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.9181,
+      "n_edges": 1
+    },
+    "N_COACH_CONTRERAS": {
+      "graph_support": 0.8286,
+      "direct_pos": 0.9079,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.9079,
+      "n_edges": 1
+    },
+    "N_PLAYER_JUAREZ_ATTACK": {
+      "graph_support": 0.8822,
+      "direct_pos": 0.9659,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.242,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.2079,
+      "n_edges": 1
+    },
+    "N_TAC_WING_CROSS_CORNERS": {
+      "graph_support": 0.9584,
+      "direct_pos": 1.6957,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4345,
+      "three_hop_flow": 0.0223,
+      "raw_signal": 2.1525,
+      "n_edges": 2
+    },
+    "N_PLAYER_LICHA_CASAREZ": {
+      "graph_support": 0.8896,
+      "direct_pos": 1.0093,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.2506,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.2599,
+      "n_edges": 1
+    },
+    "N_TAC_CENTRAL_BLOCK_WALL": {
+      "graph_support": 0.8839,
+      "direct_pos": 0.9767,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.2425,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.2192,
+      "n_edges": 1
+    },
+    "N_PLAYER_GK_SAVES": {
+      "graph_support": 0.9668,
+      "direct_pos": 1.8883,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.5021,
+      "three_hop_flow": 0.0579,
+      "raw_signal": 2.4482,
+      "n_edges": 2
+    },
+    "mkt_11_shots_home_over_10_5": {
+      "graph_support": 0.9582,
+      "direct_pos": 1.6608,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4353,
+      "three_hop_flow": 0.05,
+      "raw_signal": 2.1462,
+      "n_edges": 2
+    },
+    "mkt_12_shots_away_over_11_5": {
+      "graph_support": 0.8931,
+      "direct_pos": 0.9876,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.2671,
+      "three_hop_flow": 0.0308,
+      "raw_signal": 1.2855,
+      "n_edges": 1
+    },
+    "mkt_13_shots_total_over_22_5": {
+      "graph_support": 0.9774,
+      "direct_pos": 2.6267,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.6967,
+      "three_hop_flow": 0.0802,
+      "raw_signal": 3.4036,
+      "n_edges": 3
+    },
+    "mkt_17_player_shots_cervantes_over_2_5": {
+      "graph_support": 0.968,
+      "direct_pos": 1.928,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.5152,
+      "three_hop_flow": 0.0592,
+      "raw_signal": 2.5024,
+      "n_edges": 2
+    },
+    "mkt_17_player_shots_casarez_over_1_5": {
+      "graph_support": 0.8949,
+      "direct_pos": 0.9984,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.2701,
+      "three_hop_flow": 0.0311,
+      "raw_signal": 1.2996,
+      "n_edges": 1
+    },
+    "mkt_17_player_shots_solorzano_over_1_5": {
+      "graph_support": 0.8917,
+      "direct_pos": 0.9876,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.2579,
+      "three_hop_flow": 0.0297,
+      "raw_signal": 1.2752,
+      "n_edges": 1
+    },
+    "mkt_07_corners_total_over_8_5": {
+      "graph_support": 0.9111,
+      "direct_pos": 0.9984,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.3838,
+      "three_hop_flow": 0.0534,
+      "raw_signal": 1.4356,
+      "n_edges": 1
+    },
+    "mkt_07_corners_total_over_9_5": {
+      "graph_support": 0.9022,
+      "direct_pos": 0.9442,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.3629,
+      "three_hop_flow": 0.0505,
+      "raw_signal": 1.3576,
+      "n_edges": 1
+    },
+    "mkt_08_corners_home_over_3_5": {
+      "graph_support": 0.9059,
+      "direct_pos": 0.9659,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.3713,
+      "three_hop_flow": 0.0516,
+      "raw_signal": 1.3888,
+      "n_edges": 1
+    },
+    "mkt_08_corners_away_over_4_5": {
+      "graph_support": 0.9076,
+      "direct_pos": 0.9767,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.3755,
+      "three_hop_flow": 0.0522,
+      "raw_signal": 1.4044,
+      "n_edges": 1
+    },
+    "mkt_25_saves_home_alvarado_over_2_5": {
+      "graph_support": 0.9108,
+      "direct_pos": 0.9767,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.3966,
+      "three_hop_flow": 0.06,
+      "raw_signal": 1.4333,
+      "n_edges": 1
+    },
+    "mkt_25_saves_away_felix_over_2_5": {
+      "graph_support": 0.9073,
+      "direct_pos": 0.955,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.3878,
+      "three_hop_flow": 0.0587,
+      "raw_signal": 1.4015,
+      "n_edges": 1
+    },
+    "mkt_04_btts_yes": {
+      "graph_support": 0.9654,
+      "direct_pos": 1.8425,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.4901,
+      "three_hop_flow": 0.0565,
+      "raw_signal": 2.3891,
+      "n_edges": 2
+    },
+    "mkt_05_goals_over_2_5": {
+      "graph_support": 0.7252,
+      "direct_pos": 0.8569,
+      "direct_neg": 0.4688,
+      "two_hop_flow": 0.1082,
+      "three_hop_flow": 0.0126,
+      "raw_signal": 0.5089,
+      "n_edges": 2
+    },
+    "mkt_02_dc_x2_chivas_draw": {
+      "graph_support": 0.8677,
+      "direct_pos": 0.8569,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.2318,
+      "three_hop_flow": 0.0267,
+      "raw_signal": 1.1154,
+      "n_edges": 1
+    },
+    "mkt_02_dc_1x_juarez_draw": {
+      "graph_support": 0.8175,
+      "direct_pos": 0.8569,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.8569,
+      "n_edges": 1
+    },
+    "mkt_06_ah_home_plus_0_25": {
+      "graph_support": 0.8198,
+      "direct_pos": 0.8671,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.8671,
+      "n_edges": 1
+    },
+    "mkt_06_ah_away_plus_0_25": {
+      "graph_support": 0.8699,
+      "direct_pos": 0.8671,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.2346,
+      "three_hop_flow": 0.027,
+      "raw_signal": 1.1287,
+      "n_edges": 1
+    },
+    "mkt_09_cards_total_over_3_5": {
+      "graph_support": 0.8129,
+      "direct_pos": 0.8365,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.8365,
+      "n_edges": 1
+    },
+    "mkt_19_sot_away_over_3_5": {
+      "graph_support": 0.8083,
+      "direct_pos": 0.6274,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.1697,
+      "three_hop_flow": 0.0195,
+      "raw_signal": 0.8166,
+      "n_edges": 1
+    },
+    "mkt_18_sot_home_over_3_5": {
+      "graph_support": 0.8044,
+      "direct_pos": 0.6197,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.1618,
+      "three_hop_flow": 0.0187,
+      "raw_signal": 0.8002,
+      "n_edges": 1
+    },
+    "mkt_20_sot_total_over_7_5": {
+      "graph_support": 0.8083,
+      "direct_pos": 0.6274,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.1697,
+      "three_hop_flow": 0.0195,
+      "raw_signal": 0.8166,
+      "n_edges": 1
+    },
+    "mkt_24_player_sot_cervantes_over_0_5": {
+      "graph_support": 0.8912,
+      "direct_pos": 0.9767,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.2642,
+      "three_hop_flow": 0.0304,
+      "raw_signal": 1.2713,
+      "n_edges": 1
+    },
+    "mkt_24_player_sot_casarez_over_0_5": {
+      "graph_support": 0.8873,
+      "direct_pos": 0.955,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.2583,
+      "three_hop_flow": 0.0298,
+      "raw_signal": 1.2431,
+      "n_edges": 1
+    },
+    "mkt_01_1x2_home_win": {
+      "graph_support": 0.8033,
+      "direct_pos": 0.7957,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.7957,
+      "n_edges": 1
+    },
+    "mkt_01_1x2_draw": {
+      "graph_support": 0.8452,
+      "direct_pos": 0.7651,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.2016,
+      "three_hop_flow": 0.0231,
+      "raw_signal": 0.9898,
+      "n_edges": 1
+    },
+    "mkt_01_1x2_away_win": {
+      "graph_support": 0.8586,
+      "direct_pos": 0.8161,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.2208,
+      "three_hop_flow": 0.0254,
+      "raw_signal": 1.0623,
+      "n_edges": 1
+    },
+    "mkt_03_dnb_home_juarez": {
+      "graph_support": 0.8105,
+      "direct_pos": 0.8263,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.0,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.8263,
+      "n_edges": 1
+    },
+    "mkt_03_dnb_away_chivas": {
+      "graph_support": 0.8633,
+      "direct_pos": 0.8365,
+      "direct_neg": 0.0,
+      "two_hop_flow": 0.2263,
+      "three_hop_flow": 0.0261,
+      "raw_signal": 1.0888,
+      "n_edges": 1
+    }
+  },
+  "graph_param_modulations": {
+    "applied_count": 5,
+    "modulations": [
+      "Graph node 'N_COACH_FERNANDEZ' (press_duel_friction) -> tackles (15.4,14.8)->(15.939,15.318)",
+      "Graph node 'N_TAC_WING_CROSS_CORNERS' -> corners boost (4.8,5.6) -> (4.944,5.768)",
+      "Graph node 'N_TAC_CENTRAL_BLOCK_WALL' (bilateral) -> home.opponent_block_rate 0.26 -> 0.3013",
+      "Graph node 'N_TAC_CENTRAL_BLOCK_WALL' (bilateral) -> away.opponent_block_rate 0.27 -> 0.3113",
+      "Graph node 'N_REF_GONZALEZ_NEVAREZ' (referee_rigor) -> disc_mult 1.0->1.05"
+    ],
+    "nodes_inspected": 9
+  },
+  "graphify_export": {
+    "nodes": 38,
+    "links": 44,
+    "communities": 5
+  }
+}

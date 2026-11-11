@@ -34,17 +34,6 @@
       "god_node_score": 3.596
     },
     {
-      "node_id": "cat_14_shots_alt_home_over_11.5",
-      "node_type": "market_target",
-      "label": "Remates Alternativos Técnico - Más de 11.5",
-      "epistemic_tag": "CALCULATED",
-      "degree": 1,
-      "excitatory_mass": 0.95,
-      "inhibitory_mass": 0.0,
-      "flow_bridge_score": 0.725,
-      "god_node_score": 1.86
-    },
-    {
       "node_id": "N_PLAYER_ESTUPINAN_CROSS",
       "node_type": "player_profile",
       "label": "Luis Estupiñán (Técnico Universitario): desborde 1v1 y centros constantes desde banda derecha",
@@ -54,107 +43,131 @@
       "inhibitory_mass": 0.0,
       "flow_bridge_score": 0.72,
       "god_node_score": 1.852
+    },
+    {
+      "node_id": "N_DUEL_SHOT_BLOCK_MANTA_BOX",
+      "node_type": "tactical_mechanism",
+      "label": "Bloqueo central de zaga Manta ante remates frontales de Bagner Delgado (opponent_block_rate 0.28)",
+      "epistemic_tag": "EXTRACTED",
+      "degree": 1,
+      "excitatory_mass": 0.91,
+      "inhibitory_mass": 0.0,
+      "flow_bridge_score": 0.705,
+      "god_node_score": 1.828
     }
   ],
   "sheaf_contradictions": [],
   "market_graph_support": {
     "__meta__": {
       "has_shot_block_duel": true,
-      "total_edges": 12
+      "total_edges": 12,
+      "tactical_traps": []
     },
     "N_TACTIC_WIDE_FUNNEL_CORNERS": {
-      "graph_support": 0.9415,
-      "direct_pos": 1.8,
+      "graph_support": 0.9452,
+      "direct_pos": 1.862,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 1.8,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.862,
       "n_edges": 2
     },
     "cat_08_corners_home_over_4.5": {
-      "graph_support": 0.8353,
-      "direct_pos": 0.94,
+      "graph_support": 0.8475,
+      "direct_pos": 1.0017,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.94,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.0017,
       "n_edges": 1
     },
     "cat_08_corners_home_over_5.5": {
-      "graph_support": 0.8956,
-      "direct_pos": 0.9,
+      "graph_support": 0.9008,
+      "direct_pos": 0.9591,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.405,
-      "raw_signal": 1.305,
+      "two_hop_flow": 0.3868,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.3459,
       "n_edges": 1
     },
     "cat_07_corners_over_8.5": {
-      "graph_support": 0.9011,
-      "direct_pos": 0.93,
+      "graph_support": 0.9061,
+      "direct_pos": 0.9911,
       "direct_neg": 0.0,
-      "two_hop_flow": 0.4185,
-      "raw_signal": 1.3485,
+      "two_hop_flow": 0.3997,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.3908,
       "n_edges": 1
     },
     "cat_11_shots_home_over_13.5": {
-      "graph_support": 0.8291,
-      "direct_pos": 0.91,
+      "graph_support": 0.8413,
+      "direct_pos": 0.9698,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.91,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.9698,
       "n_edges": 1
     },
     "cat_14_shots_alt_home_over_11.5": {
-      "graph_support": 0.8373,
-      "direct_pos": 0.95,
+      "graph_support": 0.8495,
+      "direct_pos": 1.0124,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.95,
+      "three_hop_flow": 0.0,
+      "raw_signal": 1.0124,
       "n_edges": 1
     },
     "cat_12_shots_away_under_9.5": {
-      "graph_support": 0.8312,
-      "direct_pos": 0.92,
+      "graph_support": 0.8434,
+      "direct_pos": 0.9804,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.92,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.9804,
       "n_edges": 1
     },
     "cat_19_sot_away_under_3.5": {
-      "graph_support": 0.8291,
-      "direct_pos": 0.91,
+      "graph_support": 0.8413,
+      "direct_pos": 0.9698,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.91,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.9698,
       "n_edges": 1
     },
     "cat_17_shots_delgado_over_2.5": {
-      "graph_support": 0.8291,
-      "direct_pos": 0.91,
+      "graph_support": 0.8413,
+      "direct_pos": 0.9698,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.91,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.9698,
       "n_edges": 1
     },
     "cat_01_1x2_home": {
-      "graph_support": 0.8226,
-      "direct_pos": 0.88,
+      "graph_support": 0.8103,
+      "direct_pos": 0.8253,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.88,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.8253,
       "n_edges": 1
     },
     "cat_02_double_chance_1x": {
-      "graph_support": 0.8353,
-      "direct_pos": 0.94,
+      "graph_support": 0.8229,
+      "direct_pos": 0.8815,
       "direct_neg": 0.0,
       "two_hop_flow": 0.0,
-      "raw_signal": 0.94,
+      "three_hop_flow": 0.0,
+      "raw_signal": 0.8815,
       "n_edges": 1
     }
   },
   "graph_param_modulations": {
-    "applied_count": 3,
+    "applied_count": 4,
     "modulations": [
       "Graph node 'N_CONTEXT_ALTITUDE_BELLAVISTA' (altitude_hypoxia) -> shots (14.8,8.4)->(15.244,8.568), away.expected_goals 0.85->0.8202",
+      "Graph node 'N_TACTIC_USUCAR_PRESS_HIGH' (press_duel_friction) -> tackles (14.5,18.0)->(15.007,18.63)",
       "Graph node 'N_TACTIC_DUARTE_LOW_BLOCK' -> home.opponent_block_rate 0.28 -> 0.335",
       "Graph node 'N_TACTIC_WIDE_FUNNEL_CORNERS' -> corners boost (6.4,3.2) -> (6.592,3.296)"
     ],
@@ -162,6 +175,7 @@
   },
   "graphify_export": {
     "nodes": 16,
-    "links": 12
+    "links": 12,
+    "communities": 4
   }
 }
