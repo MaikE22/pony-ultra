@@ -618,29 +618,42 @@ def run_langfuse_dataset_experiment(
 
 
 def query_langfuse_metrics(limit: int = 15) -> Dict[str, Any]:
-    """Queries live traces and scores from Langfuse Pro Cloud ClickHouse backend."""
-    t_code, t_resp = _http_request("GET", f"/api/public/traces?limit={int(limit)}")
-    s_code, s_resp = _http_request("GET", f"/api/public/scores?limit={int(limit * 3)}")
+    """Queries live observations (v2), scores (v3), and datasets (v2) from Langfuse Pro Cloud v4.78 ClickHouse backend."""
+    o_code, o_resp = _http_request("GET", f"/api/public/v2/observations?limit={int(limit)}")
+    s_code, s_resp = _http_request("GET", f"/api/public/v3/scores?limit={int(limit)}")
     d_code, d_resp = _http_request("GET", "/api/public/v2/datasets/pony-ultra-golden-fixtures")
+    p_code, p_resp = _http_request("GET", "/api/public/v2/prompts?limit=10")
 
-    traces = t_resp.get("data", []) if isinstance(t_resp, dict) else []
+    observations = o_resp.get("data", []) if isinstance(o_resp, dict) else []
     scores = s_resp.get("data", []) if isinstance(s_resp, dict) else []
+    prompts = p_resp.get("data", []) if isinstance(p_resp, dict) else []
     return {
-        "traces_http_status": t_code,
-        "scores_http_status": s_code,
-        "dataset_http_status": d_code,
-        "traces_count_returned": len(traces),
+        "observations_v2_http_status": o_code,
+        "scores_v3_http_status": s_code,
+        "dataset_v2_http_status": d_code,
+        "prompts_v2_http_status": p_code,
+        "observations_count_returned": len(observations),
         "scores_count_returned": len(scores),
-        "recent_traces": [
+        "prompts_count_returned": len(prompts),
+        "recent_observations": [
             {
-                "id": t.get("id"),
-                "name": t.get("name"),
-                "sessionId": t.get("sessionId"),
-                "version": t.get("version"),
-                "tags": t.get("tags", []),
+                "id": o.get("id"),
+                "traceId": o.get("traceId"),
+                "type": o.get("type"),
+                "name": o.get("name"),
             }
-            for t in traces[:10]
+            for o in observations[:8]
         ],
+        "recent_scores": [
+            {
+                "name": s.get("name"),
+                "value": s.get("value"),
+                "traceId": s.get("traceId"),
+                "comment": s.get("comment"),
+            }
+            for s in scores[:10]
+        ],
+        "registered_prompts": [p.get("name") for p in prompts],
         "dataset_info": {
             "name": d_resp.get("name"),
             "id": d_resp.get("id"),
