@@ -1,10 +1,11 @@
-# PONY-ULTRA 3.3 — SISTEMA AUTÓNOMO DE INTELIGENCIA TÁCTICA Y 40 MERCADOS (FT_90)
+# PONY-ULTRA 3.4 — SISTEMA AUTÓNOMO DE INTELIGENCIA TÁCTICA, 40 MERCADOS (FT_90), GRAPHIFY Y LANGFUSE PRO CLOUD
 
-Estás operando dentro de **`D:\GOAL`**, el centro de comando de **PONY-ULTRA 3.3**.
+Estás operando dentro de **`D:\GOAL`**, el centro de comando de **PONY-ULTRA 3.4**.
 Todos los subsistemas están instalados físicamente, auditados extremo a extremo y conectados sin cuellos de botella:
 - **Binarios CLI nativos instalados (`C:\Users\Jazmin\.local\bin\`):** `rtk.exe` (`v1.2.0`), `graphify.exe` y `graphify-mcp.exe` (`Graphify-Labs/graphify[mcp]`).
-- **Plugins locales activos (`D:\GOAL\.agents\plugins\`):** `rtk` (hook `PreToolUse -> rtk hook antigravity`) y `pony-ultra` (`v3.3.0`).
-- **4 Servidores MCP conectados (`mcp_config.json`):** `keenable_keenable`, `parallel_parallel-search`, `pony-ultra-mcp` ([`pony_mcp_server.py`](file:///D:/GOAL/scripts/pony_mcp_server.py)) y `graphify-mcp` (`D:\GOAL\graphify-out\graph.json`).
+- **Telemetría y Evaluación en la Nube (`Langfuse Pro Cloud v4.78 ClickHouse EU`):** Conectada vía [`D:\GOAL\pony_engine\langfuse_bridge.py`](file:///D:/GOAL/pony_engine/langfuse_bridge.py) (`https://cloud.langfuse.com`) con trazas deterministas UUIDv5, 5 Spans de Fase, 3 Spans de Pick, 14 Scores Pre-Partido, Scores Post-Mortem (`Brier`, `Log-Loss`, `Hit Rate`), Dataset `pony-ultra-golden-fixtures` y Prompt Management v2.
+- **Plugins locales activos (`D:\GOAL\.agents\plugins\`):** `rtk` (hook `PreToolUse -> rtk hook antigravity`) y `pony-ultra` (`v3.4.0`).
+- **4 Servidores MCP conectados (`mcp_config.json`):** `keenable_keenable`, `parallel_parallel-search`, `pony-ultra-mcp` (9 herramientas en [`pony_mcp_server.py`](file:///D:/GOAL/scripts/pony_mcp_server.py)) y `graphify-mcp` (`D:\GOAL\graphify-out\graph.json`).
 - **10 Repositorios verificados (>1.000 estrellas, de 3.949 a 319.318 ⭐) en `D:\GOAL\vendor\`**, **11 Skills físicas en `D:\GOAL\.agents\skills\`** y **6 Agentes en `D:\GOAL\.agents\agents\`**.
 
 ---

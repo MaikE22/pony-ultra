@@ -28,6 +28,13 @@ if str(BASE_DIR) not in sys.path:
 from pony_engine.catalog_40 import build_default_40_inventory_status, validate_catalog_exact_40
 from pony_engine.hypergraph_db import PonyHypergraphDB, compute_temporal_context
 from pony_engine.instinct_dream import record_post_mortem_and_dream
+from pony_engine.langfuse_bridge import (
+    ingest_post_mortem_scores,
+    query_langfuse_metrics,
+    run_langfuse_dataset_experiment,
+    sync_prompts_to_langfuse,
+    sync_run_to_langfuse,
+)
 from pony_engine.selector_k import evaluate_universal_eligibility, generate_comparisons_and_select_top3
 from pony_engine.simulator_ft90 import (
     TeamParams,
@@ -46,8 +53,10 @@ def format_rtk_compact_digest(master: Dict[str, Any]) -> str:
     cert = master["coverage_certificate"]
     t_core = master.get("temporal_core", {})
     g_mod = master.get("graph_param_modulations", {})
+    lf_info = master.get("langfuse_telemetry", {})
+    lf_tag = f" | LF_TRACE={lf_info.get('trace_id', 'LOCAL')[:8]}({'SYNCED' if lf_info.get('synced') else 'LOCAL'})" if lf_info else ""
     lines = [
-        f"=== [RTK COMPACT DIGEST | PONY-ULTRA 3.3] run_id={master['run_id']} | fixture={master['fixture_id']} ===",
+        f"=== [RTK COMPACT DIGEST | PONY-ULTRA 3.3/3.4] run_id={master['run_id']} | fixture={master['fixture_id']}{lf_tag} ===",
         f"SIMS={master['n_sims']} (2-Phase 45'+45') | INVARIANTS_OK={master['invariants_ok']} | LAMBDA_SHRUNK=({master['shrunk_lambda_home']}, {master['shrunk_lambda_away']}) | DC_RHO={master['dixon_coles_rho']} | TEMPORAL={t_core.get('temporal_regime', 'STANDARD')} (xi_floor={t_core.get('recommended_xi_uncertainty_floor', 0.065)})",
         f"K2_CERT: eligibles={cert['total_elegibles']}/{cert['evaluadas_universalmente']} | pareto_opt={cert['pareto_optimal_count']} | frontier={cert['potenciales_top3']} | pairs={cert['pairwise_comparisons_count']} | BT_CR={cert['bradley_terry_consistency_ratio']} | unresolved={cert['no_resueltas']} | VERIFIED={cert['coverage_verified']}",
         f"GRAPH->SIM_MODS: actions={g_mod.get('applied_count', 0)} | RECEIPT_SHA256={master['receipt_sha256']}",
@@ -271,6 +280,17 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
     receipt_sha256 = hashlib.sha256(master_bytes).hexdigest()
     master_output["receipt_sha256"] = receipt_sha256
 
+    # Sync run trace + 5 spans + 3 pick spans + 17 scores to Langfuse Pro Cloud (unless --no-langfuse)
+    if not getattr(args, "no_langfuse", False):
+        lf_res = sync_run_to_langfuse(master_output, bundle=bundle, version_tag="3.4.0")
+        master_output["langfuse_telemetry"] = {
+            "synced": lf_res.get("synced", False),
+            "trace_id": lf_res.get("trace_id"),
+            "session_id": lf_res.get("session_id"),
+            "events_sent": lf_res.get("events_sent", 0),
+            "payload_bytes": lf_res.get("payload_bytes", 0),
+        }
+
     # Persist predictions, comparisons and decisions in SQLite for post-mortem/Dream
     db.persist_run_outputs(
         run_id=run_id,
@@ -306,13 +326,56 @@ def cmd_post_mortem(args: argparse.Namespace) -> None:
         evaluated_outcomes=payload.get("evaluated_outcomes", []),
         new_lessons=payload.get("new_lessons", []),
     )
+    lf_pm = ingest_post_mortem_scores(
+        run_id=payload["run_id"],
+        fixture_id=payload["fixture_id"],
+        calibration_res=res,
+        evaluated_outcomes=payload.get("evaluated_outcomes", []),
+    )
+    res["langfuse_post_mortem"] = lf_pm
+    print(json.dumps(res, indent=2, ensure_ascii=False))
+
+
+def cmd_langfuse_sync(args: argparse.Namespace) -> None:
+    if getattr(args, "prompts", False):
+        p_res = sync_prompts_to_langfuse()
+        print(json.dumps(p_res, indent=2, ensure_ascii=False))
+        return
+    run_id = getattr(args, "run_id", None)
+    if run_id:
+        r_dir = BASE_DIR / "runs" / run_id
+        master = json.loads((r_dir / "7_master_receipt.json").read_text(encoding="utf-8"))
+        bundle = json.loads((r_dir / "input_bundle.json").read_text(encoding="utf-8")) if (r_dir / "input_bundle.json").exists() else None
+        res = sync_run_to_langfuse(master, bundle=bundle)
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+    else:
+        results = []
+        for r_dir in sorted((BASE_DIR / "runs").iterdir()):
+            if r_dir.is_dir() and (r_dir / "7_master_receipt.json").exists():
+                master = json.loads((r_dir / "7_master_receipt.json").read_text(encoding="utf-8"))
+                bundle = json.loads((r_dir / "input_bundle.json").read_text(encoding="utf-8")) if (r_dir / "input_bundle.json").exists() else None
+                res = sync_run_to_langfuse(master, bundle=bundle)
+                results.append({"run_id": master["run_id"], "synced": res.get("synced"), "trace_id": res.get("trace_id")})
+        print(json.dumps({"synced_runs": len(results), "runs": results}, indent=2, ensure_ascii=False))
+
+
+def cmd_langfuse_experiment(args: argparse.Namespace) -> None:
+    res = run_langfuse_dataset_experiment(
+        dataset_name=getattr(args, "dataset", "pony-ultra-golden-fixtures"),
+        experiment_name=getattr(args, "name", "v3.4.0-bugfix-verified"),
+    )
+    print(json.dumps(res, indent=2, ensure_ascii=False))
+
+
+def cmd_langfuse_metrics(args: argparse.Namespace) -> None:
+    res = query_langfuse_metrics(limit=int(getattr(args, "limit", 15)))
     print(json.dumps(res, indent=2, ensure_ascii=False))
 
 
 def main() -> None:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    parser = argparse.ArgumentParser(description="PONY-ULTRA 3.3 Deterministic Engine CLI")
+    parser = argparse.ArgumentParser(description="PONY-ULTRA 3.4 Deterministic Engine CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p_init = sub.add_parser("init-run", help="Initialize fixture & run in SQLite Hypergraph")
@@ -325,15 +388,30 @@ def main() -> None:
     p_init.add_argument("--seed", type=int, default=42)
     p_init.set_defaults(func=cmd_init_run)
 
-    p_run = sub.add_parser("run-pipeline", help="Run full FT_90 simulation, Hypergraph & K2 selector")
+    p_run = sub.add_parser("run-pipeline", help="Run full FT_90 simulation, Hypergraph, K2 selector & Langfuse Trace")
     p_run.add_argument("--run-id", required=True)
     p_run.add_argument("--input-bundle", default=None)
     p_run.add_argument("--full-json", action="store_true", help="Print full JSON instead of RTK compact digest")
+    p_run.add_argument("--no-langfuse", action="store_true", help="Skip Langfuse Cloud ingestion")
     p_run.set_defaults(func=cmd_run_pipeline)
 
-    p_pm = sub.add_parser("post-mortem", help="Run Knowledge-Dream calibration and instinct update")
+    p_pm = sub.add_parser("post-mortem", help="Run Knowledge-Dream calibration, instinct update & Langfuse empirical scores")
     p_pm.add_argument("--file", required=True)
     p_pm.set_defaults(func=cmd_post_mortem)
+
+    p_lfs = sub.add_parser("langfuse-sync", help="Sync runs or prompts to Langfuse Pro Cloud")
+    p_lfs.add_argument("--run-id", default=None)
+    p_lfs.add_argument("--prompts", action="store_true")
+    p_lfs.set_defaults(func=cmd_langfuse_sync)
+
+    p_lfe = sub.add_parser("langfuse-experiment", help="Run Dataset & Experiment benchmark on Langfuse Pro Cloud")
+    p_lfe.add_argument("--dataset", default="pony-ultra-golden-fixtures")
+    p_lfe.add_argument("--name", default="v3.4.0-bugfix-verified")
+    p_lfe.set_defaults(func=cmd_langfuse_experiment)
+
+    p_lfm = sub.add_parser("langfuse-metrics", help="Query traces, scores, and datasets from Langfuse Pro Cloud")
+    p_lfm.add_argument("--limit", type=int, default=15)
+    p_lfm.set_defaults(func=cmd_langfuse_metrics)
 
     args = parser.parse_args()
     args.func(args)

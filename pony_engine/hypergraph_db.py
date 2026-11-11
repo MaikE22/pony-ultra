@@ -12,11 +12,18 @@ Integra los avances de:
 import hashlib
 import json
 import math
+import re
 import sqlite3
+import unicodedata
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
+
+
+def _slugify_ascii(text: str) -> str:
+    norm = unicodedata.normalize("NFKD", str(text).strip().lower()).encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"[^a-z0-9]+", "_", norm).strip("_")
 
 DEFAULT_DB_PATH = Path(r"D:\GOAL\memory\pony_hypergraph.sqlite")
 
@@ -324,8 +331,9 @@ class PonyHypergraphDB:
         seed: int = 42,
     ) -> Dict[str, Any]:
         now_utc = as_of_utc or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        slug = f"{home_team.strip().lower()}_vs_{away_team.strip().lower()}".replace(" ", "_")
-        fixture_id = f"fix_{slug}_{now_utc[:10]}"
+        slug = f"{_slugify_ascii(home_team)}_vs_{_slugify_ascii(away_team)}"
+        date_anchor = (kickoff_utc or now_utc)[:10]
+        fixture_id = f"fix_{slug}_{date_anchor}"
         run_hash = hashlib.sha256(f"{fixture_id}_{now_utc}_{seed}".encode("utf-8")).hexdigest()[:10]
         run_id = f"run_{now_utc[:10].replace('-', '')}_{run_hash}"
 
@@ -557,12 +565,31 @@ class PonyHypergraphDB:
     ) -> Dict[str, int]:
         """
         Single-transaction load of all nodes and causal edges of a run (1 connection instead of N).
-        Edges of this run are replaced (not appended), so edits to input_bundle.json never leave stale edges.
+        Both nodes (for this fixture_id) and edges (for this run_id) are replaced cleanly so edits
+        to input_bundle.json never leave ghost nodes or stale edges in SQLite or Graphify.
+        Disconnected `market_target` nodes (0 edges) are automatically pruned on load.
         """
         now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        edge_endpoints = set()
+        for e in edges:
+            if e.get("source"):
+                edge_endpoints.add(str(e["source"]))
+            if e.get("target"):
+                edge_endpoints.add(str(e["target"]))
+
+        loaded_nodes = 0
         with self._connect() as conn:
             conn.execute("DELETE FROM causal_edges WHERE run_id = ?", (run_id,))
+            conn.execute("DELETE FROM nodes WHERE fixture_id = ?", (fixture_id,))
+            declared_ids = set()
             for node in nodes:
+                nid = str(node["node_id"])
+                ntype = str(node.get("node_type", "tactical"))
+                # Prune disconnected market_target nodes if edges are present
+                if edges and ("market" in ntype.lower() or nid.startswith(("cat_", "mkt_"))) and nid not in edge_endpoints:
+                    continue
+                declared_ids.add(nid)
+                loaded_nodes += 1
                 tag = node.get("epistemic_tag", "EXTRACTED")
                 tag = tag if tag in VALID_EPISTEMIC_STATUS else "AMBIGUOUS"
                 conn.execute(
@@ -571,10 +598,10 @@ class PonyHypergraphDB:
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
-                        node["node_id"],
+                        nid,
                         fixture_id,
-                        node.get("node_type", "tactical"),
-                        node.get("label", node["node_id"]),
+                        ntype,
+                        node.get("label", nid),
                         tag,
                         json.dumps(node.get("payload", {}), ensure_ascii=False),
                         node.get("source_id"),
@@ -582,6 +609,18 @@ class PonyHypergraphDB:
                     ),
                 )
             for e in edges:
+                for ep in (str(e["source"]), str(e["target"])):
+                    if ep not in declared_ids:
+                        declared_ids.add(ep)
+                        loaded_nodes += 1
+                        ep_type = "market_target" if ep.startswith(("cat_", "mkt_")) else "tactical"
+                        conn.execute(
+                            """
+                            INSERT OR REPLACE INTO nodes (node_id, fixture_id, node_type, label, epistemic_tag, payload_json, source_id, updated_at_utc)
+                            VALUES (?, ?, ?, ?, 'CALCULATED', '{}', NULL, ?)
+                            """,
+                            (ep, fixture_id, ep_type, ep, now_utc),
+                        )
                 rel = e.get("relation", "supports")
                 rel = rel if rel in VALID_EDGE_RELATIONS else "supports"
                 polarity = -1 if rel in ("prevented", "contradicts") else 1
@@ -611,7 +650,7 @@ class PonyHypergraphDB:
                         now_utc,
                     ),
                 )
-        return {"nodes_loaded": len(nodes), "edges_loaded": len(edges)}
+        return {"nodes_loaded": loaded_nodes, "edges_loaded": len(edges)}
 
     def compute_market_graph_support(self, fixture_id: str, run_id: str) -> Dict[str, Dict[str, Any]]:
         """
@@ -702,7 +741,12 @@ class PonyHypergraphDB:
                 (fixture_id, run_id),
             ).fetchall()
 
-        node_ids = {n["node_id"] for n in nodes}
+        connected_ids = {e["source_node_id"] for e in edges} | {e["target_node_id"] for e in edges}
+        filtered_nodes = [
+            n for n in nodes
+            if not edges or (n["node_id"] in connected_ids)
+        ]
+        node_ids = {n["node_id"] for n in filtered_nodes}
         g_nodes = [
             {
                 "id": n["node_id"],
@@ -712,7 +756,7 @@ class PonyHypergraphDB:
                 "node_type": n["node_type"],
                 "epistemic_tag": n["epistemic_tag"],
             }
-            for n in nodes
+            for n in filtered_nodes
         ]
         g_links = []
         for e in edges:

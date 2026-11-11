@@ -1,7 +1,4 @@
+.env
 __pycache__/
 *.pyc
-vendor/
-tools/rtk_extract/
-tools/*.zip
-memory/*.sqlite-wal
-memory/*.sqlite-shm
+memory/langfuse_outbox.jsonl

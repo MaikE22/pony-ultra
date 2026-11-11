@@ -454,6 +454,71 @@ class TestPonyUltraEngineV31(unittest.TestCase):
         actual_dirs = {d.name for d in vendor_dir.iterdir() if d.is_dir()}
         self.assertEqual(actual_dirs, allowed_1000plus)
 
+    def test_level_12_v34_bugfixes_and_langfuse_bridge(self) -> None:
+        from pony_engine.langfuse_bridge import build_run_ingestion_batch
+        from pony_engine.simulator_ft90 import apply_causal_graph_to_params
+
+        # 1. Single-lock block rate + referee exclusion + NFKD + Altitude/Heat
+        home = TeamParams(name="Mushuc Runa", expected_goals=1.45, expected_shots=13.0, opponent_block_rate=0.28)
+        away = TeamParams(name="Delfín SC", expected_goals=1.05, expected_shots=9.5, opponent_block_rate=0.24)
+        nodes = [
+            {"node_id": "N_COACH_LOW_BLOCK", "node_type": "TACTICAL_SYSTEM", "label": "Bloque bajo visitante"},
+            {"node_id": "N_DUEL_SHOT_BLOCK", "node_type": "TACTICAL_DUEL", "label": "Bloqueo central visitante"},
+            {"node_id": "N_REFEREE_RIGOR", "node_type": "CONTEXT_REFEREE", "label": "Árbitro rigor en bloque medio"},
+            {"node_id": "N_CONTEXT_DELFIN_FATIGUE", "node_type": "CONTEXT_RISK", "label": "Desgaste de Delfin en ascenso"},
+            {"node_id": "N_CONTEXT_ALTITUDE_3250", "node_type": "CONTEXT_ENVIRONMENTAL", "label": "Altitud 3250 msnm Echaleche"},
+        ]
+        apply_causal_graph_to_params(home, away, nodes, [])
+        # Block rate must only be incremented ONCE (0.28 + 0.054 <= 0.335), never double/triple counted
+        self.assertLessEqual(home.opponent_block_rate, 0.336)
+        # Altitude & Delfin fatigue must boost shots and reduce away expected goals
+        self.assertGreater(home.expected_shots, 13.0)
+        self.assertLess(away.expected_goals, 1.05)
+
+        # 2. Trivial odds filter (<1.22) and Hard Orphan Veto in Top 3
+        sim = simulate_fixture_ft90(home, away, n_sims=1000, seed=42)
+        offers = [
+            {"selection_key": "trivial_1x", "category_id": "02", "direction": "1x", "target": "match", "odds_decimal": 1.12, "settlement_period": "FT_90"},
+            {"selection_key": "orphan_high", "category_id": "05", "direction": "under", "line": 3.5, "target": "match", "odds_decimal": 1.45, "settlement_period": "FT_90"},
+            {"selection_key": "backed_1", "category_id": "08", "direction": "over", "line": 4.5, "target": "home", "odds_decimal": 1.55, "settlement_period": "FT_90"},
+            {"selection_key": "backed_2", "category_id": "11", "direction": "over", "line": 11.5, "target": "home", "odds_decimal": 1.65, "settlement_period": "FT_90"},
+            {"selection_key": "backed_3", "category_id": "09", "direction": "over", "line": 3.5, "target": "match", "odds_decimal": 1.60, "settlement_period": "FT_90"},
+        ]
+        eval_map = {o["selection_key"]: evaluate_offer_on_simulations(o, sim, home, away) for o in offers}
+        g_sup = {
+            "__meta__": {"has_shot_block_duel": True, "total_edges": 3},
+            "backed_1": {"graph_support": 0.88, "two_hop_flow": 0.5, "n_edges": 2},
+            "backed_2": {"graph_support": 0.87, "two_hop_flow": 0.4, "n_edges": 2},
+            "backed_3": {"graph_support": 0.86, "two_hop_flow": 0.3, "n_edges": 1},
+        }
+        elig, rej = evaluate_universal_eligibility(offers, eval_map, {}, graph_support_by_node=g_sup)
+        self.assertTrue(any(r["selection_key"] == "trivial_1x" and r["reason"] == "TRIVIAL_LOW_INFORMATION_LINE" for r in rej))
+        sel_res = generate_comparisons_and_select_top3(elig, min_robustness_threshold=0.45)
+        top_keys = [p["selection_key"] for p in sel_res["selected_picks"]]
+        self.assertNotIn("orphan_high", top_keys)
+
+        # 3. Langfuse batch construction
+        batch_info = build_run_ingestion_batch(
+            {
+                "run_id": "run_test_lf",
+                "fixture_id": "fix_mushuc_runa_vs_delfin_sc_2026-11-09",
+                "n_sims": 1000,
+                "invariants_ok": True,
+                "shrunk_lambda_home": 1.4,
+                "shrunk_lambda_away": 0.9,
+                "dixon_coles_rho": -0.07,
+                "receipt_sha256": "1234567890abcdef",
+                "selection_status": sel_res["status"],
+                "selected_picks": sel_res["selected_picks"],
+                "pareto_frontier_top8": sel_res["pareto_frontier_top8"],
+                "dependency_matrix": sel_res["dependency_matrix"],
+                "coverage_certificate": sel_res["coverage_certificate"],
+                "god_nodes": [],
+                "sheaf_contradictions": [],
+            }
+        )
+        self.assertGreaterEqual(batch_info["events_count"], 12)
+
 
 if __name__ == "__main__":
     unittest.main()

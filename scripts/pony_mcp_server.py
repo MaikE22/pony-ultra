@@ -27,6 +27,13 @@ from pony_engine.catalog_40 import (
 )
 from pony_engine.hypergraph_db import PonyHypergraphDB, compute_temporal_context
 from pony_engine.instinct_dream import record_post_mortem_and_dream
+from pony_engine.langfuse_bridge import (
+    ingest_post_mortem_scores,
+    query_langfuse_metrics,
+    run_langfuse_dataset_experiment,
+    sync_prompts_to_langfuse,
+    sync_run_to_langfuse,
+)
 
 
 TOOLS_SCHEMA: List[Dict[str, Any]] = [
@@ -96,13 +103,45 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
     },
     {
         "name": "pony_post_mortem",
-        "description": "Execute Knowledge-Dream post-match evaluation (Brier Score, Log-Loss, Instinct confidence updates and pruning).",
+        "description": "Execute Knowledge-Dream post-match evaluation (Brier Score, Log-Loss, Instinct confidence updates and pruning) and sync empirical scores to Langfuse Pro Cloud.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "post_mortem_file": {"type": "string", "description": "Path to post_mortem_input.json"},
             },
             "required": ["post_mortem_file"],
+        },
+    },
+    {
+        "name": "pony_langfuse_sync_run",
+        "description": "Sync a specific run_id, all historical runs, or agent prompts to Langfuse Pro Cloud (ClickHouse v4.78).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "run_id": {"type": "string", "description": "Optional specific run_id to sync; omit to sync all runs"},
+                "sync_prompts": {"type": "boolean", "default": False, "description": "Sync the 6 subagent & Grill-Me prompts to Langfuse Prompt Management v2"},
+            },
+        },
+    },
+    {
+        "name": "pony_langfuse_run_experiment",
+        "description": "Run a <1.5s deterministic benchmark experiment across the `pony-ultra-golden-fixtures` dataset and publish Traces + Scores to Langfuse Pro Cloud.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "dataset_name": {"type": "string", "default": "pony-ultra-golden-fixtures"},
+                "experiment_name": {"type": "string", "default": "v3.4.0-bugfix-verified"},
+            },
+        },
+    },
+    {
+        "name": "pony_langfuse_query_metrics",
+        "description": "Query live Traces, Pre/Post-Match Scores, and Dataset status from Langfuse Pro Cloud ClickHouse.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "limit": {"type": "integer", "default": 15},
+            },
         },
     },
 ]
@@ -128,9 +167,11 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
         else:
             edge_targets.add(str(tgt))
 
-    h_profiles = set((bundle.get("home_params") or {}).get("player_profiles", {}).keys())
-    a_profiles = set((bundle.get("away_params") or {}).get("player_profiles", {}).keys())
-    all_profiles = h_profiles | a_profiles
+    h_raw = (bundle.get("home_params") or {}).get("player_profiles", [])
+    a_raw = (bundle.get("away_params") or {}).get("player_profiles", [])
+    h_profiles = {p.get("player") for p in h_raw if isinstance(p, dict)} if isinstance(h_raw, list) else set((h_raw or {}).keys())
+    a_profiles = {p.get("player") for p in a_raw if isinstance(p, dict)} if isinstance(a_raw, list) else set((a_raw or {}).keys())
+    all_profiles = {p for p in (h_profiles | a_profiles) if p}
 
     orphan_offers: List[str] = []
     for idx, offer in enumerate(bundle.get("offers", [])):
@@ -224,7 +265,7 @@ def handle_tool_call(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
 
     if name == "pony_post_mortem":
         payload = json.loads(Path(args["post_mortem_file"]).read_text(encoding="utf-8"))
-        return record_post_mortem_and_dream(
+        res = record_post_mortem_and_dream(
             db=db,
             fixture_id=payload["fixture_id"],
             run_id=payload["run_id"],
@@ -232,6 +273,40 @@ def handle_tool_call(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
             evaluated_outcomes=payload.get("evaluated_outcomes", []),
             new_lessons=payload.get("new_lessons", []),
         )
+        res["langfuse_post_mortem"] = ingest_post_mortem_scores(
+            run_id=payload["run_id"],
+            fixture_id=payload["fixture_id"],
+            calibration_res=res,
+            evaluated_outcomes=payload.get("evaluated_outcomes", []),
+        )
+        return res
+
+    if name == "pony_langfuse_sync_run":
+        if args.get("sync_prompts"):
+            return sync_prompts_to_langfuse()
+        rid = args.get("run_id")
+        if rid:
+            r_dir = BASE_DIR / "runs" / rid
+            master = json.loads((r_dir / "7_master_receipt.json").read_text(encoding="utf-8"))
+            bundle = json.loads((r_dir / "input_bundle.json").read_text(encoding="utf-8")) if (r_dir / "input_bundle.json").exists() else None
+            return sync_run_to_langfuse(master, bundle=bundle)
+        synced_list = []
+        for r_dir in sorted((BASE_DIR / "runs").iterdir()):
+            if r_dir.is_dir() and (r_dir / "7_master_receipt.json").exists():
+                master = json.loads((r_dir / "7_master_receipt.json").read_text(encoding="utf-8"))
+                bundle = json.loads((r_dir / "input_bundle.json").read_text(encoding="utf-8")) if (r_dir / "input_bundle.json").exists() else None
+                s_res = sync_run_to_langfuse(master, bundle=bundle)
+                synced_list.append({"run_id": master["run_id"], "synced": s_res.get("synced"), "trace_id": s_res.get("trace_id")})
+        return {"synced_count": len(synced_list), "runs": synced_list}
+
+    if name == "pony_langfuse_run_experiment":
+        return run_langfuse_dataset_experiment(
+            dataset_name=args.get("dataset_name", "pony-ultra-golden-fixtures"),
+            experiment_name=args.get("experiment_name", "v3.4.0-bugfix-verified"),
+        )
+
+    if name == "pony_langfuse_query_metrics":
+        return query_langfuse_metrics(limit=int(args.get("limit", 15)))
 
     raise ValueError(f"Unknown tool: {name}")
 

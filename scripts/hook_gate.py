@@ -37,7 +37,11 @@ def get_instincts_summary() -> str:
     now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     rtk_ok = Path(r"C:\Users\Jazmin\.local\bin\rtk.exe").exists()
     graphify_ok = Path(r"C:\Users\Jazmin\.local\bin\graphify.exe").exists()
-    tools_tag = f"RTK={'ON' if rtk_ok else 'OFF'} | Graphify={'ON' if graphify_ok else 'OFF'} | MCP=pony-ultra-mcp+graphify-mcp"
+    lf_ok = (BASE_DIR / ".env").exists()
+    tools_tag = (
+        f"RTK={'ON' if rtk_ok else 'OFF'} | Graphify={'ON' if graphify_ok else 'OFF'} | "
+        f"Langfuse={'PRO-CLOUD' if lf_ok else 'LOCAL'} | MCP=pony-ultra-mcp+graphify-mcp"
+    )
 
     if not DB_PATH.exists():
         return (
@@ -104,9 +108,11 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
         if req_key not in bundle:
             return False, f"input_bundle.json omite la clave obligatoria '{req_key}'."
 
-    h_profiles = set((bundle.get("home_params") or {}).get("player_profiles", {}).keys())
-    a_profiles = set((bundle.get("away_params") or {}).get("player_profiles", {}).keys())
-    all_profiles = h_profiles | a_profiles
+    h_raw = (bundle.get("home_params") or {}).get("player_profiles", [])
+    a_raw = (bundle.get("away_params") or {}).get("player_profiles", [])
+    h_profiles = {p.get("player") for p in h_raw if isinstance(p, dict)} if isinstance(h_raw, list) else set(h_raw.keys())
+    a_profiles = {p.get("player") for p in a_raw if isinstance(p, dict)} if isinstance(a_raw, list) else set(a_raw.keys())
+    all_profiles = {p for p in (h_profiles | a_profiles) if p}
 
     for idx, offer in enumerate(bundle.get("offers", [])):
         sel_key = str(offer.get("selection_key", f"offer_{idx}"))

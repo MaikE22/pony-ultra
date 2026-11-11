@@ -5,10 +5,15 @@ Supervivencia Empírica al Estrés (H5), Margen Estructural (z_buffer / tail_saf
 """
 import math
 import random
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
 from .catalog_40 import CATALOG_BY_ID, asian_handicap_5_state
+
+
+def _norm_ascii(text: str) -> str:
+    return unicodedata.normalize("NFKD", str(text).upper()).encode("ascii", "ignore").decode("ascii")
 
 
 @dataclass
@@ -68,9 +73,14 @@ def apply_causal_graph_to_params(
     active_instincts: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """
-    Pre-Simulation Graph -> Parameter Modulation Bridge (v3.3):
+    Pre-Simulation Graph -> Parameter Modulation Bridge (v3.4):
     Reads tactical/context nodes and causal edges from the Hypergraph and applies bounded,
     auditable adjustments to `home` and `away` TeamParams before running the 5,000 simulations.
+    Includes:
+    - Single-lock anti-double-counting per team for `opponent_block_rate` (excludes referee/env nodes)
+    - NFKD Unicode normalization (`Delfín` == `DELFIN`, `Atlético` == `ATLETICO`)
+    - High-altitude (>2000m) aerodynamic shot boost + hypoxic visitor decay
+    - Extreme heat/humidity (>30C) tempo/pass compression + foul friction boost
     """
     modulations: List[str] = []
     inst_map = {i["pattern_key"]: float(i.get("confidence", 0.8)) for i in (active_instincts or [])}
@@ -78,41 +88,93 @@ def apply_causal_graph_to_params(
     rest_inst_conf = inst_map.get("calendar_all_competitions_21d", 0.90)
 
     node_by_id = {n.get("node_id", ""): n for n in nodes if isinstance(n, dict)}
-    home_u = home.name.upper()
-    away_u = away.name.upper()
+    home_u = _norm_ascii(home.name)
+    away_u = _norm_ascii(away.name)
+    home_toks = [t for t in home_u.replace("_", " ").split() if len(t) >= 4]
+    away_toks = [t for t in away_u.replace("_", " ").split() if len(t) >= 4]
+
+    applied_block_for_home_shots = False
+    applied_block_for_away_shots = False
+    applied_corner_funnel = False
+    applied_altitude = False
+    applied_heat = False
 
     for n in nodes:
-        nid = str(n.get("node_id", "")).upper()
-        ntype = str(n.get("node_type", "")).upper()
+        nid = _norm_ascii(n.get("node_id", ""))
+        ntype = _norm_ascii(n.get("node_type", ""))
         label = str(n.get("label", ""))
-        label_u = label.upper()
+        label_u = _norm_ascii(label)
 
-        # 1. Shot-blocking tactical duel node (e.g. N_ORBAN_LUKEBA_SHOT_BLOCK)
-        if "BLOCK" in nid or "BLOQUE" in label_u:
-            delta_b = round(0.06 * block_inst_conf, 4)
-            # If the block is by away defenders against home attackers
-            if any(tok in label_u for tok in ("ORBAN", "LUKEBA", away_u)) or "HOME" not in nid:
-                old_b = home.opponent_block_rate
-                home.opponent_block_rate = min(0.48, round(home.opponent_block_rate + delta_b, 4))
-                modulations.append(f"Graph node '{n.get('node_id')}' -> home.opponent_block_rate {old_b} -> {home.opponent_block_rate}")
+        is_ref_or_env = ("REFEREE" in ntype or "REFEREE" in nid or "ENVIRONMENTAL" in ntype or "ARBITR" in label_u)
+
+        # 1. Shot-blocking tactical/duel node (single-lock per team, excludes referee/env nodes)
+        if not is_ref_or_env and (
+            "SHOT_BLOCK" in nid
+            or "LOW_BLOCK" in nid
+            or "CENTRAL_BLOCK" in nid
+            or "MIDBLOCK" in nid
+            or "COMPACT_BLOCK" in nid
+            or "BLOCK" in nid
+            or "BLOQUE BAJO" in label_u
+            or "BLOQUEO" in label_u
+        ):
+            delta_b = min(0.055, round(0.06 * block_inst_conf, 4))
+            if "BILATERAL" in nid:
+                if not applied_block_for_home_shots:
+                    old_bh = home.opponent_block_rate
+                    home.opponent_block_rate = min(0.42, round(home.opponent_block_rate + 0.75 * delta_b, 4))
+                    applied_block_for_home_shots = True
+                    modulations.append(
+                        f"Graph node '{n.get('node_id')}' (bilateral) -> home.opponent_block_rate {old_bh} -> {home.opponent_block_rate}"
+                    )
+                if not applied_block_for_away_shots:
+                    old_ba = away.opponent_block_rate
+                    away.opponent_block_rate = min(0.42, round(away.opponent_block_rate + 0.75 * delta_b, 4))
+                    applied_block_for_away_shots = True
+                    modulations.append(
+                        f"Graph node '{n.get('node_id')}' (bilateral) -> away.opponent_block_rate {old_ba} -> {away.opponent_block_rate}"
+                    )
             else:
-                old_b = away.opponent_block_rate
-                away.opponent_block_rate = min(0.48, round(away.opponent_block_rate + delta_b, 4))
-                modulations.append(f"Graph node '{n.get('node_id')}' -> away.opponent_block_rate {old_b} -> {away.opponent_block_rate}")
+                mentions_home_def = ("HOME" in nid and "AWAY" not in nid) or (
+                    any(t in label_u for t in home_toks) and not any(t in label_u for t in away_toks) and "VISITANTE" not in label_u
+                )
+                if mentions_home_def and not any(tok in label_u for tok in ("ORBAN", "LUKEBA")):
+                    if not applied_block_for_away_shots:
+                        old_b = away.opponent_block_rate
+                        away.opponent_block_rate = min(0.42, round(away.opponent_block_rate + delta_b, 4))
+                        applied_block_for_away_shots = True
+                        modulations.append(
+                            f"Graph node '{n.get('node_id')}' -> away.opponent_block_rate {old_b} -> {away.opponent_block_rate}"
+                        )
+                else:
+                    if not applied_block_for_home_shots:
+                        old_b = home.opponent_block_rate
+                        home.opponent_block_rate = min(0.42, round(home.opponent_block_rate + delta_b, 4))
+                        applied_block_for_home_shots = True
+                        modulations.append(
+                            f"Graph node '{n.get('node_id')}' -> home.opponent_block_rate {old_b} -> {home.opponent_block_rate}"
+                        )
 
-        # 2. Wide funnel / high corner mechanism node (e.g. N_TACTIC_WIDE_FUNNEL_CORNERS)
-        if ("CORNER" in nid or "WIDE_FUNNEL" in nid) and ntype in ("TACTICAL_MECHANISM", "TACTICAL"):
+        # 2. Wide funnel / high corner mechanism node (single-lock per match)
+        if not applied_corner_funnel and ("CORNER" in nid or "WIDE_FUNNEL" in nid) and ntype in ("TACTICAL_MECHANISM", "TACTICAL"):
             old_ch, old_ca = home.expected_corners, away.expected_corners
             home.expected_corners = round(home.expected_corners * 1.03, 3)
             away.expected_corners = round(away.expected_corners * 1.03, 3)
+            applied_corner_funnel = True
             modulations.append(
                 f"Graph node '{n.get('node_id')}' -> corners boost ({old_ch},{old_ca}) -> ({home.expected_corners},{away.expected_corners})"
             )
 
-        # 3. Multi-competition fatigue / away fragility context risk (e.g. N_RBL_AWAY_FRAGILITY)
+        # 3. Multi-competition fatigue / away fragility context risk (NFKD matched)
         if ntype == "CONTEXT_RISK" or "FRAGILITY" in nid or "FATIGUE" in nid:
             penalty = round(0.04 * rest_inst_conf, 4)
-            if away_u in label_u or "AWAY" in nid or "RBL" in nid or "LEIPZIG" in label_u:
+            if (
+                away_u in label_u
+                or any(t in label_u or t in nid for t in away_toks)
+                or "AWAY" in nid
+                or "RBL" in nid
+                or "LEIPZIG" in label_u
+            ):
                 old_g = away.expected_goals
                 away.expected_goals = round(max(0.4, away.expected_goals * (1.0 - penalty)), 4)
                 away.xi_uncertainty = round(min(0.35, away.xi_uncertainty + 0.015), 4)
@@ -120,13 +182,43 @@ def apply_causal_graph_to_params(
                 modulations.append(
                     f"Graph node '{n.get('node_id')}' (inst_04_multicomp_rest) -> away.expected_goals {old_g} -> {away.expected_goals}, away.xi_uncertainty={away.xi_uncertainty}"
                 )
-            elif home_u in label_u or "HOME" in nid:
+            elif home_u in label_u or any(t in label_u or t in nid for t in home_toks) or "HOME" in nid:
                 old_g = home.expected_goals
                 home.expected_goals = round(max(0.4, home.expected_goals * (1.0 - penalty)), 4)
                 home.xi_uncertainty = round(min(0.35, home.xi_uncertainty + 0.015), 4)
                 modulations.append(
                     f"Graph node '{n.get('node_id')}' -> home.expected_goals {old_g} -> {home.expected_goals}"
                 )
+
+        # 4. High Altitude (>=2000 msnm) aerodynamic shot boost + visitor hypoxic decay
+        if not applied_altitude and ("ALTITUDE" in nid or "MSNM" in label_u or "ALTURA" in label_u):
+            old_sh, old_sa = home.expected_shots, away.expected_shots
+            home.expected_shots = round(home.expected_shots * 1.03, 3)
+            away.expected_shots = round(away.expected_shots * 1.02, 3)
+            applied_altitude = True
+            if "PARITY" not in nid and "GUARNE" not in label_u and "PARIDAD" not in label_u:
+                old_ga = away.expected_goals
+                away.expected_goals = round(max(0.35, away.expected_goals * 0.965), 4)
+                home.trailing_volume_boost = round(min(1.42, home.trailing_volume_boost + 0.025), 4)
+                modulations.append(
+                    f"Graph node '{n.get('node_id')}' (altitude_hypoxia) -> shots ({old_sh},{old_sa})->({home.expected_shots},{away.expected_shots}), away.expected_goals {old_ga}->{away.expected_goals}"
+                )
+            else:
+                modulations.append(
+                    f"Graph node '{n.get('node_id')}' (altitude_aerodynamics) -> shots ({old_sh},{old_sa})->({home.expected_shots},{away.expected_shots})"
+                )
+
+        # 5. Extreme Heat / Humidity (>30C / tropical thermal friction)
+        if not applied_heat and ("HEAT" in nid or "HUMIDITY" in nid or "BOCHORNO" in label_u or "HUMEDAD" in label_u):
+            old_ph, old_pa = home.expected_passes, away.expected_passes
+            home.expected_passes = round(home.expected_passes * 0.965, 2)
+            away.expected_passes = round(away.expected_passes * 0.965, 2)
+            home.expected_fouls = round(home.expected_fouls * 1.03, 3)
+            away.expected_fouls = round(away.expected_fouls * 1.03, 3)
+            applied_heat = True
+            modulations.append(
+                f"Graph node '{n.get('node_id')}' (thermal_stress) -> passes ({old_ph},{old_pa})->({home.expected_passes},{away.expected_passes})"
+            )
 
     return {"applied_count": len(modulations), "modulations": modulations, "nodes_inspected": len(node_by_id)}
 
@@ -349,13 +441,23 @@ def simulate_fixture_ft90(
         throwins_h = _sample_neg_binomial(home.expected_throw_ins * lat_factor, 15.0, rng)
         throwins_a = _sample_neg_binomial(away.expected_throw_ins * lat_factor, 15.0, rng)
 
-        bip_factor = max(0.80, min(1.20, 1.0 + 0.12 * (tempo - 1.0) - 0.003 * (fouls_total - exp_fouls_total)))
-        pass_state_h = 1.03 if diff_1 < 0 else (0.97 if diff_1 >= 2 else 1.0)
-        pass_state_a = 1.03 if diff_1 > 0 else (0.97 if diff_1 <= -2 else 1.0)
+        dead_balls = corners_h + corners_a + gkicks_h + gkicks_a
+        bip_factor = max(
+            0.74,
+            min(
+                1.18,
+                1.0
+                + 0.14 * (tempo - 1.0)
+                - 0.0055 * (fouls_total - 22.5)
+                - 0.004 * max(0, dead_balls - 25),
+            ),
+        )
+        pass_state_h = 1.05 if diff_1 < 0 else (0.91 if diff_1 >= 1 else 1.0)
+        pass_state_a = 1.05 if diff_1 > 0 else (0.91 if diff_1 <= -1 else 1.0)
         mu_pass_h = home.expected_passes * bip_factor * pass_state_h
         mu_pass_a = away.expected_passes * bip_factor * pass_state_a
-        sig_pass_h = max(38.0, 0.105 * mu_pass_h)
-        sig_pass_a = max(38.0, 0.105 * mu_pass_a)
+        sig_pass_h = max(48.0, 0.138 * mu_pass_h)
+        sig_pass_a = max(48.0, 0.138 * mu_pass_a)
         passes_h = max(80, int(round(rng.gauss(mu_pass_h, sig_pass_h))))
         passes_a = max(80, int(round(rng.gauss(mu_pass_a, sig_pass_a))))
 
@@ -649,11 +751,13 @@ def evaluate_offer_on_simulations(
         if hit == 1:
             hit_mask |= (1 << idx)
 
-        # Evaluate Sistema H5 Adverse Stress Subset (slow tempo or adverse halftime score script)
+        # Evaluate Sistema H5 Adverse Stress Subset (slow tempo, high foul friction, or adverse halftime score script)
         t_val = r.get("tempo", 1.0)
         g1_h = r.get("goals_h_1", 0)
         g1_a = r.get("goals_a_1", 0)
-        if direction == "under":
+        if cat_id in ("38", "39", "40") and direction == "over":
+            is_adverse = (t_val < 0.93) or (r.get("fouls_total", 22) >= 26) or ((g1_h - g1_a) >= 1 if cat_id == "38" else (g1_a - g1_h) >= 1)
+        elif direction == "under":
             is_adverse = (t_val > 1.10) or ((g1_h + g1_a) >= 2)
         else:
             is_adverse = (t_val < 0.92) or (abs(g1_h - g1_a) >= 2)

@@ -224,6 +224,12 @@ def evaluate_universal_eligibility(
             continue
 
         sim_res = evaluated_sim_map[sel_key]
+        prob = float(sim_res["probability"])
+        odds_dec = offer.get("odds_decimal")
+        if (odds_dec is not None and float(odds_dec) < 1.22) or (cat_id in ("01", "02", "03") and prob > 0.89):
+            rejected.append({"selection_key": sel_key, "reason": "TRIVIAL_LOW_INFORMATION_LINE"})
+            continue
+
         conflict = contradictions_by_node.get(sel_key)
         if isinstance(conflict, dict):
             frustration_penalty = float(conflict.get("frustration_score", 0.0))
@@ -232,7 +238,6 @@ def evaluate_universal_eligibility(
         else:
             frustration_penalty = 0.0
 
-        prob = float(sim_res["probability"])
         ci_low = float(sim_res["ci_95_low"])
         tail_safety = float(sim_res.get("tail_safety", 0.70))
         raw_tactical_support = float(offer.get("tactical_support_score", 0.70))
@@ -249,10 +254,10 @@ def evaluate_universal_eligibility(
             )
             graph_orphan = False
         elif has_active_graph:
-            # Penalize orphan candidates that lack explicit causal edges when a fixture graph is active
-            graph_causal_support = 0.55
+            # Hard structural penalty for orphan candidates lacking explicit causal edges in Graphify
+            graph_causal_support = 0.45
             two_hop_flow = 0.0
-            tactical_support = min(raw_tactical_support, 0.76) * 0.65 + 0.35 * 0.55
+            tactical_support = min(0.52, raw_tactical_support * 0.55)
             graph_orphan = True
         else:
             graph_causal_support = round(raw_tactical_support, 4)
@@ -274,6 +279,7 @@ def evaluate_universal_eligibility(
         else:
             stress_robustness = comp_stress
 
+        orphan_penalty = 0.14 if graph_orphan else 0.0
         universal_score = (
             0.42 * ci_low
             + 0.23 * prob
@@ -281,6 +287,7 @@ def evaluate_universal_eligibility(
             + 0.10 * stress_robustness
             + 0.10 * tail_safety
             - 0.30 * frustration_penalty
+            - orphan_penalty
         )
 
         seen_canonical_keys.add(dedup_sig)
@@ -419,14 +426,20 @@ def generate_comparisons_and_select_top3(
                 }
             )
 
-    # Step 3: Select Top 3 enforcing threshold, non-contradictory pairs, and dual collinearity cap (Lift + Phi)
+    # Step 3: Select Top 3 enforcing threshold, hard Graphify orphan veto, non-contradictory pairs, and dual collinearity cap (Lift + Phi)
     selected: List[Dict[str, Any]] = []
     rejected_frontier_reasons: List[str] = []
     coupled_volume_families = {"shots", "sot", "saves"}
+    non_orphan_eligible_count = sum(1 for c in eligible_candidates if not c.get("graph_orphan", False))
 
     for cand in potential_top3:
         if len(selected) == 3:
             break
+        if cand.get("graph_orphan", False) and non_orphan_eligible_count >= 3:
+            rejected_frontier_reasons.append(
+                f"{cand['selection_key']}: vetado del Top 3 por orfandad causal (0 aristas en Graphify)"
+            )
+            continue
         if cand["universal_robustness_score"] < min_robustness_threshold:
             rejected_frontier_reasons.append(
                 f"{cand['selection_key']}: score {cand['universal_robustness_score']:.3f} < umbral {min_robustness_threshold}"
