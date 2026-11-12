@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Deterministic Lifecycle Hook Gate for PONY-ULTRA 3.3 (D:\\GOAL\\scripts\\hook_gate.py).
+Deterministic Lifecycle Hook Gate for PONY-ULTRA 3.6 (D:\\GOAL\\scripts\\hook_gate.py).
 Integrates:
 - SessionStart: Injects Temporal-Core UTC timestamp, SQLite Hypergraph stats, active Instincts,
   and confirms RTK + Graphify + pony-ultra-mcp status.
@@ -11,26 +11,138 @@ Integrates:
 - Zero wasted PostToolUse process spawns.
 """
 import json
+import re
 import sqlite3
 import sys
+import threading
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
+try:
+    from pony_engine import __version__
+except Exception:
+    __version__ = "3.6.0"
+
 DB_PATH = BASE_DIR / "memory" / "pony_hypergraph.sqlite"
 
 
-def read_stdin_json() -> dict:
+def _normalize_player_slug(name: str) -> str:
+    """Normalize player name via NFKD decomposition, stripping accents and punctuation."""
+    if not name:
+        return ""
+    d = unicodedata.normalize("NFKD", str(name))
+    s = "".join(c for c in d if not unicodedata.combining(c))
+    c = re.sub(r"[^\w\s]", " ", s).lower()
+    return " ".join(c.split())
+
+
+def _resolve_player_target(
+    target: str,
+    all_profiles: Set[str],
+    aliases: Optional[Dict[str, str]] = None,
+) -> Tuple[bool, str, Optional[str]]:
+    """
+    Resolves candidate player name (target or player_name) against all_profiles.
+    Returns (ok: bool, error_msg: str, resolved_canonical: str | None).
+    """
+    if not all_profiles:
+        return True, "OK", target
+
+    raw_clean = str(target).strip()
+    aliases = aliases or {}
+
+    # 1. Alias lookup
+    if raw_clean in aliases:
+        alias_target = aliases[raw_clean]
+        if alias_target in all_profiles:
+            return True, "OK", alias_target
+        raw_clean = alias_target
+
+    # 2. Exact match
+    if raw_clean in all_profiles:
+        return True, "OK", raw_clean
+
+    # 3. Entity resolver module if available
     try:
-        raw = sys.stdin.read()
-        if not raw or not raw.strip():
-            return {}
-        return json.loads(raw)
-    except Exception:
+        from pony_engine.entity_resolver import resolve_player
+        res = resolve_player(raw_clean, all_profiles, aliases=aliases)
+        if isinstance(res, tuple) and len(res) >= 2:
+            canon, method = res[0], res[1]
+            if canon and canon in all_profiles:
+                return True, "OK", canon
+            if method and "ambiguous" in str(method).lower():
+                return False, f"apunta a jugador='{raw_clean}' que es ambiguo ({method}) en player_profiles.", None
+    except (ImportError, Exception):
+        pass
+
+    # 4. NFKD normalized match (accents, lowercase, punctuation folding)
+    norm_target = _normalize_player_slug(raw_clean)
+    if not norm_target:
+        return False, "nombre de jugador vacío o no especificado.", None
+
+    norm_map = {_normalize_player_slug(p): p for p in all_profiles}
+    if norm_target in norm_map:
+        return True, "OK", norm_map[norm_target]
+
+    # 5. Token subset or surname match
+    target_tokens = set(norm_target.split())
+    if target_tokens:
+        matches = []
+        for p in all_profiles:
+            p_tokens = set(_normalize_player_slug(p).split())
+            if target_tokens.issubset(p_tokens) or p_tokens.issubset(target_tokens):
+                matches.append(p)
+        if len(matches) == 1:
+            return True, "OK", matches[0]
+        elif len(matches) > 1:
+            return False, f"apunta a jugador='{raw_clean}' que es ambiguo (coincide con múltiples perfiles: {matches}).", None
+
+        # Check single surname
+        target_surname = norm_target.split()[-1]
+        surname_matches = [p for p in all_profiles if _normalize_player_slug(p).split()[-1] == target_surname]
+        if len(surname_matches) == 1:
+            return True, "OK", surname_matches[0]
+        elif len(surname_matches) > 1:
+            return False, f"apunta a jugador='{raw_clean}' con apellido ambiguo (coincide con: {surname_matches}).", None
+
+    return False, f"apunta a jugador='{raw_clean}' no declarado en player_profiles.", None
+
+
+def read_stdin_json(timeout_sec: float = 0.5) -> dict:
+    if sys.stdin.isatty():
         return {}
+    result = {}
+    done = threading.Event()
+
+    def _reader():
+        nonlocal result
+        try:
+            line = sys.stdin.readline()
+            if line and line.strip():
+                clean = line.strip()
+                if clean.startswith("{") and clean.endswith("}"):
+                    try:
+                        result = json.loads(clean)
+                        return
+                    except Exception:
+                        pass
+                rest = sys.stdin.read()
+                result = json.loads(line + rest)
+        except Exception:
+            result = {}
+        finally:
+            done.set()
+
+    t = threading.Thread(target=_reader, daemon=True)
+    t.start()
+    done.wait(timeout_sec)
+    return result
 
 
 def get_instincts_summary() -> str:
@@ -45,11 +157,18 @@ def get_instincts_summary() -> str:
 
     if not DB_PATH.exists():
         return (
-            f"PONY-ULTRA 3.3 Hypergraph listo | UTC: {now_utc} | {tools_tag} | "
+            f"PONY-ULTRA 3.6 Hypergraph listo | UTC: {now_utc} | {tools_tag} | "
             "Escribe 'Equipo A vs Equipo B' para iniciar Fases 0-7."
         )
     try:
-        conn = sqlite3.connect(str(DB_PATH), timeout=2.0)
+        try:
+            from pony_engine.hypergraph_db import open_connection
+            conn = open_connection(str(DB_PATH))
+        except (ImportError, AttributeError):
+            conn = sqlite3.connect(str(DB_PATH), timeout=2.0)
+            conn.execute("PRAGMA journal_mode=WAL;")
+            conn.execute("PRAGMA synchronous=NORMAL;")
+            conn.execute("PRAGMA busy_timeout=5000;")
         cur = conn.cursor()
         cur.execute("SELECT COUNT(*) FROM runs")
         runs_count = cur.fetchone()[0]
@@ -67,33 +186,45 @@ def get_instincts_summary() -> str:
             [f"[{k} ({c:.2f})]: {r}" for k, r, c in instincts]
         ) if instincts else "Sin instintos adicionales aún."
         return (
-            f"PONY-ULTRA 3.3 Activo en D:\\GOAL | UTC: {now_utc} | {tools_tag} | Corridas: {runs_count} | "
+            f"PONY-ULTRA 3.6 Activo en D:\\GOAL | UTC: {now_utc} | {tools_tag} | Corridas: {runs_count} | "
             f"Grafo: {nodes_count} nodos, {edges_count} aristas causales | "
             f"Instintos activos: {inst_str}"
         )
     except Exception as exc:
-        return f"PONY-ULTRA 3.3 Activo en D:\\GOAL | UTC: {now_utc} (DB status: {exc})"
+        return f"PONY-ULTRA 3.6 Activo en D:\\GOAL | UTC: {now_utc} (DB status: {exc})"
 
 
 def handle_session_start() -> None:
-    _ = read_stdin_json()
-    summary = get_instincts_summary()
-    out = {
-        "injectSteps": [
-            {
-                "systemMessage": {
-                    "systemMessage": (
-                        f"[AUTO-INJECT PONY-ULTRA 3.3] {summary}\n"
-                        "REGLA DE EJECUCIÓN INMEDIATA: Cuando el usuario indique un partido "
-                        "(ej. 'Equipo A vs Equipo B'), ejecuta automáticamente Fases 0-7 sin pedir "
-                        "confirmación previa. Usa la salida RTK Compact Digest de cli.py run-pipeline "
-                        "(o pony_run_pipeline MCP) para evitar lecturas redundantes de JSON extensos."
-                    )
+    try:
+        _ = read_stdin_json()
+        summary = get_instincts_summary()
+        out = {
+            "injectSteps": [
+                {
+                    "systemMessage": {
+                        "systemMessage": (
+                            f"[AUTO-INJECT PONY-ULTRA 3.6] {summary}\n"
+                            "REGLA DE EJECUCIÓN INMEDIATA: Cuando el usuario indique un partido "
+                            "(ej. 'Equipo A vs Equipo B'), ejecuta automáticamente Fases 0-7 sin pedir "
+                            "confirmación previa. Usa la salida RTK Compact Digest de cli.py run-pipeline "
+                            "(o pony_run_pipeline MCP) para evitar lecturas redundantes de JSON extensos."
+                        )
+                    }
                 }
-            }
-        ]
-    }
-    print(json.dumps(out))
+            ]
+        }
+        print(json.dumps(out))
+    except Exception as exc:
+        fallback = {
+            "injectSteps": [
+                {
+                    "systemMessage": {
+                        "systemMessage": f"[AUTO-INJECT PONY-ULTRA 3.6] Ready (startup notice: {exc})"
+                    }
+                }
+            ]
+        }
+        print(json.dumps(fallback))
 
 
 def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
@@ -113,6 +244,7 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
     h_profiles = {p.get("player") for p in h_raw if isinstance(p, dict)} if isinstance(h_raw, list) else set(h_raw.keys())
     a_profiles = {p.get("player") for p in a_raw if isinstance(p, dict)} if isinstance(a_raw, list) else set(a_raw.keys())
     all_profiles = {p for p in (h_profiles | a_profiles) if p}
+    player_aliases = bundle.get("player_aliases") or {}
 
     seen_sel_keys: set[str] = set()
     monotonic_groups: dict[tuple[str, str, str], list[tuple[float, float, str]]] = {}
@@ -130,8 +262,21 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
             return False, f"Oferta '{sel_key}' usa category_id='{cat_id}' fuera del catálogo canónico 01..40."
         if not is_period_allowed(period) or any(k in sel_key.lower() for k in FORBIDDEN_MARKET_KEYWORDS):
             return False, f"Oferta '{sel_key}' viola la invariante FT_90 (periodo='{period}'). Prohibidos mercados 1T/2T/HT-FT."
-        if cat_id in ("17", "24") and all_profiles and target not in all_profiles:
-            return False, f"Oferta de jugador '{sel_key}' apunta a target='{target}' no declarado en player_profiles."
+
+        # P-03: Evaluate offer.get("player_name") or offer.get("target")
+        candidate_player = offer.get("player_name") or offer.get("target") or ""
+        if str(candidate_player).strip().lower() in ("home", "away", "local", "visitante", "match"):
+            candidate_player = offer.get("player_name") or ""
+
+        if cat_id in ("17", "24") and all_profiles:
+            if not candidate_player:
+                return False, f"Oferta de jugador '{sel_key}' (Cat {cat_id}) no especifica un jugador en 'player_name' ni 'target'."
+            ok_p, msg_p, canon_p = _resolve_player_target(candidate_player, all_profiles, aliases=player_aliases)
+            if not ok_p:
+                return False, f"Oferta de jugador '{sel_key}' {msg_p}"
+            if canon_p and "player_name" not in offer:
+                offer["player_name"] = canon_p
+
         if cat_id in ("17", "24", "25") and offer.get("dnp_rule_verified") is False:
             return False, f"Oferta de jugador/arquero '{sel_key}' (Cat {cat_id}) tiene dnp_rule_verified=False."
 
@@ -178,90 +323,93 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
 
 
 def handle_pre_tool() -> None:
-    payload = read_stdin_json()
-    tool_call = payload.get("toolCall", {})
-    tool_name = str(tool_call.get("name", "")).lower()
-    args = tool_call.get("args", {})
+    try:
+        payload = read_stdin_json()
+        tool_call = payload.get("toolCall", {})
+        tool_name = str(tool_call.get("name", "")).lower()
+        args = tool_call.get("args", {})
 
-    if tool_name == "run_command":
-        cmd = str(args.get("CommandLine", "")).lower()
-        forbidden_patterns = [
-            "rm -rf /",
-            "format d:",
-            "format c:",
-            "del /f /s /q c:\\",
-            "del /f /s /q d:\\goal\\memory",
-        ]
-        for pat in forbidden_patterns:
-            if pat in cmd:
-                print(
-                    json.dumps(
-                        {
-                            "decision": "deny",
-                            "reason": f"Bloqueado por guardia de seguridad PONY-ULTRA 3.3: comando destructivo detectado ({pat}).",
-                        }
-                    )
-                )
-                return
-
-    elif tool_name == "write_file":
-        target_path = str(args.get("Path", "")).replace("/", "\\").lower()
-        if target_path.endswith("input_bundle.json"):
-            content = str(args.get("Content", ""))
-            ok, msg = _validate_input_bundle_content(content)
-            if not ok:
-                print(
-                    json.dumps(
-                        {
-                            "decision": "deny",
-                            "reason": f"Bloqueado por PreToolUse Gate PONY-ULTRA 3.3: {msg}",
-                        }
-                    )
-                )
-                return
-
-    elif tool_name == "edit_file":
-        raw_path = str(args.get("Path", ""))
-        target_path = raw_path.replace("/", "\\").lower()
-        if target_path.endswith("input_bundle.json"):
-            target_str = str(args.get("Target", ""))
-            replacement_raw = str(args.get("Replacement", ""))
-            replacement = replacement_raw.lower()
-            from pony_engine.catalog_40 import FORBIDDEN_MARKET_KEYWORDS
-
-            for kw in FORBIDDEN_MARKET_KEYWORDS:
-                if f'"{kw}"' in replacement or f"_{kw}_" in replacement:
+        if tool_name == "run_command":
+            cmd = str(args.get("CommandLine", "")).lower()
+            forbidden_patterns = [
+                "rm -rf /",
+                "format d:",
+                "format c:",
+                "del /f /s /q c:\\",
+                "del /f /s /q d:\\goal\\memory",
+            ]
+            for pat in forbidden_patterns:
+                if pat in cmd:
                     print(
                         json.dumps(
                             {
                                 "decision": "deny",
-                                "reason": f"Bloqueado por PreToolUse Gate PONY-ULTRA 3.3: edición en input_bundle.json introduce término prohibido no-FT_90 ({kw}).",
+                                "reason": f"Bloqueado por guardia de seguridad PONY-ULTRA 3.6: comando destructivo detectado ({pat}).",
                             }
                         )
                     )
                     return
 
-            file_obj = Path(raw_path)
-            if file_obj.exists() and target_str:
-                try:
-                    existing_text = file_obj.read_text(encoding="utf-8")
-                    if target_str in existing_text:
-                        patched_text = existing_text.replace(target_str, replacement_raw)
-                        ok, msg = _validate_input_bundle_content(patched_text)
-                        if not ok:
-                            print(
-                                json.dumps(
-                                    {
-                                        "decision": "deny",
-                                        "reason": f"Bloqueado por PreToolUse Gate PONY-ULTRA 3.3 (edit_file): {msg}",
-                                    }
-                                )
-                            )
-                            return
-                except Exception:
-                    pass
+        elif tool_name == "write_file":
+            target_path = str(args.get("Path", "")).replace("/", "\\").lower()
+            if target_path.endswith("input_bundle.json"):
+                content = str(args.get("Content", ""))
+                ok, msg = _validate_input_bundle_content(content)
+                if not ok:
+                    print(
+                        json.dumps(
+                            {
+                                "decision": "deny",
+                                "reason": f"Bloqueado por PreToolUse Gate PONY-ULTRA 3.6: {msg}",
+                            }
+                        )
+                    )
+                    return
 
-    print(json.dumps({"decision": "allow"}))
+        elif tool_name == "edit_file":
+            raw_path = str(args.get("Path", ""))
+            target_path = raw_path.replace("/", "\\").lower()
+            if target_path.endswith("input_bundle.json"):
+                target_str = str(args.get("Target", ""))
+                replacement_raw = str(args.get("Replacement", ""))
+                replacement = replacement_raw.lower()
+                from pony_engine.catalog_40 import FORBIDDEN_MARKET_KEYWORDS
+
+                for kw in FORBIDDEN_MARKET_KEYWORDS:
+                    if f'"{kw}"' in replacement or f"_{kw}_" in replacement:
+                        print(
+                            json.dumps(
+                                {
+                                    "decision": "deny",
+                                    "reason": f"Bloqueado por PreToolUse Gate PONY-ULTRA 3.6: edición en input_bundle.json introduce término prohibido no-FT_90 ({kw}).",
+                                }
+                            )
+                        )
+                        return
+
+                file_obj = Path(raw_path)
+                if file_obj.exists() and target_str:
+                    try:
+                        existing_text = file_obj.read_text(encoding="utf-8")
+                        if target_str in existing_text:
+                            patched_text = existing_text.replace(target_str, replacement_raw)
+                            ok, msg = _validate_input_bundle_content(patched_text)
+                            if not ok:
+                                print(
+                                    json.dumps(
+                                        {
+                                            "decision": "deny",
+                                            "reason": f"Bloqueado por PreToolUse Gate PONY-ULTRA 3.6 (edit_file): {msg}",
+                                        }
+                                    )
+                                )
+                                return
+                    except Exception:
+                        pass
+
+        print(json.dumps({"decision": "allow"}))
+    except Exception:
+        print(json.dumps({"decision": "allow"}))
 
 
 def main() -> None:

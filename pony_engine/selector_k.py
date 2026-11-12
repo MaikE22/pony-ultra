@@ -12,6 +12,17 @@ import math
 from typing import Any, Dict, List, Optional, Tuple
 
 from .catalog_40 import CATALOG_BY_ID, get_settlement_definition, is_period_allowed
+import re
+import unicodedata
+
+
+def _norm_player_name(name: str) -> str:
+    if not name:
+        return ""
+    nfkd = unicodedata.normalize("NFKD", str(name).strip().lower())
+    ascii_str = "".join(c for c in nfkd if not unicodedata.combining(c))
+    clean = re.sub(r"[.\-_,'/]+", " ", ascii_str)
+    return re.sub(r"\s+", " ", clean).strip()
 
 
 def _extract_raw_pareto_axes(c: Dict[str, Any]) -> Tuple[float, float, float, float]:
@@ -675,6 +686,10 @@ def generate_comparisons_and_select_top3(
         parent_c = spec_c.parent_category_id if spec_c and spec_c.parent_category_id else cat_c
         tgt_c = str(cand.get("target", "")).strip().lower()
         dir_c = str(cand.get("direction", "")).strip().lower()
+        fam_c = cand.get("canonical_family", "")
+        pname_c = str(cand.get("player_name") or cand.get("target", "")).strip()
+        norm_p_c = _norm_player_name(pname_c)
+        is_player_c = bool((spec_c and spec_c.is_player_market) or fam_c in ("shots_player", "sot_player") or cat_c in ("17", "24", "25"))
 
         for already in selected:
             cat_a = str(already.get("category_id", "")).zfill(2)
@@ -682,8 +697,14 @@ def generate_comparisons_and_select_top3(
             parent_a = spec_a.parent_category_id if spec_a and spec_a.parent_category_id else cat_a
             tgt_a = str(already.get("target", "")).strip().lower()
             dir_a = str(already.get("direction", "")).strip().lower()
+            fam_a = already.get("canonical_family", "")
+            pname_a = str(already.get("player_name") or already.get("target", "")).strip()
+            norm_p_a = _norm_player_name(pname_a)
+            is_player_a = bool((spec_a and spec_a.is_player_market) or fam_a in ("shots_player", "sot_player") or cat_a in ("17", "24", "25"))
 
-            same_subject = parent_c == parent_a and tgt_c == tgt_a
+            same_player = is_player_c and is_player_a and bool(norm_p_c and norm_p_a and norm_p_c == norm_p_a) and norm_p_c not in ("", "match", "total", "home", "away", "local", "visitante")
+
+            same_subject = (parent_c == parent_a and tgt_c == tgt_a) or (same_player and parent_c == parent_a)
             if same_subject and dir_c != dir_a:
                 is_conflicting_pair = True
                 rejected_frontier_reasons.append(
@@ -697,6 +718,14 @@ def generate_comparisons_and_select_top3(
                 )
                 break
 
+            # P-01: Prohibit two props on the same player representing coupled attacking volume (shots_player + sot_player)
+            if same_player and {fam_a, fam_c} == {"shots_player", "sot_player"}:
+                is_conflicting_pair = True
+                rejected_frontier_reasons.append(
+                    f"{cand['selection_key']}: colinealidad de volumen sobre el mismo jugador '{pname_c}' (shots_player/sot_player) con {already['selection_key']}"
+                )
+                break
+
             j_stats = _compute_joint_stats(already, cand)
             if j_stats is not None:
                 lift = j_stats["lift"]
@@ -704,21 +733,33 @@ def generate_comparisons_and_select_top3(
                 abs_phi = abs(phi)
                 fam_a = already.get("canonical_family", "")
                 fam_b = cand.get("canonical_family", "")
+
+                # P-01: If both are props on the same player and phi exceeds max_phi_same_family (0.42) or lift exceeds max_correlation_lift (1.35)
+                if same_player and (abs_phi > max_phi_same_family or lift > max_correlation_lift):
+                    is_conflicting_pair = True
+                    rejected_frontier_reasons.append(
+                        f"{cand['selection_key']}: colinealidad excesiva sobre el mismo jugador '{pname_c}' (phi={phi:.3f}, Lift={lift:.2f}x) con {already['selection_key']}"
+                    )
+                    break
+
                 if fam_a == fam_b and (lift > max_correlation_lift or abs_phi > max_phi_same_family):
                     is_conflicting_pair = True
                     rejected_frontier_reasons.append(
                         f"{cand['selection_key']}: colinealidad excesiva en familia '{fam_b}' (phi={phi:.3f}, Lift={lift:.2f}x) con {already['selection_key']}"
                     )
                     break
+
+                # P-01: Include {"shots_player", "sot_player"} in coupled volume check
                 if (
-                    {fam_a, fam_b} in ({"shots", "shots_player"}, {"sot", "sot_player"})
+                    {fam_a, fam_b} in ({"shots", "shots_player"}, {"sot", "sot_player"}, {"shots_player", "sot_player"})
                     and (lift > max_correlation_lift or abs_phi > max_phi_coupled_volume)
                 ):
                     is_conflicting_pair = True
                     rejected_frontier_reasons.append(
-                        f"{cand['selection_key']}: colinealidad equipo-jugador en '{fam_a}/{fam_b}' (phi={phi:.3f}, Lift={lift:.2f}x) con {already['selection_key']}"
+                        f"{cand['selection_key']}: colinealidad equipo-jugador / jugador-jugador en '{fam_a}/{fam_b}' (phi={phi:.3f}, Lift={lift:.2f}x) con {already['selection_key']}"
                     )
                     break
+
                 if (
                     {fam_a, fam_b} <= coupled_volume_families
                     and tgt_c in ("match", "total") and tgt_a in ("match", "total")

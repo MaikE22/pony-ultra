@@ -801,12 +801,17 @@ class PonyHypergraphDB:
         run_id: str,
         nodes: List[Dict[str, Any]],
         edges: List[Dict[str, Any]],
+        sources: Optional[List[Any]] = None,
+        observations: Optional[List[Dict[str, Any]]] = None,
     ) -> Dict[str, int]:
         """
-        Single-transaction load of all nodes and causal edges of a run (1 connection instead of N).
-        Both nodes (for this fixture_id) and edges (for this run_id) are replaced cleanly so edits
-        to input_bundle.json never leave ghost nodes or stale edges in SQLite or Graphify.
+        Single-transaction load of all nodes, causal edges, registered sources and observations
+        of a run (1 connection instead of N).
+        Nodes (for this fixture_id), edges (for this run_id), sources (for this run_id), and
+        observations (for this run_id) are replaced cleanly so edits to input_bundle.json never
+        leave ghost records or stale data in SQLite or Graphify.
         Disconnected `market_target` nodes (0 edges) are automatically pruned on load.
+        Preserves all node payload metadata and extracts observations without data loss.
         """
         now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         edge_endpoints = set()
@@ -817,9 +822,82 @@ class PonyHypergraphDB:
                 edge_endpoints.add(str(e["target"]))
 
         loaded_nodes = 0
+        loaded_sources = 0
+        loaded_observations = 0
+
         with self._connect() as conn:
             conn.execute("DELETE FROM causal_edges WHERE run_id = ?", (run_id,))
             conn.execute("DELETE FROM nodes WHERE fixture_id = ?", (fixture_id,))
+
+            # 1. Insert sources into source_registry
+            if sources:
+                conn.execute("DELETE FROM source_registry WHERE run_id = ?", (run_id,))
+                for item in sources:
+                    if isinstance(item, str):
+                        url = item.strip()
+                        if not url:
+                            continue
+                        source_id = f"src_{hashlib.sha256(f'{run_id}:{url}'.encode('utf-8')).hexdigest()[:12]}"
+                        provider = url.split("/")[2] if "://" in url else url.split()[0]
+                        pub_utc = None
+                        cap_utc = now_utc
+                        valid = 1
+                        c_sha = hashlib.sha256(url.encode("utf-8")).hexdigest()[:16]
+                        tag = "EXTRACTED"
+                    elif isinstance(item, dict):
+                        url = str(item.get("url") or item.get("source") or item.get("name") or "").strip()
+                        if not url:
+                            continue
+                        source_id = str(item.get("source_id") or f"src_{hashlib.sha256(f'{run_id}:{url}'.encode('utf-8')).hexdigest()[:12]}")
+                        provider = str(item.get("provider") or (url.split("/")[2] if "://" in url else "web"))
+                        pub_utc = item.get("published_at_utc") or item.get("published_at")
+                        cap_utc = str(item.get("captured_at_utc") or item.get("captured_at") or now_utc)
+                        valid = int(item.get("as_of_valid", 1))
+                        c_sha = str(item.get("content_sha256") or hashlib.sha256(url.encode("utf-8")).hexdigest()[:16])
+                        tag = str(item.get("epistemic_tag", "EXTRACTED"))
+                        if tag not in VALID_EPISTEMIC_STATUS:
+                            tag = "EXTRACTED"
+                    else:
+                        continue
+
+                    conn.execute(
+                        """
+                        INSERT OR REPLACE INTO source_registry
+                        (source_id, run_id, url, provider, published_at_utc, captured_at_utc, as_of_valid, content_sha256, epistemic_tag)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (source_id, run_id, url, provider, pub_utc, cap_utc, valid, c_sha, tag),
+                    )
+                    loaded_sources += 1
+
+            # 2. Insert explicit observations
+            if observations:
+                conn.execute("DELETE FROM observations WHERE run_id = ?", (run_id,))
+                for obs in observations:
+                    if not isinstance(obs, dict):
+                        continue
+                    subj = str(obs.get("subject_id", ""))
+                    metric = str(obs.get("metric", ""))
+                    period = str(obs.get("period", "FT_90"))
+                    obs_id = str(obs.get("observation_id") or f"obs_{hashlib.sha256(f'{run_id}:{subj}:{metric}:{period}'.encode('utf-8')).hexdigest()[:14]}")
+                    val = float(obs["value"]) if obs.get("value") is not None else None
+                    prov = str(obs.get("provider", "extractor"))
+                    pub_utc = obs.get("published_at_utc")
+                    cap_utc = str(obs.get("captured_at_utc", now_utc))
+                    tag = str(obs.get("epistemic_tag", "EXTRACTED"))
+                    if tag not in VALID_EPISTEMIC_STATUS:
+                        tag = "EXTRACTED"
+                    conn.execute(
+                        """
+                        INSERT OR REPLACE INTO observations
+                        (observation_id, fixture_id, run_id, subject_id, metric, value, period, provider, published_at_utc, captured_at_utc, epistemic_tag)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (obs_id, fixture_id, run_id, subj, metric, val, period, prov, pub_utc, cap_utc, tag),
+                    )
+                    loaded_observations += 1
+
+            # 3. Insert nodes with full metadata retention and embedded observation harvesting
             declared_ids = set()
             for node in nodes:
                 nid = str(node["node_id"])
@@ -831,6 +909,48 @@ class PonyHypergraphDB:
                 loaded_nodes += 1
                 tag = node.get("epistemic_tag", "EXTRACTED")
                 tag = tag if tag in VALID_EPISTEMIC_STATUS else "AMBIGUOUS"
+
+                # Retain full payload and any top-level metadata fields without dropping anything
+                payload = dict(node.get("payload") or {})
+                reserved_keys = {
+                    "node_id",
+                    "fixture_id",
+                    "node_type",
+                    "label",
+                    "epistemic_tag",
+                    "payload",
+                    "payload_json",
+                    "source_id",
+                    "updated_at_utc",
+                }
+                for k, v in node.items():
+                    if k not in reserved_keys and k not in payload:
+                        payload[k] = v
+
+                # If node contains embedded observations, persist them into observations table as well
+                node_obs = node.get("observations")
+                if isinstance(node_obs, list):
+                    for nobs in node_obs:
+                        if isinstance(nobs, dict):
+                            n_subj = str(nobs.get("subject_id") or nid)
+                            n_metric = str(nobs.get("metric", ""))
+                            n_period = str(nobs.get("period", "FT_90"))
+                            n_obs_id = str(nobs.get("observation_id") or f"obs_{hashlib.sha256(f'{run_id}:{n_subj}:{n_metric}:{n_period}'.encode('utf-8')).hexdigest()[:14]}")
+                            n_val = float(nobs["value"]) if nobs.get("value") is not None else None
+                            n_prov = str(nobs.get("provider", "node_extractor"))
+                            n_tag = str(nobs.get("epistemic_tag", tag))
+                            if n_tag not in VALID_EPISTEMIC_STATUS:
+                                n_tag = "EXTRACTED"
+                            conn.execute(
+                                """
+                                INSERT OR REPLACE INTO observations
+                                (observation_id, fixture_id, run_id, subject_id, metric, value, period, provider, published_at_utc, captured_at_utc, epistemic_tag)
+                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                """,
+                                (n_obs_id, fixture_id, run_id, n_subj, n_metric, n_val, n_period, n_prov, nobs.get("published_at_utc"), now_utc, n_tag),
+                            )
+                            loaded_observations += 1
+
                 conn.execute(
                     """
                     INSERT OR REPLACE INTO nodes (node_id, fixture_id, node_type, label, epistemic_tag, payload_json, source_id, updated_at_utc)
@@ -842,11 +962,13 @@ class PonyHypergraphDB:
                         ntype,
                         node.get("label", nid),
                         tag,
-                        json.dumps(node.get("payload", {}), ensure_ascii=False),
+                        json.dumps(payload, ensure_ascii=False),
                         node.get("source_id"),
                         now_utc,
                     ),
                 )
+
+            # 4. Insert endpoints and edges
             for e in edges:
                 for ep in (str(e["source"]), str(e["target"])):
                     if ep not in declared_ids:
@@ -889,7 +1011,39 @@ class PonyHypergraphDB:
                         now_utc,
                     ),
                 )
-        return {"nodes_loaded": loaded_nodes, "edges_loaded": len(edges)}
+        return {
+            "nodes_loaded": loaded_nodes,
+            "edges_loaded": len(edges),
+            "sources_loaded": loaded_sources,
+            "observations_loaded": loaded_observations,
+        }
+
+    def get_sources(self, run_id: str) -> List[Dict[str, Any]]:
+        """Returns all registered sources for run_id from source_registry."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT source_id, run_id, url, provider, published_at_utc, captured_at_utc, as_of_valid, content_sha256, epistemic_tag "
+                "FROM source_registry WHERE run_id = ?",
+                (run_id,),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def get_observations(self, run_id: str, fixture_id: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Returns all recorded observations for run_id (and optionally fixture_id) from observations table."""
+        with self._connect() as conn:
+            if fixture_id:
+                rows = conn.execute(
+                    "SELECT observation_id, fixture_id, run_id, subject_id, metric, value, period, provider, published_at_utc, captured_at_utc, epistemic_tag "
+                    "FROM observations WHERE run_id = ? AND fixture_id = ?",
+                    (run_id, fixture_id),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT observation_id, fixture_id, run_id, subject_id, metric, value, period, provider, published_at_utc, captured_at_utc, epistemic_tag "
+                    "FROM observations WHERE run_id = ?",
+                    (run_id,),
+                ).fetchall()
+        return [dict(r) for r in rows]
 
     def compute_market_graph_support(self, fixture_id: str, run_id: str) -> Dict[str, Dict[str, Any]]:
         """

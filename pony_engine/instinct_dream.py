@@ -5,9 +5,12 @@ actualiza la confianza de los Instincts en SQLite y poda patrones degradados.
 """
 import json
 import math
+import re
+import unicodedata
 from datetime import datetime, timezone
-from typing import Any, Dict, List
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from .catalog_40 import asian_handicap_5_state
 from .hypergraph_db import PonyHypergraphDB
 
 
@@ -75,6 +78,178 @@ def compute_brier_and_logloss(predictions: List[Dict[str, Any]]) -> Dict[str, fl
     }
 
 
+def _normalize_token(text: str) -> str:
+    norm = unicodedata.normalize("NFKD", str(text).strip().lower()).encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"[^a-z0-9]+", " ", norm).strip()
+
+
+def _resolve_player_stat(
+    skey: str,
+    market_key: str,
+    cat_id: str,
+    actual_metrics: Dict[str, Any],
+) -> Optional[float]:
+    stat_field = "shots" if cat_id == "17" else "sot"
+    if skey in actual_metrics:
+        try:
+            return float(actual_metrics[skey])
+        except (ValueError, TypeError):
+            pass
+
+    player_stats = actual_metrics.get("player_stats")
+    if not isinstance(player_stats, dict) or not player_stats:
+        return None
+
+    norm_players: Dict[str, Any] = {}
+    for p_name, p_data in player_stats.items():
+        norm_players[_normalize_token(p_name)] = p_data
+
+    skey_clean = _normalize_token(skey)
+    skey_tokens = [
+        t
+        for t in skey_clean.split()
+        if t not in ("cat", "17", "24", "shots", "sot", "over", "under")
+        and not t.replace(".", "").isdigit()
+    ]
+
+    mk_clean = _normalize_token(market_key)
+    mk_tokens = [
+        t
+        for t in mk_clean.split()
+        if t not in ("remates", "tiros", "al", "arco", "mas", "menos", "de", "over", "under")
+        and not t.replace(".", "").isdigit()
+    ]
+
+    matched_data = None
+    for norm_name, p_data in norm_players.items():
+        name_tokens = norm_name.split()
+        if norm_name and norm_name in mk_clean:
+            matched_data = p_data
+            break
+        if name_tokens and (name_tokens[-1] in skey_tokens or name_tokens[-1] in mk_tokens):
+            matched_data = p_data
+            break
+        if any(t in name_tokens for t in skey_tokens if len(t) >= 4):
+            matched_data = p_data
+            break
+
+    if matched_data is None:
+        return None
+
+    if isinstance(matched_data, (int, float)):
+        return float(matched_data)
+    if isinstance(matched_data, dict):
+        if stat_field in matched_data:
+            return float(matched_data[stat_field])
+        if stat_field == "shots":
+            for alt in ("remates", "shots_total", "total_shots"):
+                if alt in matched_data:
+                    return float(matched_data[alt])
+        elif stat_field == "sot":
+            for alt in ("shots_on_target", "tiros_a_puerta", "sot_total"):
+                if alt in matched_data:
+                    return float(matched_data[alt])
+    return None
+
+
+def _resolve_saves_stat(
+    skey: str,
+    market_key: str,
+    actual_metrics: Dict[str, Any],
+) -> Optional[float]:
+    if skey in actual_metrics:
+        try:
+            return float(actual_metrics[skey])
+        except (ValueError, TypeError):
+            pass
+    combined = f"{skey.lower()} {market_key.lower()}"
+    is_home = "home" in combined or "local" in combined
+    is_away = "away" in combined or "visitante" in combined
+
+    if is_home and "saves_h" in actual_metrics:
+        return float(actual_metrics["saves_h"])
+    if is_away and "saves_a" in actual_metrics:
+        return float(actual_metrics["saves_a"])
+    if "saves_total" in actual_metrics:
+        return float(actual_metrics["saves_total"])
+    if "saves_h" in actual_metrics and "saves_a" in actual_metrics:
+        return float(actual_metrics["saves_h"]) + float(actual_metrics["saves_a"])
+
+    player_stats = actual_metrics.get("player_stats")
+    if isinstance(player_stats, dict):
+        for _, p_data in player_stats.items():
+            if isinstance(p_data, dict) and p_data.get("position") in ("GK", "POR", "ARQ"):
+                if "saves" in p_data:
+                    return float(p_data["saves"])
+                if "atajadas" in p_data:
+                    return float(p_data["atajadas"])
+    return None
+
+
+CAT_METRIC_MAP: Dict[str, Tuple[str, Optional[Callable[..., Any]]]] = {
+    # 01 1X2
+    "01": ("goals_result", lambda m: ("1" if m.get("goals_h", 0) > m.get("goals_a", 0) else ("2" if m.get("goals_a", 0) > m.get("goals_h", 0) else "x"))),
+    # 02 Doble Oportunidad
+    "02": ("double_chance", lambda m: (m.get("goals_h", 0), m.get("goals_a", 0))),
+    # 03 DNB (Draw No Bet)
+    "03": ("dnb", lambda m: (m.get("goals_h", 0), m.get("goals_a", 0))),
+    # 04 Ambos Marcan (BTTS)
+    "04": ("btts", lambda m: (m.get("goals_h", 0) >= 1 and m.get("goals_a", 0) >= 1)),
+    # 05 Goles Más/Menos
+    "05": ("goals_total", lambda m: m.get("goals_h", 0) + m.get("goals_a", 0)),
+    # 06 Hándicap Asiático
+    "06": ("handicap", lambda m: m.get("goals_h", 0) - m.get("goals_a", 0)),
+    # 07 Córners Totales
+    "07": ("corners_total", lambda m: m.get("corners_h", 0) + m.get("corners_a", 0)),
+    # 08 Córners Equipo
+    "08": ("corners_team", lambda m: (m.get("corners_h", 0), m.get("corners_a", 0))),
+    # 09 Tarjetas Totales
+    "09": ("cards_total", lambda m: m.get("cards_h", 0) + m.get("cards_a", 0)),
+    # 10 Tarjetas Equipo
+    "10": ("cards_team", lambda m: (m.get("cards_h", 0), m.get("cards_a", 0))),
+    # 11-16 Remates
+    "11": ("shots_h", None),
+    "12": ("shots_a", None),
+    "13": ("shots_total", lambda m: m.get("shots_h", 0) + m.get("shots_a", 0)),
+    "14": ("shots_h", None),
+    "15": ("shots_a", None),
+    "16": ("shots_total", lambda m: m.get("shots_h", 0) + m.get("shots_a", 0)),
+    # 17 Remates Jugador
+    "17": ("shots_player", None),
+    # 18-23 SOT
+    "18": ("sot_h", None),
+    "19": ("sot_a", None),
+    "20": ("sot_total", lambda m: m.get("sot_h", 0) + m.get("sot_a", 0)),
+    "21": ("sot_h", None),
+    "22": ("sot_a", None),
+    "23": ("sot_total", lambda m: m.get("sot_h", 0) + m.get("sot_a", 0)),
+    # 24 SOT Jugador
+    "24": ("sot_player", None),
+    # 25 Atajadas Arquero
+    "25": ("saves", lambda m: m.get("saves_total", m.get("saves_h", 0) + m.get("saves_a", 0))),
+    # 26-28 Faltas
+    "26": ("fouls_total", lambda m: m.get("fouls_h", 0) + m.get("fouls_a", 0)),
+    "27": ("fouls_h", None),
+    "28": ("fouls_a", None),
+    # 29-31 Saques de Meta
+    "29": ("goal_kicks_h", lambda m: m.get("gkicks_h")),
+    "30": ("goal_kicks_a", lambda m: m.get("gkicks_a")),
+    "31": ("goal_kicks_total", lambda m: (m.get("goal_kicks_h", m.get("gkicks_h", 0)) or 0) + (m.get("goal_kicks_a", m.get("gkicks_a", 0)) or 0)),
+    # 32-34 Saques de Banda
+    "32": ("throw_ins_h", lambda m: m.get("throwins_h")),
+    "33": ("throw_ins_a", lambda m: m.get("throwins_a")),
+    "34": ("throw_ins_total", lambda m: (m.get("throw_ins_h", m.get("throwins_h", 0)) or 0) + (m.get("throw_ins_a", m.get("throwins_a", 0)) or 0)),
+    # 35-37 Entradas
+    "35": ("tackles_h", None),
+    "36": ("tackles_a", None),
+    "37": ("tackles_total", lambda m: (m.get("tackles_h", 0) or 0) + (m.get("tackles_a", 0) or 0)),
+    # 38-40 Pases
+    "38": ("passes_h", None),
+    "39": ("passes_a", None),
+    "40": ("passes_total", lambda m: (m.get("passes_h", 0) or 0) + (m.get("passes_a", 0) or 0)),
+}
+
+
 def _auto_settle_from_actual_metrics(
     conn: Any,
     run_id: str,
@@ -83,10 +258,16 @@ def _auto_settle_from_actual_metrics(
     """Auto-resolves frozen SQLite predictions against verified FT_90 actual_metrics when evaluated_outcomes is empty."""
     if not actual_metrics:
         return []
-    rows = conn.execute(
-        "SELECT selection_key, category_id, line, direction, probability_mass FROM predictions WHERE run_id = ?",
-        (run_id,),
-    ).fetchall()
+    try:
+        rows = conn.execute(
+            "SELECT selection_key, category_id, line, direction, probability_mass, market_key FROM predictions WHERE run_id = ?",
+            (run_id,),
+        ).fetchall()
+    except Exception:
+        rows = conn.execute(
+            "SELECT selection_key, category_id, line, direction, probability_mass FROM predictions WHERE run_id = ?",
+            (run_id,),
+        ).fetchall()
     if not rows:
         return []
 
@@ -96,33 +277,16 @@ def _auto_settle_from_actual_metrics(
     ).fetchone()
     top3_keys: List[str] = json.loads(dec_row["selected_ids_json"]) if dec_row and dec_row["selected_ids_json"] else []
 
-    cat_metric_map = {
-        "05": ("goals_total", lambda m: m.get("goals_h", 0) + m.get("goals_a", 0)),
-        "07": ("corners_total", lambda m: m.get("corners_h", 0) + m.get("corners_a", 0)),
-        "09": ("cards_total", lambda m: m.get("cards_h", 0) + m.get("cards_a", 0)),
-        "11": ("shots_h", None),
-        "12": ("shots_a", None),
-        "13": ("shots_total", lambda m: m.get("shots_h", 0) + m.get("shots_a", 0)),
-        "14": ("shots_h", None),
-        "15": ("shots_a", None),
-        "16": ("shots_total", lambda m: m.get("shots_h", 0) + m.get("shots_a", 0)),
-        "18": ("sot_h", None),
-        "19": ("sot_a", None),
-        "20": ("sot_total", lambda m: m.get("sot_h", 0) + m.get("sot_a", 0)),
-        "21": ("sot_h", None),
-        "22": ("sot_a", None),
-        "23": ("sot_total", lambda m: m.get("sot_h", 0) + m.get("sot_a", 0)),
-        "26": ("fouls_total", lambda m: m.get("fouls_h", 0) + m.get("fouls_a", 0)),
-        "27": ("fouls_h", None),
-        "28": ("fouls_a", None),
-        "38": ("passes_h", None),
-        "39": ("passes_a", None),
-        "40": ("passes_total", lambda m: m.get("passes_h", 0) + m.get("passes_a", 0)),
-    }
+    cat_metric_map = CAT_METRIC_MAP
 
     settled: List[Dict[str, Any]] = []
     # Prioritize Top 3 if present, otherwise settle all evaluable predictions
     target_rows = [r for r in rows if r["selection_key"] in top3_keys] or list(rows)
+
+    gh = float(actual_metrics.get("goals_h", 0))
+    ga = float(actual_metrics.get("goals_a", 0))
+    diff = gh - ga
+
     for r in target_rows:
         skey = r["selection_key"]
         cat_id = str(r["category_id"]).zfill(2)
@@ -130,24 +294,182 @@ def _auto_settle_from_actual_metrics(
         direction = str(r["direction"] or "").lower()
         prob = float(r["probability_mass"])
         rank = (top3_keys.index(skey) + 1) if skey in top3_keys else None
+        market_key = str(r["market_key"] if "market_key" in r.keys() else "")
 
-        stat_val = None
-        if skey in actual_metrics:
-            stat_val = actual_metrics[skey]
-        elif cat_id in cat_metric_map:
-            m_key, fn = cat_metric_map[cat_id]
-            if m_key in actual_metrics:
-                stat_val = actual_metrics[m_key]
-            elif fn is not None and ("goals_h" in actual_metrics or m_key.split("_")[0] + "_h" in actual_metrics):
-                stat_val = fn(actual_metrics)
+        outcome: Optional[float] = None
+        status: str = "WIN"
 
-        if stat_val is None or line is None:
+        # Direct override from actual_metrics if selection_key is explicitly provided
+        if skey in actual_metrics and line is not None:
+            sv = float(actual_metrics[skey])
+            lv = float(line)
+            if abs(sv - lv) < 1e-9:
+                outcome = 0.5
+                status = "PUSH"
+            elif (direction == "over" and sv > lv) or (direction == "under" and sv < lv):
+                outcome = 1.0
+                status = "WIN"
+            else:
+                outcome = 0.0
+                status = "LOSS"
+
+        elif cat_id == "01":  # 1X2
+            is_home = direction in ("1", "home", "local") or skey.endswith("_home") or "_1x2_home" in skey
+            is_draw = direction in ("x", "draw", "empate") or skey.endswith("_draw") or "_1x2_draw" in skey
+            is_away = direction in ("2", "away", "visitante") or skey.endswith("_away") or "_1x2_away" in skey
+            if is_home:
+                outcome = 1.0 if diff > 0 else 0.0
+            elif is_draw:
+                outcome = 1.0 if diff == 0 else 0.0
+            elif is_away:
+                outcome = 1.0 if diff < 0 else 0.0
+            else:
+                outcome = 0.0
+            status = "WIN" if outcome == 1.0 else "LOSS"
+
+        elif cat_id == "02":  # Doble Oportunidad
+            is_1x = direction in ("1x", "home_draw") or "1x" in skey or "home_draw" in skey
+            is_x2 = direction in ("x2", "away_draw") or "x2" in skey or "away_draw" in skey
+            is_12 = direction in ("12", "home_away") or "12" in skey or "home_away" in skey
+            if is_1x:
+                outcome = 1.0 if diff >= 0 else 0.0
+            elif is_x2:
+                outcome = 1.0 if diff <= 0 else 0.0
+            elif is_12:
+                outcome = 1.0 if diff != 0 else 0.0
+            else:
+                outcome = 0.0
+            status = "WIN" if outcome == 1.0 else "LOSS"
+
+        elif cat_id == "03":  # DNB
+            if diff == 0:
+                outcome = 0.5
+                status = "PUSH"
+            else:
+                is_home = direction in ("1", "home", "local") or skey.endswith("_home") or "_dnb_home" in skey
+                is_away = direction in ("2", "away", "visitante") or skey.endswith("_away") or "_dnb_away" in skey
+                if is_home:
+                    outcome = 1.0 if diff > 0 else 0.0
+                elif is_away:
+                    outcome = 1.0 if diff < 0 else 0.0
+                else:
+                    outcome = 0.0
+                status = "WIN" if outcome == 1.0 else "LOSS"
+
+        elif cat_id == "04":  # BTTS
+            btts_yes = (gh >= 1 and ga >= 1)
+            is_yes = direction in ("yes", "si", "sí") or "yes" in skey or "si" in skey
+            outcome = 1.0 if (is_yes and btts_yes) or (not is_yes and not btts_yes) else 0.0
+            status = "WIN" if outcome == 1.0 else "LOSS"
+
+        elif cat_id == "06":  # Hándicap Asiático
+            combined = f"{skey.lower()} {market_key.lower()}"
+            is_home = "home" in combined or "local" in combined
+            target_diff = int(diff if is_home else -diff)
+            lv = float(line or 0.0)
+            state = asian_handicap_5_state(target_diff, lv)
+            status = state
+            if state == "FULL_WIN":
+                outcome = 1.0
+            elif state == "HALF_WIN":
+                outcome = 0.75
+            elif state == "PUSH":
+                outcome = 0.5
+            elif state == "HALF_LOSS":
+                outcome = 0.25
+            else:
+                outcome = 0.0
+
+        elif cat_id in ("17", "24"):  # Remates y SOT de Jugador
+            stat_val = _resolve_player_stat(skey, market_key, cat_id, actual_metrics)
+            if stat_val is not None and line is not None:
+                sv = float(stat_val)
+                lv = float(line)
+                if abs(sv - lv) < 1e-9:
+                    outcome = 0.5
+                    status = "PUSH"
+                elif (direction == "over" and sv > lv) or (direction == "under" and sv < lv):
+                    outcome = 1.0
+                    status = "WIN"
+                else:
+                    outcome = 0.0
+                    status = "LOSS"
+
+        elif cat_id == "25":  # Atajadas Arquero
+            stat_val = _resolve_saves_stat(skey, market_key, actual_metrics)
+            if stat_val is not None and line is not None:
+                sv = float(stat_val)
+                lv = float(line)
+                if abs(sv - lv) < 1e-9:
+                    outcome = 0.5
+                    status = "PUSH"
+                elif (direction == "over" and sv > lv) or (direction == "under" and sv < lv):
+                    outcome = 1.0
+                    status = "WIN"
+                else:
+                    outcome = 0.0
+                    status = "LOSS"
+
+        elif cat_id in ("08", "10"):  # Córners y Tarjetas Equipo
+            combined = f"{skey.lower()} {market_key.lower()}"
+            is_home = "home" in combined or "local" in combined
+            if cat_id == "08":
+                stat_val = actual_metrics.get("corners_h" if is_home else "corners_a")
+            else:
+                stat_val = actual_metrics.get("cards_h" if is_home else "cards_a")
+            if stat_val is not None and line is not None:
+                sv = float(stat_val)
+                lv = float(line)
+                if abs(sv - lv) < 1e-9:
+                    outcome = 0.5
+                    status = "PUSH"
+                elif (direction == "over" and sv > lv) or (direction == "under" and sv < lv):
+                    outcome = 1.0
+                    status = "WIN"
+                else:
+                    outcome = 0.0
+                    status = "LOSS"
+
+        else:
+            # 05, 07, 09, 11-16, 18-23, 26-28, 29-40
+            stat_val = None
+            if cat_id in cat_metric_map:
+                m_key, fn = cat_metric_map[cat_id]
+                if m_key in actual_metrics:
+                    stat_val = actual_metrics[m_key]
+                elif fn is not None:
+                    try:
+                        stat_val = fn(actual_metrics)
+                    except Exception:
+                        stat_val = None
+
+            if stat_val is None and cat_id in ("11", "14"):
+                stat_val = actual_metrics.get("shots_h_alt_feed")
+            elif stat_val is None and cat_id in ("12", "15"):
+                stat_val = actual_metrics.get("shots_a_alt_feed")
+            elif stat_val is None and cat_id in ("13", "16"):
+                stat_val = actual_metrics.get("shots_total_alt_feed")
+            elif stat_val is None and cat_id == "38":
+                stat_val = actual_metrics.get("passes_completed_h", actual_metrics.get("passes_attempted_h"))
+            elif stat_val is None and cat_id == "39":
+                stat_val = actual_metrics.get("passes_completed_a", actual_metrics.get("passes_attempted_a"))
+
+            if stat_val is not None and line is not None:
+                sv = float(stat_val)
+                lv = float(line)
+                if abs(sv - lv) < 1e-9:
+                    outcome = 0.5
+                    status = "PUSH"
+                elif (direction == "over" and sv > lv) or (direction == "under" and sv < lv):
+                    outcome = 1.0
+                    status = "WIN"
+                else:
+                    outcome = 0.0
+                    status = "LOSS"
+
+        if outcome is None:
             continue
-        sv = float(stat_val)
-        lv = float(line)
-        if abs(sv - lv) < 1e-9:
-            continue
-        outcome = 1.0 if ((direction == "over" and sv > lv) or (direction == "under" and sv < lv)) else 0.0
+
         settled.append(
             {
                 "selection_key": skey,
@@ -155,6 +477,7 @@ def _auto_settle_from_actual_metrics(
                 "pick_rank": rank,
                 "probability": prob,
                 "actual_outcome": outcome,
+                "settlement_status": status,
             }
         )
     return settled

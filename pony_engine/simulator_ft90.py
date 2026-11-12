@@ -17,6 +17,60 @@ def _norm_ascii(text: str) -> str:
     return unicodedata.normalize("NFKD", str(text).upper()).encode("ascii", "ignore").decode("ascii")
 
 
+def _normalize_player_slug(name: str) -> str:
+    if not name:
+        return ""
+    d = unicodedata.normalize("NFKD", str(name))
+    s = "".join(c for c in d if not unicodedata.combining(c))
+    c = re.sub(r"[^\w\s]", " ", s).lower()
+    return " ".join(c.split())
+
+
+def _resolve_simulated_player_key(raw_name: str, available_players: List[str]) -> Optional[str]:
+    """
+    Robust player name resolution for simulation lookup.
+    Matches exact, entity_resolver (if available), NFKD slug folding (accents, lowercase),
+    and surname/token subsets. Returns canonical key from available_players or None.
+    """
+    if not raw_name or not available_players:
+        return None
+    raw_clean = str(raw_name).strip()
+    if raw_clean in available_players:
+        return raw_clean
+
+    try:
+        from pony_engine.entity_resolver import resolve_player
+        canon, _ = resolve_player(raw_clean, available_players)
+        if canon and canon in available_players:
+            return canon
+    except (ImportError, Exception):
+        pass
+
+    norm_target = _normalize_player_slug(raw_clean)
+    if not norm_target:
+        return None
+
+    norm_map = {_normalize_player_slug(p): p for p in available_players}
+    if norm_target in norm_map:
+        return norm_map[norm_target]
+
+    target_tokens = set(norm_target.split())
+    if target_tokens:
+        matches = []
+        for p in available_players:
+            p_tokens = set(_normalize_player_slug(p).split())
+            if target_tokens.issubset(p_tokens) or p_tokens.issubset(target_tokens):
+                matches.append(p)
+        if len(matches) == 1:
+            return matches[0]
+        target_surname = norm_target.split()[-1]
+        surname_matches = [p for p in available_players if _normalize_player_slug(p).split()[-1] == target_surname]
+        if len(surname_matches) == 1:
+            return surname_matches[0]
+
+    return None
+
+
 @dataclass
 class TeamParams:
     name: str
@@ -771,7 +825,14 @@ def evaluate_offer_on_simulations(
     direction = str(offer.get("direction", "")).lower()
     line = offer.get("line")
     target = str(offer.get("target", "")).lower()
-    p_name = offer.get("player_name", offer.get("target", ""))
+    raw_p_name = offer.get("player_name") or offer.get("target") or ""
+    if str(raw_p_name).strip().lower() in ("home", "away", "local", "visitante", "match"):
+        raw_p_name = offer.get("player_name") or ""
+
+    resolved_player_key: Optional[str] = None
+    if cat_id in ("17", "24") and records:
+        sample_players = list(records[0].get("players", {}).keys())
+        resolved_player_key = _resolve_simulated_player_key(str(raw_p_name), sample_players) or str(raw_p_name)
 
     wins = 0.0
     pushes = 0.0
@@ -813,7 +874,7 @@ def evaluate_offer_on_simulations(
                 win_inc = 1.0
                 hit = 1
         elif cat_id in ("17", "24"):
-            p_tuple = r.get("players", {}).get(p_name, (0, 0))
+            p_tuple = r.get("players", {}).get(resolved_player_key, (0, 0))
             val = float(p_tuple[player_idx])
             stat_values.append(val)
             if abs(val - lv) < 1e-9:
@@ -960,8 +1021,11 @@ def evaluate_offer_on_simulations(
     spec = CATALOG_BY_ID.get(cat_id)
     starter_confirmed = True
     if spec and spec.is_player_market and cat_id in ("17", "24"):
-        for prof in home.player_profiles + away.player_profiles:
-            if prof.get("player") == p_name:
+        target_key = resolved_player_key or raw_p_name
+        target_norm = _normalize_player_slug(target_key)
+        for prof in (home.player_profiles or []) + (away.player_profiles or []):
+            prof_name = prof.get("player", "")
+            if prof_name == target_key or _normalize_player_slug(prof_name) == target_norm:
                 starter_confirmed = bool(prof.get("starter_confirmed", True))
                 break
         xi_mult = 1.15 if starter_confirmed else 2.40

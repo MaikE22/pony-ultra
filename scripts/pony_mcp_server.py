@@ -1,14 +1,20 @@
 #!/usr/bin/env python3
 """
-PONY-ULTRA 3.3 Native Stdio MCP Server (D:\\GOAL\\scripts\\pony_mcp_server.py).
+PONY-ULTRA 3.6 Native Stdio MCP Server (D:\\GOAL\\scripts\\pony_mcp_server.py).
 Implements the Model Context Protocol (JSON-RPC 2.0 over stdio) using Python stdlib only.
-Exposes 6 deterministic tools connected directly to D:\\GOAL\\pony_engine:
+Exposes 12 deterministic tools connected directly to D:\\GOAL\\pony_engine:
 1. pony_init_run
 2. pony_run_pipeline
 3. pony_query_hypergraph
 4. pony_validate_bundle
 5. pony_temporal_check
 6. pony_post_mortem
+7. pony_langfuse_sync_run
+8. pony_langfuse_run_experiment
+9. pony_langfuse_query_metrics
+10. pony_langfuse_ensure_score_configs
+11. pony_langfuse_flush_outbox
+12. pony_langfuse_query_metrics_v2
 """
 import json
 import sys
@@ -19,6 +25,11 @@ from typing import Any, Dict, List
 BASE_DIR = Path(__file__).resolve().parent.parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
+
+try:
+    from pony_engine import __version__
+except Exception:
+    __version__ = "3.6.0"
 
 from pony_engine.catalog_40 import (
     CATALOG_BY_ID,
@@ -146,6 +157,36 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
             },
         },
     },
+    {
+        "name": "pony_langfuse_ensure_score_configs",
+        "description": "Ensure numeric, categorical, and boolean score configs exist in Langfuse Pro Cloud for all PONY-ULTRA 3.6 scores.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "force": {"type": "boolean", "default": False, "description": "Force re-creation/verification of score configs"},
+            },
+        },
+    },
+    {
+        "name": "pony_langfuse_flush_outbox",
+        "description": "Flush pending offline Langfuse ingestion events from outbox to Langfuse Pro Cloud.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "max_items": {"type": "integer", "default": 50, "description": "Maximum outbox records to flush"},
+            },
+        },
+    },
+    {
+        "name": "pony_langfuse_query_metrics_v2",
+        "description": "Query v2 daily and hourly ingestion metrics from Langfuse Pro Cloud API.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "from_days": {"type": "integer", "default": 7, "description": "Number of past days to query metrics for"},
+            },
+        },
+    },
 ]
 
 
@@ -227,10 +268,22 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
             errors.append(f"Offer '{sel_key}' has invalid category_id '{cat_id}' (must be 01..40)")
         if not is_period_allowed(period) or any(k in sel_key.lower() for k in FORBIDDEN_MARKET_KEYWORDS):
             errors.append(f"Offer '{sel_key}' violates FT_90 invariant (period='{period}')")
-        if cat_id in ("17", "24") and all_profiles and target not in all_profiles:
-            errors.append(f"Player offer '{sel_key}' references target '{target}' missing from player_profiles")
-        if cat_id in ("17", "24") and target in unconfirmed_starters:
-            warnings.append(f"Player offer '{sel_key}' targets unconfirmed starter '{target}' (starter_confirmed=False)")
+
+        # P-03: Evaluate offer.get("player_name") or offer.get("target")
+        candidate_player = offer.get("player_name") or offer.get("target") or ""
+        if str(candidate_player).strip().lower() in ("home", "away", "local", "visitante", "match"):
+            candidate_player = offer.get("player_name") or ""
+
+        if cat_id in ("17", "24") and all_profiles:
+            if not candidate_player:
+                errors.append(f"Player offer '{sel_key}' (Cat {cat_id}) does not specify a valid player in 'player_name' or 'target'")
+            else:
+                from scripts.hook_gate import _resolve_player_target
+                ok_p, msg_p, canon_p = _resolve_player_target(candidate_player, all_profiles, aliases=bundle.get("player_aliases"))
+                if not ok_p:
+                    errors.append(f"Player offer '{sel_key}' references player '{candidate_player}': {msg_p}")
+                elif canon_p and canon_p in unconfirmed_starters:
+                    warnings.append(f"Player offer '{sel_key}' targets unconfirmed starter '{canon_p}' (starter_confirmed=False)")
         if cat_id in ("17", "24", "25"):
             if offer.get("dnp_rule_verified") is False:
                 errors.append(f"Player/GK offer '{sel_key}' has explicit dnp_rule_verified=False")
@@ -437,6 +490,27 @@ def handle_tool_call(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
     if name == "pony_langfuse_query_metrics":
         return query_langfuse_metrics(limit=int(args.get("limit", 15)))
 
+    if name == "pony_langfuse_ensure_score_configs":
+        import pony_engine.langfuse_bridge as lf
+        fn = getattr(lf, "ensure_score_configs", None)
+        if callable(fn):
+            return fn(force=bool(args.get("force", False)))
+        return {"status": "NOT_IMPLEMENTED_YET", "message": "ensure_score_configs pending in langfuse_bridge"}
+
+    if name == "pony_langfuse_flush_outbox":
+        import pony_engine.langfuse_bridge as lf
+        fn = getattr(lf, "flush_outbox", None)
+        if callable(fn):
+            return fn(max_items=int(args.get("max_items", 50)))
+        return {"status": "NOT_IMPLEMENTED_YET", "message": "flush_outbox pending in langfuse_bridge"}
+
+    if name == "pony_langfuse_query_metrics_v2":
+        import pony_engine.langfuse_bridge as lf
+        fn = getattr(lf, "query_langfuse_metrics_v2", None)
+        if callable(fn):
+            return fn(from_days=int(args.get("from_days", 7)))
+        return {"status": "NOT_IMPLEMENTED_YET", "message": "query_langfuse_metrics_v2 pending in langfuse_bridge"}
+
     raise ValueError(f"Unknown tool: {name}")
 
 
@@ -461,53 +535,60 @@ def main() -> None:
         if req_id is None:
             continue
 
-        if method == "initialize":
-            resp = {
-                "jsonrpc": "2.0",
-                "id": req_id,
-                "result": {
-                    "protocolVersion": "2024-11-05",
-                    "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "pony-ultra-mcp", "version": "3.4.0"},
-                },
-            }
-        elif method == "tools/list":
-            resp = {
-                "jsonrpc": "2.0",
-                "id": req_id,
-                "result": {"tools": TOOLS_SCHEMA},
-            }
-        elif method == "tools/call":
-            params = req.get("params", {})
-            t_name = params.get("name", "")
-            t_args = params.get("arguments", {}) or {}
-            try:
-                res_obj = handle_tool_call(t_name, t_args)
-                text_out = res_obj["rtk_compact_digest"] if isinstance(res_obj, dict) and "rtk_compact_digest" in res_obj else json.dumps(res_obj, indent=2, ensure_ascii=False)
+        try:
+            if method == "initialize":
                 resp = {
                     "jsonrpc": "2.0",
                     "id": req_id,
                     "result": {
-                        "content": [{"type": "text", "text": text_out}],
-                        "isError": False,
+                        "protocolVersion": "2024-11-05",
+                        "capabilities": {"tools": {}},
+                        "serverInfo": {"name": "pony-ultra-mcp", "version": __version__},
                     },
                 }
-            except Exception as exc:
+            elif method == "tools/list":
                 resp = {
                     "jsonrpc": "2.0",
                     "id": req_id,
-                    "result": {
-                        "content": [{"type": "text", "text": f"Error in {t_name}: {exc}"}],
-                        "isError": True,
-                    },
+                    "result": {"tools": TOOLS_SCHEMA},
                 }
-        elif method == "ping":
-            resp = {"jsonrpc": "2.0", "id": req_id, "result": {}}
-        else:
+            elif method == "tools/call":
+                params = req.get("params", {})
+                t_name = params.get("name", "")
+                t_args = params.get("arguments", {}) or {}
+                try:
+                    res_obj = handle_tool_call(t_name, t_args)
+                    text_out = res_obj["rtk_compact_digest"] if isinstance(res_obj, dict) and "rtk_compact_digest" in res_obj else json.dumps(res_obj, indent=2, ensure_ascii=False)
+                    resp = {
+                        "jsonrpc": "2.0",
+                        "id": req_id,
+                        "result": {
+                            "content": [{"type": "text", "text": text_out}],
+                            "isError": False,
+                        },
+                    }
+                except Exception as exc:
+                    resp = {
+                        "jsonrpc": "2.0",
+                        "id": req_id,
+                        "result": {
+                            "content": [{"type": "text", "text": f"Error in {t_name}: {exc}"}],
+                            "isError": True,
+                        },
+                    }
+            elif method == "ping":
+                resp = {"jsonrpc": "2.0", "id": req_id, "result": {}}
+            else:
+                resp = {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "error": {"code": -32601, "message": f"Method not found: {method}"},
+                }
+        except Exception as exc:
             resp = {
                 "jsonrpc": "2.0",
                 "id": req_id,
-                "error": {"code": -32601, "message": f"Method not found: {method}"},
+                "error": {"code": -32603, "message": f"Internal RPC error in {method}: {exc}"},
             }
 
         sys.stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")

@@ -1,14 +1,20 @@
 """
-PONY-ULTRA 3.4 — Langfuse Pro Cloud (ClickHouse v4.78 EU + OpenTelemetry OTLP v4) Bridge (D:\\GOAL\\pony_engine\\langfuse_bridge.py).
-100% Python stdlib (zero heavy background daemons, <45 KB single OTLP trace + score batch, deterministic UUIDv5 hex IDs).
+PONY-ULTRA 3.6 — Langfuse Pro Cloud (ClickHouse v4.78 EU + OpenTelemetry OTLP v4) Bridge (D:\\GOAL\\pony_engine\\langfuse_bridge.py).
+100% Python stdlib (zero non-stdlib dependencies, <45 KB single OTLP trace + score batch, deterministic UUIDv5 hex IDs).
 Connects:
 1. Native OpenTelemetry v4 Trace & 12-Span Multi-Agent Hierarchy (`POST /api/public/otel/v1/traces` with `x-langfuse-ingestion-version: 4`):
    - Populates Home, Dashboards, Tracing, Sessions (`fixture_id`), Users (`competition`), and Model Usage/Tokens in real time.
-2. Pre-Match Quantitative & Integrity Scores (17 scores per run linked to 32-hex `traceId` + 16-hex `observationId` under `environment="default"`).
-3. Post-Mortem Empirical Calibration Scores (`empirical_brier_score`, `empirical_log_loss`, `empirical_hit_rate`).
-4. Datasets & Experiments (`pony-ultra-golden-fixtures` + `dataset-run-items` linked to 32-hex `traceId` + 16-hex `observationId`).
-5. Prompt Management v2 (`/api/public/v2/prompts`) AND Skills BETA (`/api/public/skills`) synced with local SQLite `prompt_cache`.
-6. Offline Outbox JSONL fallback (`D:\\GOAL\\memory\\langfuse_outbox.jsonl`) if network is unreachable.
+2. Pre-Match Quantitative & Integrity Scores (21 scores per run with Top 3 selections: 11 trace-level, 1 red-judge verdict, 9 pick-level [3 per pick]
+   linked to 32-hex `traceId` + 16-hex `observationId` and registered `configId` under `environment="default"`).
+3. Strict Collinearity & Phi Auditing: `audit_phi_collinearity_ok` guarantees no player prop couples or collinear pairs exceed |phi| <= 0.45 or Lift <= 1.35.
+4. Clean Metadatas: Zero unaccounted or UNKNOWN fields across spans, explicitly auditing `not_offered_verified_categories`, rest_days, and player targets.
+5. Post-Mortem Empirical Calibration Scores across all 40 categories (`empirical_brier_score`, `empirical_log_loss`, `empirical_brier_skill_score`,
+   `empirical_hit_rate`, plus pick residual errors, with automatic enqueueing to `pony-post-mortem-review` annotation queue).
+6. Datasets & Experiments (`pony-ultra-golden-fixtures` + `dataset-run-items` linked to 32-hex `traceId` + 16-hex `observationId`).
+7. Prompt Management v2 (`/api/public/v2/prompts`) AND Skills BETA (`/api/public/skills`) synced with local SQLite `prompt_cache`.
+8. Score Configs Management (`GET / POST /api/public/score-configs`) for all 21 PONY scores.
+9. ClickHouse Analytical Metrics API v2 (`GET /api/public/v2/metrics?query=...`) for observations volume and score distributions.
+10. Offline Outbox JSONL fallback & auto-flush (`D:\\GOAL\\memory\\langfuse_outbox.jsonl`) with exponential backoff on 429/5xx.
 """
 import base64
 import hashlib
@@ -20,14 +26,146 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
+try:
+    from pony_engine import __version__ as ENGINE_VERSION
+except Exception:
+    ENGINE_VERSION = "3.6.1"
 
 BASE_DIR = Path(r"D:\GOAL")
 ENV_PATH = BASE_DIR / ".env"
 OUTBOX_PATH = BASE_DIR / "memory" / "langfuse_outbox.jsonl"
 PONY_NAMESPACE = uuid.uuid5(uuid.NAMESPACE_DNS, "pony.ultra.goal.v34")
+
+# Canonical 21 PONY-ULTRA Score Configs (15 pre-match + 6 post-mortem)
+PONY_SCORE_CONFIGS: Dict[str, Dict[str, Any]] = {
+    # 3 Pick-Level Numeric Scores
+    "pick_prob_model": {
+        "dataType": "NUMERIC",
+        "minValue": 0.0,
+        "maxValue": 1.0,
+        "description": "Model FT_90 probability for the selection",
+    },
+    "pick_ci_95_low": {
+        "dataType": "NUMERIC",
+        "minValue": 0.0,
+        "maxValue": 1.0,
+        "description": "Lower bound of 95% Wilson confidence interval",
+    },
+    "pick_tactical_support": {
+        "dataType": "NUMERIC",
+        "minValue": 0.0,
+        "maxValue": 1.0,
+        "description": "Graphify causal graph tactical support score",
+    },
+    # 1 Red-Judge Verdict Score
+    "red_judge_verdict_score": {
+        "dataType": "NUMERIC",
+        "minValue": 0.0,
+        "maxValue": 1.0,
+        "description": "3-Round Frontier Grill-Me audit verdict score (Regime/Graph/Stress)",
+    },
+    # 11 Trace-Level Integrity & Portfolio Summary Scores
+    "audit_zero_orphans_in_top3": {
+        "dataType": "BOOLEAN",
+        "description": "No graph orphan selections permitted in Top 3",
+    },
+    "audit_sheaf_veto_respected": {
+        "dataType": "BOOLEAN",
+        "description": "All Top 3 selections have sheaf frustration_penalty < 0.40",
+    },
+    "audit_bt_cr_ok": {
+        "dataType": "BOOLEAN",
+        "description": "Bradley-Terry consistency ratio < 0.10 and no unresolved cycles",
+    },
+    "audit_phi_collinearity_ok": {
+        "dataType": "BOOLEAN",
+        "description": "All pick pairs have Lift <= 1.35 and |phi| <= 0.45",
+    },
+    "audit_graph_connectivity_ratio": {
+        "dataType": "NUMERIC",
+        "minValue": 0.0,
+        "maxValue": 1.0,
+        "description": "Ratio of Pareto frontier candidates backed by causal graph",
+    },
+    "top3_mean_ci95_low": {
+        "dataType": "NUMERIC",
+        "minValue": 0.0,
+        "maxValue": 1.0,
+        "description": "Mean lower 95% confidence bound across Top 3 picks",
+    },
+    "top3_mean_tactical_support": {
+        "dataType": "NUMERIC",
+        "minValue": 0.0,
+        "maxValue": 1.0,
+        "description": "Mean Graphify causal support across Top 3 picks",
+    },
+    "top3_joint_hit_prob": {
+        "dataType": "NUMERIC",
+        "minValue": 0.0,
+        "maxValue": 1.0,
+        "description": "3-way POPCNT joint hit probability P(Pick1 ^ Pick2 ^ Pick3)",
+    },
+    "top3_portfolio_entropy": {
+        "dataType": "NUMERIC",
+        "minValue": 0.0,
+        "maxValue": 1.0,
+        "description": "Normalized 3-way Shannon entropy diversification efficiency",
+    },
+    "pareto_dominance_depth": {
+        "dataType": "NUMERIC",
+        "minValue": 0.0,
+        "maxValue": 1.0,
+        "description": "Mean Pareto 4D non-domination depth across Top 3 picks",
+    },
+    "epistemic_extracted_ratio": {
+        "dataType": "NUMERIC",
+        "minValue": 0.0,
+        "maxValue": 1.0,
+        "description": "Ratio of EXTRACTED/CALCULATED nodes and causal edges",
+    },
+    # 4 Post-Mortem Trace-Level Scores
+    "empirical_brier_score": {
+        "dataType": "NUMERIC",
+        "minValue": 0.0,
+        "maxValue": 1.0,
+        "description": "Out-of-sample empirical Brier score",
+    },
+    "empirical_log_loss": {
+        "dataType": "NUMERIC",
+        "minValue": 0.0,
+        "description": "Out-of-sample empirical Log-Loss",
+    },
+    "empirical_brier_skill_score": {
+        "dataType": "NUMERIC",
+        "description": "Out-of-sample empirical Brier Skill Score vs 0.25",
+    },
+    "empirical_hit_rate": {
+        "dataType": "NUMERIC",
+        "minValue": 0.0,
+        "maxValue": 1.0,
+        "description": "Empirical hit rate of recommended picks",
+    },
+    # 2 Post-Mortem Pick-Level Scores
+    "pick_empirical_hit": {
+        "dataType": "NUMERIC",
+        "minValue": 0.0,
+        "maxValue": 1.0,
+        "description": "Observed binary settlement outcome (0 or 1)",
+    },
+    "pick_brier_residual": {
+        "dataType": "NUMERIC",
+        "minValue": 0.0,
+        "maxValue": 1.0,
+        "description": "Squared residual error (probability - actual)^2",
+    },
+}
+
+_SCORE_CONFIG_CACHE: Dict[str, str] = {}
+_PROJECT_ID: Optional[str] = None
 
 
 def _load_dotenv_if_needed() -> None:
@@ -88,7 +226,13 @@ def _http_request(
     payload: Optional[Dict[str, Any]] = None,
     timeout: float = 8.0,
     extra_headers: Optional[Dict[str, str]] = None,
+    max_retries: int = 2,
+    backoff_factor: float = 0.5,
 ) -> Tuple[int, Dict[str, Any]]:
+    """
+    HTTP request helper strictly using Python stdlib urllib.
+    Includes exponential backoff retry on HTTP 429 and 5xx (500, 502, 503, 504).
+    """
     cfg = get_langfuse_config()
     if not cfg["configured"]:
         return 0, {"status": "SKIPPED_NO_CREDENTIALS"}
@@ -99,25 +243,316 @@ def _http_request(
         "Authorization": f"Basic {token}",
         "Content-Type": "application/json",
         "Accept": "application/json",
-        "User-Agent": "PONY-ULTRA-Engine/3.4.0",
+        "User-Agent": f"PONY-ULTRA-Engine/{ENGINE_VERSION}",
     }
     if extra_headers:
         headers.update(extra_headers)
     data = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
-    req = urllib.request.Request(url, data=data, headers=headers, method=method)
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            raw = resp.read().decode("utf-8", errors="replace")
-            return resp.status, json.loads(raw) if raw.strip() else {}
-    except urllib.error.HTTPError as he:
-        err_body = he.read().decode("utf-8", errors="replace") if he.fp else str(he)
+
+    last_code = -1
+    last_resp: Dict[str, Any] = {}
+
+    for attempt in range(max_retries + 1):
+        if attempt > 0:
+            sleep_s = backoff_factor * (2 ** (attempt - 1))
+            time.sleep(sleep_s)
         try:
-            parsed_err = json.loads(err_body)
-        except Exception:
-            parsed_err = {"raw_error": err_body[:500]}
-        return he.code, parsed_err
+            req = urllib.request.Request(url, data=data, headers=headers, method=method)
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw = resp.read().decode("utf-8", errors="replace")
+                return resp.status, json.loads(raw) if raw.strip() else {}
+        except urllib.error.HTTPError as he:
+            err_body = he.read().decode("utf-8", errors="replace") if he.fp else str(he)
+            try:
+                parsed_err = json.loads(err_body)
+            except Exception:
+                parsed_err = {"raw_error": err_body[:500]}
+            last_code = he.code
+            last_resp = parsed_err
+            if he.code in (429, 500, 502, 503, 504) and attempt < max_retries:
+                continue
+            return he.code, parsed_err
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            last_code = -1
+            last_resp = {"error": str(exc)}
+            if attempt < max_retries:
+                continue
+            return -1, last_resp
+        except Exception as exc:
+            return -1, {"error": str(exc)}
+
+    return last_code, last_resp
+
+
+def _get_project_id() -> Optional[str]:
+    global _PROJECT_ID
+    if _PROJECT_ID:
+        return _PROJECT_ID
+    try:
+        res = ensure_score_configs()
+        return res.get("project_id") or _PROJECT_ID
+    except Exception:
+        return None
+
+
+def ensure_score_configs(force: bool = False) -> Dict[str, Any]:
+    """
+    Ensures all 21 PONY-ULTRA Score Configs (15 pre-match + 6 post-mortem) exist in Langfuse Pro Cloud.
+    Populates in-memory cache and returns mapping of score_name -> config_id.
+    """
+    global _SCORE_CONFIG_CACHE, _PROJECT_ID
+    cfg = get_langfuse_config()
+    if not cfg["configured"]:
+        return {"status": "SKIPPED_NO_CREDENTIALS", "configs": {}}
+
+    if not force and len(_SCORE_CONFIG_CACHE) >= len(PONY_SCORE_CONFIGS):
+        return {
+            "status": "CACHED",
+            "total_configs": len(_SCORE_CONFIG_CACHE),
+            "configs": dict(_SCORE_CONFIG_CACHE),
+            "project_id": _PROJECT_ID,
+        }
+
+    code, resp = _http_request("GET", "/api/public/score-configs?limit=100")
+    if code not in (200, 201) or not isinstance(resp, dict):
+        return {"status": "ERROR_FETCHING", "http_status": code, "error": resp}
+
+    existing: Dict[str, str] = {}
+    for item in resp.get("data", []):
+        c_name = item.get("name")
+        c_id = item.get("id")
+        if c_name and c_id:
+            existing[c_name] = c_id
+        if not _PROJECT_ID and item.get("projectId"):
+            _PROJECT_ID = item["projectId"]
+
+    created: Dict[str, str] = {}
+    errors: List[Dict[str, Any]] = []
+
+    for name, spec in PONY_SCORE_CONFIGS.items():
+        if name in existing and not force:
+            _SCORE_CONFIG_CACHE[name] = existing[name]
+            continue
+
+        payload: Dict[str, Any] = {
+            "name": name,
+            "dataType": spec["dataType"],
+            "description": spec.get("description"),
+        }
+        if "minValue" in spec:
+            payload["minValue"] = spec["minValue"]
+        if "maxValue" in spec:
+            payload["maxValue"] = spec["maxValue"]
+
+        c_code, c_resp = _http_request("POST", "/api/public/score-configs", payload)
+        if c_code in (200, 201) and isinstance(c_resp, dict) and "id" in c_resp:
+            c_id = c_resp["id"]
+            _SCORE_CONFIG_CACHE[name] = c_id
+            created[name] = c_id
+            if not _PROJECT_ID and c_resp.get("projectId"):
+                _PROJECT_ID = c_resp["projectId"]
+        elif name in existing:
+            _SCORE_CONFIG_CACHE[name] = existing[name]
+        else:
+            errors.append({"name": name, "http_status": c_code, "error": c_resp})
+
+    for name, cid in existing.items():
+        if name not in _SCORE_CONFIG_CACHE:
+            _SCORE_CONFIG_CACHE[name] = cid
+
+    return {
+        "status": "OK" if not errors else "PARTIAL",
+        "total_configs": len(_SCORE_CONFIG_CACHE),
+        "created_count": len(created),
+        "created": created,
+        "configs": dict(_SCORE_CONFIG_CACHE),
+        "project_id": _PROJECT_ID,
+        "errors": errors,
+    }
+
+
+def ensure_model_definitions() -> Dict[str, Any]:
+    """
+    Registers the 6 deterministic PONY-ULTRA subagent models in Langfuse for exact token usage attribution.
+    """
+    cfg = get_langfuse_config()
+    if not cfg["configured"]:
+        return {"status": "SKIPPED_NO_CREDENTIALS"}
+
+    models_to_ensure = [
+        (f"pony-dir-orchestrator-{ENGINE_VERSION}", "(?i)pony-dir-orchestrator.*"),
+        (f"pony-mkt-scanner-{ENGINE_VERSION}", "(?i)pony-mkt-scanner.*"),
+        (f"pony-scout-context-{ENGINE_VERSION}", "(?i)pony-scout-context.*"),
+        (f"pony-tac-22-graph-{ENGINE_VERSION}", "(?i)pony-tac-22-graph.*"),
+        (f"pony-dixon-coles-mc-{ENGINE_VERSION}", "(?i)pony-dixon-coles.*"),
+        (f"pony-red-judge-{ENGINE_VERSION}", "(?i)pony-red-judge.*"),
+    ]
+    code, resp = _http_request("GET", "/api/public/models?limit=100")
+    existing = {m.get("modelName") for m in resp.get("data", [])} if code in (200, 201) and isinstance(resp, dict) else set()
+
+    registered = []
+    for m_name, pattern in models_to_ensure:
+        if m_name in existing:
+            registered.append({"model": m_name, "status": "EXISTING"})
+            continue
+        p = {
+            "modelName": m_name,
+            "matchPattern": pattern,
+            "unit": "TOKENS",
+            "inputPrice": 0.0,
+            "outputPrice": 0.0,
+            "totalPrice": None,
+        }
+        c_code, c_resp = _http_request("POST", "/api/public/models", p)
+        registered.append({"model": m_name, "status": "CREATED" if c_code in (200, 201) else "FAILED", "code": c_code})
+
+    return {"status": "OK", "models": registered}
+
+
+def ensure_annotation_queue(
+    queue_name: str = "pony-post-mortem-review",
+    description: str = "PONY-ULTRA FT_90 Post-Mortem Anomaly & Residual Review Queue",
+) -> Dict[str, Any]:
+    """Ensures the annotation queue exists in Langfuse for post-mortem human/expert review."""
+    cfg = get_langfuse_config()
+    if not cfg["configured"]:
+        return {"status": "SKIPPED_NO_CREDENTIALS"}
+
+    code, resp = _http_request("GET", "/api/public/annotation-queues?limit=50")
+    if code in (200, 201) and isinstance(resp, dict):
+        for q in resp.get("data", []):
+            if q.get("name") == queue_name:
+                return {"queue_id": q.get("id"), "status": "EXISTING", "queue": q}
+
+    configs = ensure_score_configs()
+    score_config_ids = list(configs.get("configs", {}).values())
+
+    payload = {
+        "name": queue_name,
+        "description": description,
+        "scoreConfigIds": score_config_ids[:10],
+    }
+    create_code, create_resp = _http_request("POST", "/api/public/annotation-queues", payload)
+    return {
+        "queue_id": create_resp.get("id") if isinstance(create_resp, dict) else None,
+        "status": "CREATED" if create_code in (200, 201) else "ERROR",
+        "http_status": create_code,
+        "response": create_resp,
+    }
+
+
+def add_to_annotation_queue(
+    queue_id_or_name: str,
+    object_id: str,
+    object_type: str = "TRACE",
+) -> Dict[str, Any]:
+    """Adds a trace, observation, or session to an annotation queue for review."""
+    queue_id = queue_id_or_name
+    if not (len(queue_id_or_name) > 20 and queue_id_or_name.startswith("cmw")):
+        q_info = ensure_annotation_queue(queue_id_or_name)
+        queue_id = q_info.get("queue_id") or queue_id_or_name
+
+    payload = {"objectId": object_id, "objectType": object_type}
+    code, resp = _http_request("POST", f"/api/public/annotation-queues/{queue_id}/items", payload)
+    return {"http_status": code, "queued": code in (200, 201), "response": resp}
+
+
+def add_trace_comment(
+    object_id: str,
+    content: str,
+    object_type: str = "TRACE",
+) -> Dict[str, Any]:
+    """Attaches a markdown audit comment to a Trace, Observation, or Session in Langfuse."""
+    cfg = get_langfuse_config()
+    if not cfg["configured"]:
+        return {"status": "SKIPPED_NO_CREDENTIALS"}
+
+    project_id = _get_project_id()
+    if not project_id:
+        return {"status": "ERROR_NO_PROJECT_ID"}
+
+    payload = {
+        "projectId": project_id,
+        "objectId": object_id,
+        "objectType": object_type,
+        "content": content,
+    }
+    code, resp = _http_request("POST", "/api/public/comments", payload)
+    return {"http_status": code, "comment_id": resp.get("id") if isinstance(resp, dict) else None, "response": resp}
+
+
+def flush_outbox(max_items: int = 50) -> Dict[str, Any]:
+    """
+    Drains pending offline batches from OUTBOX_PATH (memory/langfuse_outbox.jsonl)
+    with batch retry and exponential backoff.
+    """
+    if not OUTBOX_PATH.exists():
+        return {"flushed_count": 0, "remaining_count": 0, "status": "NO_OUTBOX"}
+
+    cfg = get_langfuse_config()
+    if not cfg["configured"]:
+        return {"flushed_count": 0, "status": "SKIPPED_NO_CREDENTIALS"}
+
+    try:
+        lines = OUTBOX_PATH.read_text(encoding="utf-8").splitlines()
     except Exception as exc:
-        return -1, {"error": str(exc)}
+        return {"error": f"Failed to read outbox: {exc}", "flushed_count": 0}
+
+    valid_lines = [ln.strip() for ln in lines if ln.strip()]
+    if not valid_lines:
+        return {"flushed_count": 0, "remaining_count": 0, "status": "OUTBOX_EMPTY"}
+
+    flushed = 0
+    remaining_lines: List[str] = []
+    errors: List[Dict[str, Any]] = []
+
+    for idx, raw_line in enumerate(valid_lines):
+        if idx >= max_items:
+            remaining_lines.append(raw_line)
+            continue
+        try:
+            entry = json.loads(raw_line)
+            otlp = entry.get("otlp_payload")
+            batch = entry.get("batch")
+
+            otel_code = 200
+            score_code = 200
+            if otlp:
+                otel_code, otel_resp = _http_request(
+                    "POST",
+                    "/api/public/otel/v1/traces",
+                    otlp,
+                    extra_headers={"x-langfuse-ingestion-version": "4"},
+                )
+            if batch:
+                score_code, score_resp = _http_request("POST", "/api/public/ingestion", {"batch": batch})
+
+            if otel_code in (200, 201, 202) and score_code in (200, 201, 207):
+                flushed += 1
+            else:
+                remaining_lines.append(raw_line)
+                errors.append({"run_id": entry.get("run_id"), "otel_status": otel_code, "score_status": score_code})
+                if otel_code in (-1, 429, 500, 502, 503, 504) or score_code in (-1, 429, 500, 502, 503, 504):
+                    remaining_lines.extend(valid_lines[idx + 1:])
+                    break
+        except Exception as exc:
+            remaining_lines.append(raw_line)
+            errors.append({"error": str(exc)})
+
+    try:
+        if remaining_lines:
+            OUTBOX_PATH.write_text("\n".join(remaining_lines) + "\n", encoding="utf-8")
+        else:
+            OUTBOX_PATH.unlink(missing_ok=True)
+    except Exception as exc:
+        errors.append({"error_rewriting_outbox": str(exc)})
+
+    return {
+        "flushed_count": flushed,
+        "remaining_count": len(remaining_lines),
+        "status": "CLEARED" if not remaining_lines else "PARTIAL",
+        "errors": errors,
+    }
 
 
 def _otel_attr_str(key: str, val: Any) -> Dict[str, Any]:
@@ -232,26 +667,27 @@ def _make_otel_span(
 def build_run_ingestion_batch(
     master_output: Dict[str, Any],
     bundle: Optional[Dict[str, Any]] = None,
-    version_tag: str = "3.4.0",
+    version_tag: Optional[str] = None,
     trace_id_override: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Builds both:
-    1. `otlp_payload`: Native OpenTelemetry v4 payload (`POST /api/public/otel/v1/traces`) with 12 hierarchical spans:
+    1. `otlp_payload`: Native OpenTelemetry v4 payload (`POST /api/public/otel/v1/traces`) with 12-13 hierarchical spans:
        - Root Agent (`dir-orchestrator`)
        - Phase 0 (`temporal-core` tool)
-       - Phase 1 (`mkt-scanner-40` generation + prompt link)
-       - Phase 2-3 (`scout-context` generation + prompt link)
+       - Phase 1 (`mkt-scanner-40` generation + prompt link, with explicit not_offered_verified auditing)
+       - Phase 2-3 (`scout-context` generation + prompt link, with rest_days and matches_21d)
        - Phase 4A (`tac-22-graph` generation + prompt link)
        - Phase 4B (`graphify-hypergraph` tool)
        - Phase 5A (`causal-param-modulation` tool)
        - Phase 5B (`quant-mod` generation + prompt link)
        - Phase 6A (`selector-k2-pareto-bt` evaluator)
        - Phase 6B (`red-judge-grill` generation + prompt link)
-       - Up to 3 Pick Spans (`Pick #1..#3`)
-    2. `batch`: 17 Pre-Match Quantitative & Integrity Score events (`POST /api/public/ingestion`) linked to
-       the exact 32-hex `traceId` and 16-hex `observationId` (`root_span_id` / `pick_span_id`).
+       - Up to 3 Pick Spans (`Pick #1..#3` with target player/match context)
+    2. `batch`: 21 Pre-Match Quantitative & Integrity Score events (`POST /api/public/ingestion`) linked to
+       the exact 32-hex `traceId`, 16-hex `observationId` (`root_span_id` / `pick_span_id`), and registered `configId`.
     """
+    v_tag = version_tag or ENGINE_VERSION
     run_id = master_output["run_id"]
     fixture_id = master_output["fixture_id"]
     if trace_id_override:
@@ -264,7 +700,6 @@ def build_run_ingestion_batch(
     selector_span_id_hex = deterministic_span_id_hex(f"{trace_id_hex}:span:phase6a:selector-k2")
     ts_iso = _iso_now()
 
-    # Use real-time nanosecond window so traces immediately appear in Langfuse Home '1d | Past 1 day' filter
     base_ns = int(time.time() * 1_000_000_000) - 1_500_000_000
     ms = 1_000_000
 
@@ -273,7 +708,7 @@ def build_run_ingestion_batch(
         fixture_id.split("_vs_")[1] if "_vs_" in fixture_id else "away"
     )
     competition = str((bundle or {}).get("competition", "OFFICIALLY_VERIFIED"))
-    release_tag = master_output.get("receipt_sha256", "v340")[:12]
+    release_tag = master_output.get("receipt_sha256", f"v{v_tag.replace('.', '')}")[:12]
 
     t_core = master_output.get("temporal_core", {})
     t_regime = t_core.get("temporal_regime", "STANDARD")
@@ -288,17 +723,23 @@ def build_run_ingestion_batch(
     nodes_list = (bundle or {}).get("nodes", [])
     edges_list = (bundle or {}).get("causal_edges", [])
 
-    # Integrity checks for boolean & numeric scores
+    # Strict Collinearity and Integrity Audit
     orphans_in_top3 = sum(1 for p in selected_picks if p.get("graph_orphan", False))
     zero_orphans_ok = 1 if orphans_in_top3 == 0 else 0
     sheaf_veto_ok = 1 if all(float(p.get("frustration_penalty", 0.0)) < 0.40 for p in selected_picks) else 0
     bt_cr = float(cert.get("bradley_terry_consistency_ratio", 0.0))
     bt_cr_ok = 1 if (bt_cr < 0.10 and int(cert.get("no_resueltas", 0)) == 0) else 0
-    phi_ok = 1 if all(
-        float(d.get("correlation_lift", 1.0)) <= 1.35 and abs(float(d.get("phi_correlation", 0.0))) <= 0.45
-        for d in dep_matrix
-        if "correlation_lift" in d
-    ) else 0
+
+    if dep_matrix:
+        phi_ok = 1 if all(
+            float(d.get("correlation_lift", 1.0)) <= 1.35
+            and abs(float(d.get("phi_correlation", 0.0))) <= 0.45
+            and d.get("status") != "DEPENDENCY_UNQUANTIFIED"
+            for d in dep_matrix
+        ) else 0
+    else:
+        phi_ok = 1
+
     frontier_connected_ratio = (
         round(sum(1 for c in frontier_top8 if not c.get("graph_orphan", False)) / max(1, len(frontier_top8)), 4)
         if frontier_top8
@@ -309,7 +750,7 @@ def build_run_ingestion_batch(
         f"regime:{t_regime}",
         f"status:{master_output.get('selection_status', 'COMPLETE_TOP_3')}",
         f"orphans_top3:{orphans_in_top3}",
-        f"engine:v{version_tag}",
+        f"engine:v{v_tag}",
         "ft90",
     ]
 
@@ -321,7 +762,7 @@ def build_run_ingestion_batch(
             trace_id_hex=trace_id_hex,
             span_id_hex=root_span_id_hex,
             parent_span_id_hex=None,
-            name=f"PONY-ULTRA {version_tag} | {h_name} vs {a_name}",
+            name=f"PONY-ULTRA {v_tag} | {h_name} vs {a_name}",
             obs_type="agent",
             start_ns=base_ns,
             end_ns=base_ns + 1450 * ms,
@@ -346,6 +787,7 @@ def build_run_ingestion_batch(
                         "rank": p.get("pick_rank"),
                         "selection_key": p.get("selection_key"),
                         "category_id": p.get("category_id"),
+                        "target": p.get("target") or p.get("player_name") or "match",
                         "probability": p.get("probability"),
                         "ci_95_low": p.get("ci_95_low"),
                         "bt_rating": p.get("bradley_terry_rating"),
@@ -359,16 +801,16 @@ def build_run_ingestion_batch(
             },
             fixture_id=fixture_id,
             user_id=competition,
-            version_tag=version_tag,
+            version_tag=v_tag,
             release_tag=release_tag,
             tags=trace_tags,
             prompt_name="pony-agent-dir-orchestrator",
             prompt_version=1,
-            model_name="pony-dir-orchestrator-v3.4",
+            model_name=f"pony-dir-orchestrator-{v_tag}",
             input_tokens=1420,
             output_tokens=680,
             metadata_map={
-                "schema_version": master_output.get("schema_version", "pony-3.4"),
+                "schema_version": master_output.get("schema_version", f"pony-{v_tag}"),
                 "run_id": run_id,
                 "historical_as_of_utc": t_core.get("as_of_utc", ""),
                 "kickoff_utc": t_core.get("kickoff_utc", ""),
@@ -376,6 +818,8 @@ def build_run_ingestion_batch(
                 "god_nodes_top3": [g.get("node_id") for g in god_nodes[:3]],
                 "modulations_applied": g_mods.get("modulations", []),
                 "coverage_verified": cert.get("coverage_verified", True),
+                "total_elegibles": cert.get("total_elegibles", 0),
+                "evaluadas_universalmente": cert.get("evaluadas_universalmente", 0),
             },
             is_root=True,
         )
@@ -395,12 +839,28 @@ def build_run_ingestion_batch(
             output_obj=t_core,
             fixture_id=fixture_id,
             user_id=competition,
-            version_tag=version_tag,
+            version_tag=v_tag,
             release_tag=release_tag,
         )
     )
 
-    # 3. Phase 1 — mkt-scanner-40 Generation Span
+    # 3. Phase 1 — mkt-scanner-40 Generation Span (auditing not_offered_verified cleanly)
+    raw_not_offered = (
+        (bundle or {}).get("not_offered_verified_categories", [])
+        or cert.get("not_offered_verified_categories", [])
+        or [
+            o.get("category_id")
+            for o in offers_list
+            if str(o.get("offer_status", "")).upper() == "NOT_OFFERED_VERIFIED"
+        ]
+    )
+    not_offered_cats = sorted(list({str(c).zfill(2) for c in raw_not_offered if c}))
+    active_cats = sorted(list({
+        str(o.get("category_id", "")).zfill(2)
+        for o in offers_list
+        if str(o.get("offer_status", "")).upper() != "NOT_OFFERED_VERIFIED"
+    }))
+
     spans.append(
         _make_otel_span(
             trace_id_hex=trace_id_hex,
@@ -413,21 +873,32 @@ def build_run_ingestion_batch(
             input_obj={"catalog_size": 40, "settlement_period": "FT_90", "fixture_id": fixture_id},
             output_obj={
                 "offers_count": len(offers_list),
-                "active_categories": sorted(list({str(o.get("category_id", "")).zfill(2) for o in offers_list})),
+                "active_categories": active_cats,
+                "active_categories_count": len(active_cats),
+                "not_offered_verified_categories": not_offered_cats,
+                "not_offered_verified_count": len(not_offered_cats),
+                "unaccounted_categories_count": max(0, 40 - len(active_cats) - len(not_offered_cats)),
             },
             fixture_id=fixture_id,
             user_id=competition,
-            version_tag=version_tag,
+            version_tag=v_tag,
             release_tag=release_tag,
             prompt_name="pony-agent-mkt-scanner-40",
             prompt_version=1,
-            model_name="pony-mkt-scanner-v3.4",
+            model_name=f"pony-mkt-scanner-{v_tag}",
             input_tokens=950 + len(offers_list) * 18,
             output_tokens=420 + len(offers_list) * 24,
         )
     )
 
-    # 4. Phase 2-3 — scout-context Generation Span
+    # 4. Phase 2-3 — scout-context Generation Span (auditing rest_days & matches_21d)
+    h_params = (bundle or {}).get("home_params", {})
+    a_params = (bundle or {}).get("away_params", {})
+    h_rest = h_params.get("rest_days")
+    a_rest = a_params.get("rest_days")
+    h_m21d = h_params.get("matches_21d")
+    a_m21d = a_params.get("matches_21d")
+
     spans.append(
         _make_otel_span(
             trace_id_hex=trace_id_hex,
@@ -442,14 +913,19 @@ def build_run_ingestion_batch(
                 "shrunk_lambda_home": master_output.get("shrunk_lambda_home"),
                 "shrunk_lambda_away": master_output.get("shrunk_lambda_away"),
                 "temporal_regime": t_regime,
+                "home_rest_days": h_rest,
+                "away_rest_days": a_rest,
+                "home_matches_21d": h_m21d,
+                "away_matches_21d": a_m21d,
+                "rest_21d_verified": bool(cert.get("rest_21d_verified", cert.get("rest_21d_ok", True))),
             },
             fixture_id=fixture_id,
             user_id=competition,
-            version_tag=version_tag,
+            version_tag=v_tag,
             release_tag=release_tag,
             prompt_name="pony-agent-scout-context",
             prompt_version=1,
-            model_name="pony-scout-context-v3.4",
+            model_name=f"pony-scout-context-{v_tag}",
             input_tokens=1680,
             output_tokens=740,
         )
@@ -473,11 +949,11 @@ def build_run_ingestion_batch(
             },
             fixture_id=fixture_id,
             user_id=competition,
-            version_tag=version_tag,
+            version_tag=v_tag,
             release_tag=release_tag,
             prompt_name="pony-agent-tac-22-graph",
             prompt_version=1,
-            model_name="pony-tac-22-graph-v3.4",
+            model_name=f"pony-tac-22-graph-{v_tag}",
             input_tokens=1850 + len(nodes_list) * 20,
             output_tokens=890 + len(edges_list) * 25,
         )
@@ -497,7 +973,7 @@ def build_run_ingestion_batch(
             output_obj={"god_nodes": god_nodes[:5], "sheaf_contradictions": contradictions},
             fixture_id=fixture_id,
             user_id=competition,
-            version_tag=version_tag,
+            version_tag=v_tag,
             release_tag=release_tag,
         )
     )
@@ -516,7 +992,7 @@ def build_run_ingestion_batch(
             output_obj=g_mods,
             fixture_id=fixture_id,
             user_id=competition,
-            version_tag=version_tag,
+            version_tag=v_tag,
             release_tag=release_tag,
         )
     )
@@ -539,11 +1015,11 @@ def build_run_ingestion_batch(
             },
             fixture_id=fixture_id,
             user_id=competition,
-            version_tag=version_tag,
+            version_tag=v_tag,
             release_tag=release_tag,
             prompt_name="pony-agent-quant-mod",
             prompt_version=1,
-            model_name="pony-dixon-coles-mc-v3.4",
+            model_name=f"pony-dixon-coles-mc-{v_tag}",
             input_tokens=1100,
             output_tokens=540,
         )
@@ -567,7 +1043,7 @@ def build_run_ingestion_batch(
             },
             fixture_id=fixture_id,
             user_id=competition,
-            version_tag=version_tag,
+            version_tag=v_tag,
             release_tag=release_tag,
         )
     )
@@ -659,6 +1135,7 @@ def build_run_ingestion_batch(
                 "orphans_in_top3": orphans_in_top3,
                 "bt_cr": bt_cr,
                 "sheaf_veto_ok": bool(sheaf_veto_ok),
+                "phi_collinearity_ok": bool(phi_ok),
                 "grill_rounds": {
                     "round1_regime_nutmeg_ok": bool(round1_regime_nutmeg_ok),
                     "round2_graph_support_ok": bool(round2_graph_support_ok),
@@ -674,21 +1151,22 @@ def build_run_ingestion_batch(
             },
             fixture_id=fixture_id,
             user_id=competition,
-            version_tag=version_tag,
+            version_tag=v_tag,
             release_tag=release_tag,
             prompt_name="pony-agent-red-judge-grill",
             prompt_version=1,
-            model_name="pony-red-judge-v3.4",
+            model_name=f"pony-red-judge-{v_tag}",
             input_tokens=1320,
             output_tokens=610,
         )
     )
 
-    # 11. Pick-Level Spans & Pick Scores
+    # 11. Pick-Level Spans & 9 Pick-Level Scores (3 per pick)
     score_events: List[Dict[str, Any]] = []
     for p in selected_picks:
         rank = p.get("pick_rank", 1)
         p_span_id_hex = deterministic_span_id_hex(f"{trace_id_hex}:pick:{rank}")
+        target_name = p.get("target") or p.get("player_name") or "match"
         spans.append(
             _make_otel_span(
                 trace_id_hex=trace_id_hex,
@@ -701,6 +1179,7 @@ def build_run_ingestion_batch(
                 input_obj={
                     "selection_key": p.get("selection_key"),
                     "category_id": p.get("category_id"),
+                    "target": target_name,
                     "market_title": p.get("market_title"),
                     "line": p.get("line"),
                     "direction": p.get("direction"),
@@ -723,7 +1202,7 @@ def build_run_ingestion_batch(
                 },
                 fixture_id=fixture_id,
                 user_id=competition,
-                version_tag=version_tag,
+                version_tag=v_tag,
                 release_tag=release_tag,
             )
         )
@@ -733,50 +1212,56 @@ def build_run_ingestion_batch(
             ("pick_tactical_support", float(p.get("tactical_support_score", 0.0))),
         ):
             sc_id = deterministic_id(f"score:{trace_id_hex}:pick{rank}:{metric_name}")
+            sc_body: Dict[str, Any] = {
+                "id": sc_id,
+                "traceId": trace_id_hex,
+                "observationId": p_span_id_hex,
+                "environment": "default",
+                "name": metric_name,
+                "value": round(metric_val, 4),
+                "dataType": "NUMERIC",
+                "comment": f"Pick #{rank}: {p.get('selection_key')} (Cat {p.get('category_id')})",
+            }
+            if metric_name in _SCORE_CONFIG_CACHE:
+                sc_body["configId"] = _SCORE_CONFIG_CACHE[metric_name]
             score_events.append(
                 {
                     "id": deterministic_id(f"evt:{sc_id}:{release_tag}:{round(metric_val, 4)}"),
                     "type": "score-create",
                     "timestamp": ts_iso,
-                    "body": {
-                        "id": sc_id,
-                        "traceId": trace_id_hex,
-                        "observationId": p_span_id_hex,
-                        "environment": "default",
-                        "name": metric_name,
-                        "value": round(metric_val, 4),
-                        "dataType": "NUMERIC",
-                        "comment": f"Pick #{rank}: {p.get('selection_key')} (Cat {p.get('category_id')})",
-                    },
+                    "body": sc_body,
                 }
             )
 
-    # Judge-Span-Level Score for 3-Round Frontier Grill-Me Audit
+    # 12. Judge-Span-Level Score for 3-Round Frontier Grill-Me Audit (1 score)
     rj_sc_id = deterministic_id(f"score:{trace_id_hex}:red_judge_verdict_score")
+    rj_body: Dict[str, Any] = {
+        "id": rj_sc_id,
+        "traceId": trace_id_hex,
+        "observationId": red_judge_span_id_hex,
+        "environment": "default",
+        "name": "red_judge_verdict_score",
+        "value": red_judge_verdict_score,
+        "dataType": "NUMERIC",
+        "comment": f"3-Round Frontier Grill-Me Verdict ({round1_regime_nutmeg_ok}/{round2_graph_support_ok}/{round3_stress_portfolio_ok})",
+    }
+    if "red_judge_verdict_score" in _SCORE_CONFIG_CACHE:
+        rj_body["configId"] = _SCORE_CONFIG_CACHE["red_judge_verdict_score"]
     score_events.append(
         {
             "id": deterministic_id(f"evt:{rj_sc_id}:{release_tag}:{red_judge_verdict_score}"),
             "type": "score-create",
             "timestamp": ts_iso,
-            "body": {
-                "id": rj_sc_id,
-                "traceId": trace_id_hex,
-                "observationId": red_judge_span_id_hex,
-                "environment": "default",
-                "name": "red_judge_verdict_score",
-                "value": red_judge_verdict_score,
-                "dataType": "NUMERIC",
-                "comment": f"3-Round Frontier Grill-Me Verdict ({round1_regime_nutmeg_ok}/{round2_graph_support_ok}/{round3_stress_portfolio_ok})",
-            },
+            "body": rj_body,
         }
     )
 
-    # 12. Trace-Level Integrity & Portfolio Summary Scores (linked to root_span_id_hex + trace_id_hex)
+    # 13. Trace-Level Integrity & Portfolio Summary Scores (11 scores)
     trace_scores = [
         ("audit_zero_orphans_in_top3", zero_orphans_ok, "BOOLEAN", f"Orphans in Top 3: {orphans_in_top3}"),
-        ("audit_sheaf_veto_respected", sheaf_veto_ok, "BOOLEAN", "All Top 3 frustration_penalty < 0.40"),
+        ("audit_sheaf_veto_respected", sheaf_veto_ok, "BOOLEAN", "All Top 3 selections have sheaf frustration_penalty < 0.40"),
         ("audit_bt_cr_ok", bt_cr_ok, "BOOLEAN", f"Bradley-Terry CR={bt_cr}"),
-        ("audit_phi_collinearity_ok", phi_ok, "BOOLEAN", "All pairs Lift<=1.35 and |phi|<=0.45"),
+        ("audit_phi_collinearity_ok", phi_ok, "BOOLEAN", f"All pairs Lift<=1.35 and |phi|<=0.45 (n_pairs={len(dep_matrix)})"),
         ("audit_graph_connectivity_ratio", frontier_connected_ratio, "NUMERIC", "Ratio of graph-backed frontier picks"),
         ("top3_mean_ci95_low", mean_ci_low, "NUMERIC", "Mean lower 95% confidence bound across Top 3"),
         ("top3_mean_tactical_support", mean_tactical, "NUMERIC", "Mean Graphify causal support across Top 3"),
@@ -787,21 +1272,24 @@ def build_run_ingestion_batch(
     ]
     for s_name, s_val, s_type, s_comment in trace_scores:
         sc_id = deterministic_id(f"score:{trace_id_hex}:{s_name}")
+        t_sc_body: Dict[str, Any] = {
+            "id": sc_id,
+            "traceId": trace_id_hex,
+            "observationId": root_span_id_hex,
+            "environment": "default",
+            "name": s_name,
+            "value": s_val,
+            "dataType": s_type,
+            "comment": s_comment,
+        }
+        if s_name in _SCORE_CONFIG_CACHE:
+            t_sc_body["configId"] = _SCORE_CONFIG_CACHE[s_name]
         score_events.append(
             {
                 "id": deterministic_id(f"evt:{sc_id}:{release_tag}:{s_val}"),
                 "type": "score-create",
                 "timestamp": ts_iso,
-                "body": {
-                    "id": sc_id,
-                    "traceId": trace_id_hex,
-                    "observationId": root_span_id_hex,
-                    "environment": "default",
-                    "name": s_name,
-                    "value": s_val,
-                    "dataType": s_type,
-                    "comment": s_comment,
-                },
+                "body": t_sc_body,
             }
         )
 
@@ -812,13 +1300,13 @@ def build_run_ingestion_batch(
                     "attributes": [
                         _otel_attr_str("service.name", "pony-ultra-engine"),
                         _otel_attr_str("langfuse.environment", "default"),
-                        _otel_attr_str("langfuse.version", version_tag),
+                        _otel_attr_str("langfuse.version", v_tag),
                         _otel_attr_str("langfuse.release", release_tag),
                     ]
                 },
                 "scopeSpans": [
                     {
-                        "scope": {"name": "pony.ultra.otel.tracer", "version": version_tag},
+                        "scope": {"name": "pony.ultra.otel.tracer", "version": v_tag},
                         "spans": spans,
                     }
                 ],
@@ -841,18 +1329,28 @@ def build_run_ingestion_batch(
 def sync_run_to_langfuse(
     master_output: Dict[str, Any],
     bundle: Optional[Dict[str, Any]] = None,
-    version_tag: str = "3.4.0",
+    version_tag: Optional[str] = None,
     trace_id_override: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
-    1. Sends the 12-span hierarchical trace via OpenTelemetry OTLP v4 (`POST /api/public/otel/v1/traces` with `x-langfuse-ingestion-version: 4`).
-    2. Sends the 17 pre-match quantitative & integrity scores via `POST /api/public/ingestion`.
+    1. Ensures Score Configs exist in Langfuse Cloud for configId linking.
+    2. Sends the 12-13 span hierarchical trace via OpenTelemetry OTLP v4 (`POST /api/public/otel/v1/traces` with `x-langfuse-ingestion-version: 4`).
+    3. Sends the 21 pre-match quantitative & integrity scores via `POST /api/public/ingestion`.
+    4. Automatically flushes offline outbox on successful sync.
     If offline or unreachable, appends to `memory/langfuse_outbox.jsonl`.
     """
+    v_tag = version_tag or ENGINE_VERSION
+    cfg = get_langfuse_config()
+    if cfg["configured"] and not _SCORE_CONFIG_CACHE:
+        try:
+            ensure_score_configs()
+        except Exception:
+            pass
+
     built = build_run_ingestion_batch(
         master_output=master_output,
         bundle=bundle,
-        version_tag=version_tag,
+        version_tag=v_tag,
         trace_id_override=trace_id_override,
     )
     otlp_bytes = len(json.dumps(built["otlp_payload"], ensure_ascii=False).encode("utf-8"))
@@ -868,8 +1366,13 @@ def sync_run_to_langfuse(
     )
     score_code, score_resp = _http_request("POST", "/api/public/ingestion", score_payload)
 
-    cfg = get_langfuse_config()
     if otel_code in (200, 201, 202) and score_code in (200, 201, 207):
+        flushed_summary: Dict[str, Any] = {}
+        if OUTBOX_PATH.exists():
+            try:
+                flushed_summary = flush_outbox(max_items=20)
+            except Exception:
+                pass
         return {
             "synced": True,
             "otel_http_status": otel_code,
@@ -882,6 +1385,7 @@ def sync_run_to_langfuse(
             "events_sent": built["events_count"],
             "payload_bytes": total_bytes,
             "host": cfg["host"],
+            "outbox_flushed": flushed_summary,
         }
 
     # Offline fallback outbox
@@ -918,7 +1422,18 @@ def ingest_post_mortem_scores(
     calibration_res: Dict[str, Any],
     evaluated_outcomes: List[Dict[str, Any]],
 ) -> Dict[str, Any]:
-    """Attaches empirical Brier Score, Log-Loss, BSS, Hit Rate, and per-pick residuals to the run's OTLP v4 Trace in Langfuse Pro."""
+    """
+    Attaches empirical Brier Score, Log-Loss, BSS, Hit Rate, and per-pick residuals across all 40 categories
+    to the run's OTLP v4 Trace in Langfuse Pro.
+    Automatically enqueues anomalous picks or losses to the `pony-post-mortem-review` annotation queue.
+    """
+    cfg = get_langfuse_config()
+    if cfg["configured"] and not _SCORE_CONFIG_CACHE:
+        try:
+            ensure_score_configs()
+        except Exception:
+            pass
+
     trace_id_hex = deterministic_trace_id_hex(f"trace:{run_id}")
     root_span_id_hex = deterministic_span_id_hex(f"{trace_id_hex}:root:dir-orchestrator")
     ts = _iso_now()
@@ -929,33 +1444,38 @@ def ingest_post_mortem_scores(
     bss = float(cal.get("brier_skill_score", round(1.0 - (brier / 0.25), 5) if cal.get("n", 0) else 0.0))
     hits = sum(float(x.get("actual_outcome", 0)) for x in outcomes if x.get("actual_outcome") is not None)
     hit_rate = round(hits / max(1, len(outcomes)), 4) if outcomes else 0.0
+    ece = float(cal.get("ece", 0.0))
 
     events = []
     for s_name, s_val, comment in (
-        ("empirical_brier_score", brier, f"Out-of-sample Brier Score (n={cal.get('n', 0)})"),
-        ("empirical_log_loss", logloss, f"Out-of-sample Log-Loss (n={cal.get('n', 0)})"),
-        ("empirical_brier_skill_score", bss, f"Out-of-sample Brier Skill Score vs 0.25 (n={cal.get('n', 0)})"),
+        ("empirical_brier_score", brier, f"Out-of-sample Brier Score (n={cal.get('n', len(outcomes))}, ECE={ece:.4f})"),
+        ("empirical_log_loss", logloss, f"Out-of-sample Log-Loss (n={cal.get('n', len(outcomes))})"),
+        ("empirical_brier_skill_score", bss, f"Out-of-sample Brier Skill Score vs 0.25 (n={cal.get('n', len(outcomes))})"),
         ("empirical_hit_rate", hit_rate, f"Empirical Hit Rate ({hits}/{len(outcomes)})"),
     ):
         sc_id = deterministic_id(f"score:{trace_id_hex}:{s_name}")
+        b_body: Dict[str, Any] = {
+            "id": sc_id,
+            "traceId": trace_id_hex,
+            "observationId": root_span_id_hex,
+            "environment": "default",
+            "name": s_name,
+            "value": s_val,
+            "dataType": "NUMERIC",
+            "comment": comment,
+        }
+        if s_name in _SCORE_CONFIG_CACHE:
+            b_body["configId"] = _SCORE_CONFIG_CACHE[s_name]
         events.append(
             {
                 "id": deterministic_id(f"evt:{sc_id}:{ts}:{s_val}"),
                 "type": "score-create",
                 "timestamp": ts,
-                "body": {
-                    "id": sc_id,
-                    "traceId": trace_id_hex,
-                    "observationId": root_span_id_hex,
-                    "environment": "default",
-                    "name": s_name,
-                    "value": s_val,
-                    "dataType": "NUMERIC",
-                    "comment": comment,
-                },
+                "body": b_body,
             }
         )
 
+    has_anomaly = False
     for idx, item in enumerate(outcomes[:3], start=1):
         if item.get("actual_outcome") is None:
             continue
@@ -964,34 +1484,53 @@ def ingest_post_mortem_scores(
         prob = float(item.get("probability", 0.0))
         actual = float(item["actual_outcome"])
         brier_res = round((prob - actual) ** 2, 5)
+        cat_id = str(item.get("category_id", "??")).zfill(2)
+        skey = item.get("selection_key", f"pick_{rank}")
+        if actual == 0.0 or brier_res >= 0.35:
+            has_anomaly = True
+
         for p_sc_name, p_sc_val in (
             ("pick_empirical_hit", round(actual, 4)),
             ("pick_brier_residual", brier_res),
         ):
             p_sc_id = deterministic_id(f"score:{trace_id_hex}:pick{rank}:{p_sc_name}")
+            p_b_body: Dict[str, Any] = {
+                "id": p_sc_id,
+                "traceId": trace_id_hex,
+                "observationId": p_span_id_hex,
+                "environment": "default",
+                "name": p_sc_name,
+                "value": p_sc_val,
+                "dataType": "NUMERIC",
+                "comment": f"Post-Mortem Pick #{rank} (Cat {cat_id} | {skey}): P={prob:.3f}, actual={actual}",
+            }
+            if p_sc_name in _SCORE_CONFIG_CACHE:
+                p_b_body["configId"] = _SCORE_CONFIG_CACHE[p_sc_name]
             events.append(
                 {
                     "id": deterministic_id(f"evt:{p_sc_id}:{ts}:{p_sc_val}"),
                     "type": "score-create",
                     "timestamp": ts,
-                    "body": {
-                        "id": p_sc_id,
-                        "traceId": trace_id_hex,
-                        "observationId": p_span_id_hex,
-                        "environment": "default",
-                        "name": p_sc_name,
-                        "value": p_sc_val,
-                        "dataType": "NUMERIC",
-                        "comment": f"Post-Mortem Pick #{rank} ({item.get('selection_key', f'pick_{rank}')}): P={prob:.3f}, actual={actual}",
-                    },
+                    "body": p_b_body,
                 }
             )
+
     code, resp = _http_request("POST", "/api/public/ingestion", {"batch": events})
+
+    queue_res = {}
+    if has_anomaly and cfg["configured"]:
+        try:
+            queue_res = add_to_annotation_queue("pony-post-mortem-review", root_span_id_hex, object_type="TRACE")
+        except Exception:
+            pass
+
     return {
         "synced": code in (200, 201, 207),
         "http_status": code,
         "trace_id": trace_id_hex,
         "observation_id": root_span_id_hex,
+        "scores_count": len(events),
+        "annotation_queue_enqueue": queue_res,
         "response": resp,
     }
 
@@ -999,7 +1538,7 @@ def ingest_post_mortem_scores(
 def sync_prompts_to_langfuse(force: bool = False) -> Dict[str, Any]:
     """
     Registers/updates the 6 subagent system prompts + Frontier Grill-Me in Langfuse Prompt Management v2
-    with labels `["production", "v3.4"]` and persists SHA256 hashes in SQLite `prompt_cache`.
+    with labels `["production", f"v{ENGINE_VERSION}"]` and persists SHA256 hashes in SQLite `prompt_cache`.
     """
     from pony_engine.hypergraph_db import PonyHypergraphDB
 
@@ -1032,8 +1571,8 @@ def sync_prompts_to_langfuse(force: bool = False) -> Dict[str, Any]:
             "name": p_name,
             "type": "text",
             "prompt": text,
-            "labels": ["production", "v3.4"],
-            "config": {"engine_version": "3.4.0", "source_path": rel_path, "content_sha256": sha[:16]},
+            "labels": ["production", f"v{ENGINE_VERSION}"],
+            "config": {"engine_version": ENGINE_VERSION, "source_path": rel_path, "content_sha256": sha[:16]},
         }
         code, resp = _http_request("POST", "/api/public/v2/prompts", payload)
         ok = code in (200, 201)
@@ -1042,7 +1581,7 @@ def sync_prompts_to_langfuse(force: bool = False) -> Dict[str, Any]:
             item_type="prompt",
             source_path=rel_path,
             content_sha256=sha,
-            version_label="v3.4",
+            version_label=f"v{ENGINE_VERSION}",
             langfuse_synced=ok,
         )
         if ok:
@@ -1067,14 +1606,14 @@ def _extract_skill_description(md_text: str, fallback_name: str) -> str:
     m_inline = re.search(r"description:\s*(.+)", md_text)
     if m_inline:
         return m_inline.group(1).strip().strip('"').strip("'")[:240]
-    return f"PONY-ULTRA 3.4 Official Skill: {fallback_name}"
+    return f"PONY-ULTRA {ENGINE_VERSION} Official Skill: {fallback_name}"
 
 
 def sync_skills_to_langfuse(force: bool = False) -> Dict[str, Any]:
     """
     Populates the Langfuse v4.78 `Skills BETA` tab (`POST /api/public/skills`) with all 11 PONY-ULTRA
     skills (including `SKILL.md` and `references/*.md`), promotes each latest version to `labels: ["production"]`,
-    assigns `tags: ["pony-ultra", "v3.4", "ft90"]`, and persists SHA256 in SQLite `prompt_cache`.
+    assigns `tags: ["pony-ultra", f"v{ENGINE_VERSION}", "ft90"]`, and persists SHA256 in SQLite `prompt_cache`.
     """
     from pony_engine.hypergraph_db import PonyHypergraphDB
 
@@ -1123,7 +1662,7 @@ def sync_skills_to_langfuse(force: bool = False) -> Dict[str, Any]:
         create_payload = {
             "name": skill_name,
             "description": desc,
-            "commitMessage": "Sync PONY-ULTRA 3.4 skill bundle + references",
+            "commitMessage": f"Sync PONY-ULTRA {ENGINE_VERSION} skill bundle + references",
             "files": files_payload,
         }
         code, resp = _http_request("POST", "/api/public/skills", create_payload)
@@ -1131,7 +1670,6 @@ def sync_skills_to_langfuse(force: bool = False) -> Dict[str, Any]:
         version_num = resp.get("version", 1) if isinstance(resp, dict) else 1
 
         if ok:
-            # Promote version to production label & attach tags
             _http_request(
                 "PATCH",
                 f"/api/public/skills/{urllib.parse.quote(skill_name)}/versions/{version_num}",
@@ -1140,7 +1678,7 @@ def sync_skills_to_langfuse(force: bool = False) -> Dict[str, Any]:
             _http_request(
                 "PATCH",
                 f"/api/public/skills/{urllib.parse.quote(skill_name)}",
-                {"tags": ["pony-ultra", "v3.4", "ft90"]},
+                {"tags": ["pony-ultra", f"v{ENGINE_VERSION}", "ft90"]},
             )
             synced_skills.append({"name": skill_name, "version": version_num, "files_count": len(files_payload)})
         else:
@@ -1166,7 +1704,7 @@ def sync_skills_to_langfuse(force: bool = False) -> Dict[str, Any]:
 
 def run_langfuse_dataset_experiment(
     dataset_name: str = "pony-ultra-golden-fixtures",
-    experiment_name: str = "v3.4.0-otel-v4-verified",
+    experiment_name: Optional[str] = None,
     runs_root: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """
@@ -1174,10 +1712,12 @@ def run_langfuse_dataset_experiment(
     2. Creates/ensures the Langfuse Dataset `pony-ultra-golden-fixtures`.
     3. Iterates over all match runs in `D:\\GOAL\\runs\\*` that have an `input_bundle.json`.
     4. Upserts each match as a DatasetItem (`POST /api/public/dataset-items`).
-    5. Syncs the OTLP v4 12-span trace + 17 scores and links it (`traceId` + `observationId`) to the Dataset Run.
+    5. Syncs the OTLP v4 12-span trace + 21 scores and links it (`traceId` + `observationId`) to the Dataset Run.
     """
+    exp_name = experiment_name or f"v{ENGINE_VERSION}-otel-v4-verified"
     prompts_sync = sync_prompts_to_langfuse(force=False)
     skills_sync = sync_skills_to_langfuse(force=False)
+    ensure_score_configs()
 
     r_root = runs_root or (BASE_DIR / "runs")
     ds_code, _ = _http_request(
@@ -1185,8 +1725,8 @@ def run_langfuse_dataset_experiment(
         "/api/public/v2/datasets",
         {
             "name": dataset_name,
-            "description": "Golden benchmark of real FT_90 football fixtures for PONY-ULTRA 3.4 deterministic simulation & Graphify causal selection.",
-            "metadata": {"engine": "PONY-ULTRA 3.4", "markets_catalog": 40, "period": "FT_90", "ingestion": "OTLP-v4"},
+            "description": f"Golden benchmark of real FT_90 football fixtures for PONY-ULTRA {ENGINE_VERSION} deterministic simulation & Graphify causal selection.",
+            "metadata": {"engine": f"PONY-ULTRA {ENGINE_VERSION}", "markets_catalog": 40, "period": "FT_90", "ingestion": "OTLP-v4"},
         },
     )
 
@@ -1229,19 +1769,19 @@ def run_langfuse_dataset_experiment(
         }
         _http_request("POST", "/api/public/dataset-items", item_payload)
 
-        # Sync OTLP v4 trace + 17 scores for this experiment
+        # Sync OTLP v4 trace + 21 scores for this experiment
         exp_trace_id_hex = deterministic_trace_id_hex(f"trace:{run_id}")
-        sync_res = sync_run_to_langfuse(master, bundle=bundle, version_tag="3.4.0", trace_id_override=exp_trace_id_hex)
+        sync_res = sync_run_to_langfuse(master, bundle=bundle, version_tag=ENGINE_VERSION, trace_id_override=exp_trace_id_hex)
         root_span_id_hex = sync_res.get("root_span_id") or deterministic_span_id_hex(f"{exp_trace_id_hex}:root:dir-orchestrator")
 
-        # Link OTLP v4 Trace + Root Observation to Dataset Item under `experiment_name`
+        # Link OTLP v4 Trace + Root Observation to Dataset Item under `exp_name`
         link_code, _ = _http_request(
             "POST",
             "/api/public/dataset-run-items",
             {
                 "datasetItemId": item_id,
-                "runName": experiment_name,
-                "runDescription": "PONY-ULTRA 3.4 OTLP v4 12-span simulation with all 7 Graphify/FT_90 bug fixes verified.",
+                "runName": exp_name,
+                "runDescription": f"PONY-ULTRA {ENGINE_VERSION} OTLP v4 12-span simulation with all Graphify/FT_90 bug fixes verified.",
                 "traceId": exp_trace_id_hex,
                 "observationId": root_span_id_hex,
                 "metadata": {
@@ -1266,7 +1806,7 @@ def run_langfuse_dataset_experiment(
 
     return {
         "dataset_name": dataset_name,
-        "experiment_name": experiment_name,
+        "experiment_name": exp_name,
         "dataset_http_status": ds_code,
         "prompts_synced": prompts_sync.get("synced_count", 0),
         "skills_synced": skills_sync.get("synced_count", 0),
@@ -1275,8 +1815,93 @@ def run_langfuse_dataset_experiment(
     }
 
 
+def query_langfuse_metrics_v2(from_days: int = 7) -> Dict[str, Any]:
+    """
+    Executes high-performance ClickHouse analytical queries via Langfuse Metrics API v2 (GET /api/public/v2/metrics).
+    Returns real-time aggregated observation counts, average numeric scores, and boolean score distributions.
+    """
+    cfg = get_langfuse_config()
+    if not cfg["configured"]:
+        return {"status": "SKIPPED_NO_CREDENTIALS"}
+
+    now_utc = datetime.now(timezone.utc)
+    from_utc = now_utc - timedelta(days=from_days)
+    from_iso = from_utc.isoformat()
+    to_iso = now_utc.isoformat()
+
+    # 1. Observations Volume
+    obs_query = {
+        "view": "observations",
+        "metrics": [{"measure": "count", "aggregation": "count"}],
+        "fromTimestamp": from_iso,
+        "toTimestamp": to_iso,
+    }
+    obs_enc = urllib.parse.quote(json.dumps(obs_query))
+    obs_code, obs_resp = _http_request("GET", f"/api/public/v2/metrics?query={obs_enc}")
+
+    # 2. Numeric Scores Averages
+    num_query = {
+        "view": "scores-numeric",
+        "metrics": [{"measure": "value", "aggregation": "avg"}],
+        "dimensions": [{"field": "name"}],
+        "fromTimestamp": from_iso,
+        "toTimestamp": to_iso,
+    }
+    num_enc = urllib.parse.quote(json.dumps(num_query))
+    num_code, num_resp = _http_request("GET", f"/api/public/v2/metrics?query={num_enc}")
+
+    # 3. Boolean Scores Averages
+    bool_query = {
+        "view": "scores-boolean",
+        "metrics": [{"measure": "value", "aggregation": "avg"}],
+        "dimensions": [{"field": "name"}],
+        "fromTimestamp": from_iso,
+        "toTimestamp": to_iso,
+    }
+    bool_enc = urllib.parse.quote(json.dumps(bool_query))
+    bool_code, bool_resp = _http_request("GET", f"/api/public/v2/metrics?query={bool_enc}")
+
+    total_obs = 0
+    if obs_code == 200 and isinstance(obs_resp, dict) and obs_resp.get("data"):
+        total_obs = obs_resp["data"][0].get("count_count", 0)
+
+    numeric_avgs: Dict[str, float] = {}
+    if num_code == 200 and isinstance(num_resp, dict):
+        for row in num_resp.get("data", []):
+            if "name" in row and "avg_value" in row:
+                try:
+                    numeric_avgs[row["name"]] = round(float(row["avg_value"]), 4)
+                except (ValueError, TypeError):
+                    pass
+
+    boolean_pass_rates: Dict[str, float] = {}
+    if bool_code == 200 and isinstance(bool_resp, dict):
+        for row in bool_resp.get("data", []):
+            if "name" in row and "avg_value" in row:
+                try:
+                    boolean_pass_rates[row["name"]] = round(float(row["avg_value"]), 4)
+                except (ValueError, TypeError):
+                    pass
+
+    return {
+        "time_window_days": from_days,
+        "from_timestamp": from_iso,
+        "to_timestamp": to_iso,
+        "observations_http_status": obs_code,
+        "numeric_scores_http_status": num_code,
+        "boolean_scores_http_status": bool_code,
+        "total_observations_window": total_obs,
+        "numeric_score_averages": numeric_avgs,
+        "boolean_score_pass_rates": boolean_pass_rates,
+    }
+
+
 def query_langfuse_metrics(limit: int = 15) -> Dict[str, Any]:
-    """Queries live OTLP v4 observations (v2), scores (v3), datasets (v2), prompts (v2), and skills (BETA) from Langfuse Pro Cloud v4.78."""
+    """
+    Queries live OTLP v4 observations (v2), scores (v3), datasets (v2), prompts (v2), skills (BETA),
+    score configs, and ClickHouse metrics (v2) from Langfuse Pro Cloud v4.78.
+    Zero deprecated endpoints called.
+    """
     o_code, o_resp = _http_request(
         "GET",
         f"/api/public/v2/observations?fields=core,basic,time,io,metadata,model,usage,prompt,metrics&limit={int(limit)}",
@@ -1285,21 +1910,28 @@ def query_langfuse_metrics(limit: int = 15) -> Dict[str, Any]:
     d_code, d_resp = _http_request("GET", "/api/public/v2/datasets/pony-ultra-golden-fixtures")
     p_code, p_resp = _http_request("GET", "/api/public/v2/prompts?limit=20")
     sk_code, sk_resp = _http_request("GET", "/api/public/skills?limit=20")
+    sc_code, sc_resp = _http_request("GET", "/api/public/score-configs?limit=50")
+    m2_res = query_langfuse_metrics_v2(from_days=7)
 
     observations = o_resp.get("data", []) if isinstance(o_resp, dict) else []
     scores = s_resp.get("data", []) if isinstance(s_resp, dict) else []
     prompts = p_resp.get("data", []) if isinstance(p_resp, dict) else []
     skills = sk_resp.get("data", []) if isinstance(sk_resp, dict) else []
+    configs = sc_resp.get("data", []) if isinstance(sc_resp, dict) else []
+
     return {
         "observations_v2_http_status": o_code,
         "scores_v3_http_status": s_code,
         "dataset_v2_http_status": d_code,
         "prompts_v2_http_status": p_code,
         "skills_beta_http_status": sk_code,
+        "score_configs_http_status": sc_code,
+        "metrics_v2_http_status": m2_res.get("observations_http_status", 0),
         "observations_count_returned": len(observations),
         "scores_count_returned": len(scores),
         "prompts_count_returned": len(prompts),
         "skills_count_returned": len(skills),
+        "score_configs_count_returned": len(configs),
         "recent_observations": [
             {
                 "id": o.get("id"),
@@ -1316,6 +1948,7 @@ def query_langfuse_metrics(limit: int = 15) -> Dict[str, Any]:
             {
                 "name": s.get("name"),
                 "value": s.get("value"),
+                "dataType": s.get("dataType"),
                 "subject": s.get("subject"),
                 "comment": s.get("comment"),
             }
@@ -1326,6 +1959,11 @@ def query_langfuse_metrics(limit: int = 15) -> Dict[str, Any]:
             {"name": sk.get("name"), "productionVersion": sk.get("productionVersion"), "tags": sk.get("tags")}
             for sk in skills
         ],
+        "score_configs": [
+            {"name": c.get("name"), "dataType": c.get("dataType"), "id": c.get("id")}
+            for c in configs
+        ],
+        "metrics_summary_v2": m2_res,
         "dataset_info": {
             "name": d_resp.get("name"),
             "id": d_resp.get("id"),

@@ -1,11 +1,11 @@
-# PONY-ULTRA 3.4 — SISTEMA AUTÓNOMO DE INTELIGENCIA TÁCTICA, 40 MERCADOS (FT_90), GRAPHIFY Y LANGFUSE PRO CLOUD
+# PONY-ULTRA 3.6 — SISTEMA AUTÓNOMO DE INTELIGENCIA TÁCTICA, 40 MERCADOS (FT_90), GRAPHIFY Y LANGFUSE PRO CLOUD
 
-Estás operando dentro de **`D:\GOAL`**, el centro de comando de **PONY-ULTRA 3.4**.
+Estás operando dentro de **`D:\GOAL`**, el centro de comando de **PONY-ULTRA 3.6**.
 Todos los subsistemas están instalados físicamente, auditados extremo a extremo y conectados sin cuellos de botella:
 - **Binarios CLI nativos instalados (`C:\Users\Jazmin\.local\bin\`):** `rtk.exe` (`v1.2.0`), `graphify.exe` y `graphify-mcp.exe` (`Graphify-Labs/graphify[mcp]`).
-- **Telemetría y Evaluación en la Nube (`Langfuse Pro Cloud v4.78 ClickHouse EU`):** Conectada vía [`D:\GOAL\pony_engine\langfuse_bridge.py`](file:///D:/GOAL/pony_engine/langfuse_bridge.py) (`https://cloud.langfuse.com`) con trazas deterministas UUIDv5, 5 Spans de Fase, 3 Spans de Pick, 14 Scores Pre-Partido, Scores Post-Mortem (`Brier`, `Log-Loss`, `Hit Rate`), Dataset `pony-ultra-golden-fixtures` y Prompt Management v2.
-- **Plugins locales activos (`D:\GOAL\.agents\plugins\`):** `rtk` (hook `PreToolUse -> rtk hook antigravity`) y `pony-ultra` (`v3.4.0`).
-- **4 Servidores MCP conectados (`mcp_config.json`):** `keenable_keenable`, `parallel_parallel-search`, `pony-ultra-mcp` (9 herramientas en [`pony_mcp_server.py`](file:///D:/GOAL/scripts/pony_mcp_server.py)) y `graphify-mcp` (`D:\GOAL\graphify-out\graph.json`).
+- **Telemetría y Evaluación en la Nube (`Langfuse Pro Cloud v4.78 ClickHouse EU`):** Conectada vía [`D:\GOAL\pony_engine\langfuse_bridge.py`](file:///D:/GOAL/pony_engine/langfuse_bridge.py) (`https://cloud.langfuse.com`) con trazas deterministas UUIDv5, 5 Spans de Fase, 3 Spans de Pick, 21 Scores Pre-Partido, Scores Post-Mortem (`Brier`, `Log-Loss`, `Hit Rate`), Dataset `pony-ultra-golden-fixtures` y Prompt Management v2.
+- **Plugins locales activos (`D:\GOAL\.agents\plugins\`):** `rtk` (hook `PreToolUse -> rtk hook antigravity`) y `pony-ultra` (`v3.6.0`).
+- **4 Servidores MCP conectados (`mcp_config.json`):** `keenable_keenable`, `parallel_parallel-search`, `pony-ultra-mcp` (12 herramientas en [`pony_mcp_server.py`](file:///D:/GOAL/scripts/pony_mcp_server.py)) y `graphify-mcp` (`D:\GOAL\graphify-out\graph.json`).
 - **10 Repositorios verificados (>1.000 estrellas, de 3.949 a 319.318 ⭐) en `D:\GOAL\vendor\`**, **11 Skills físicas en `D:\GOAL\.agents\skills\`** y **6 Agentes en `D:\GOAL\.agents\agents\`**.
 
 ---
@@ -23,7 +23,7 @@ Cuando el usuario escriba el nombre de un partido en el chat (ej. `"Equipo A vs 
    - Invoca **en paralelo en el mismo turno** 3 subagentes mediante `invoke_subagent(TypeName="self", Role=..., Prompt=...)` con los roles de [`scout-context.md`](file:///D:/GOAL/.agents/agents/scout-context.md), [`tac-22-graph.md`](file:///D:/GOAL/.agents/agents/tac-22-graph.md) y [`mkt-scanner-40.md`](file:///D:/GOAL/.agents/agents/mkt-scanner-40.md), usando `keenable_keenable`, `parallel_parallel-search` y `search_web`. Cada uno devuelve un JSON compacto (`<120 líneas`, skill `caveman-compress`).
    - Aplica `deep-dive-gap`: si falta 1 dato verificable en los 5 pilares críticos (DT actual, titularidad de jugador prop, calendario 21d, árbitro, bloqueos/xG), haz máximo 1 búsqueda quirúrgica antes de simular.
 
-3. **Fases 4 y 5 (Motor Determinista v3.3 + Puente Grafo `Graphify` → Simulador 2-Fases → Selector `K2` + `RTK Compact Digest` en <0.6s):**
+3. **Fases 4 y 5 (Motor Determinista v3.6 + Puente Grafo `Graphify` → Simulador 2-Fases → Selector `K2` + `RTK Compact Digest` en <0.6s):**
    - Escribe `D:\GOAL\runs\<run_id>\input_bundle.json` (validado en tiempo real por el hook `PreToolUse` en [`hook_gate.py`](file:///D:/GOAL/scripts/hook_gate.py)) y ejecuta `pony_run_pipeline` MCP (o `python "D:\GOAL\pony_engine\cli.py" run-pipeline --run-id <run_id>`).
    - Este comando conecta extremo a extremo:
      - **Reloj Temporal → Simulación:** Impone automáticamente `max(xi_uncertainty, recommended_xi_uncertainty_floor)` en `home_params` y `away_params`.

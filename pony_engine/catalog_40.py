@@ -170,33 +170,133 @@ def asian_handicap_5_state(diff_for_target: int, line: float) -> str:
 
 
 def build_default_40_inventory_status(
-    observed_offers: Optional[List[dict]] = None,
-    verified_not_offered_categories: Optional[List[str]] = None,
+    observed_offers: Optional[Any] = None,
+    verified_not_offered_categories: Optional[Any] = None,
+    not_offered_verified_categories: Optional[Any] = None,
+    **kwargs: Any,
 ) -> List[dict]:
     """
     Builds the 40-row inventory matrix required by Sistema J3, separating:
     - offer_status (AVAILABLE, NOT_OFFERED_VERIFIED, UNKNOWN, BLOCKED)
     - access_status (VISITED, EXPANDED, INACCESSIBLE, NOT_CHECKED)
     - model_status (MODEL_READY, NO_DATA, NOT_IMPLEMENTED, UNVERIFIED_SETTLEMENT)
-    """
-    observed_by_cat: Dict[str, List[dict]] = {}
-    if observed_offers:
-        for offer in observed_offers:
-            cid = str(offer.get("category_id", "")).zfill(2)
-            observed_by_cat.setdefault(cid, []).append(offer)
 
-    verified_no_set = {
-        str(c).strip().zfill(2) for c in (verified_not_offered_categories or []) if str(c).strip()
-    }
+    Accepts both `verified_not_offered_categories` and `not_offered_verified_categories`
+    (or bundle dict directly), eliminating UNKNOWN status when categories are verified
+    as not offered by the bookmaker.
+    """
+    raw_not_offered: List[Any] = []
+
+    # If observed_offers is a bundle dict, extract offers and unoffered list
+    if isinstance(observed_offers, dict):
+        bundle_not_offered = (
+            observed_offers.get("not_offered_verified_categories")
+            or observed_offers.get("verified_not_offered_categories")
+            or observed_offers.get("not_offered_categories")
+        )
+        if bundle_not_offered:
+            if isinstance(bundle_not_offered, (list, tuple, set)):
+                raw_not_offered.extend(bundle_not_offered)
+            else:
+                raw_not_offered.append(bundle_not_offered)
+        actual_offers = observed_offers.get("offers", [])
+    elif isinstance(observed_offers, (list, tuple)):
+        actual_offers = list(observed_offers)
+    else:
+        actual_offers = []
+
+    # Collect unoffered categories from all possible parameter sources
+    for source in (verified_not_offered_categories, not_offered_verified_categories, kwargs.get("not_offered_categories")):
+        if source is None:
+            continue
+        if isinstance(source, str):
+            if "," in source:
+                raw_not_offered.extend(s.strip() for s in source.split(","))
+            else:
+                raw_not_offered.append(source.strip())
+        elif isinstance(source, (list, tuple, set)):
+            raw_not_offered.extend(source)
+        else:
+            raw_not_offered.append(source)
+
+    # Normalize unoffered category IDs/keys into canonical 2-digit category_ids
+    verified_no_set: set = set()
+    auto_all_unoffered = False
+    for item in raw_not_offered:
+        if isinstance(item, dict):
+            c_val = str(item.get("category_id") or item.get("key") or item.get("category", "")).strip()
+        else:
+            c_val = str(item).strip()
+        if not c_val:
+            continue
+        c_upper = c_val.upper()
+        if c_upper in ("ALL_OTHER", "ALL_REMAINING", "AUTO", "*", "TRUE"):
+            auto_all_unoffered = True
+            continue
+        c_lower = c_val.lower()
+        if c_lower in CATALOG_BY_KEY:
+            verified_no_set.add(CATALOG_BY_KEY[c_lower].category_id)
+        elif c_val in CATALOG_BY_ID:
+            verified_no_set.add(c_val)
+        else:
+            try:
+                num = int(c_val)
+                cid = f"{num:02d}"
+                if cid in CATALOG_BY_ID:
+                    verified_no_set.add(cid)
+            except ValueError:
+                cid = c_val.zfill(2)
+                if cid in CATALOG_BY_ID:
+                    verified_no_set.add(cid)
+
+    # Map observed offers by resolved category_id
+    observed_by_cat: Dict[str, List[dict]] = {}
+    for offer in actual_offers:
+        if not isinstance(offer, dict):
+            continue
+        cid_raw = offer.get("category_id")
+        cid = ""
+        if cid_raw is not None and str(cid_raw).strip():
+            c_str = str(cid_raw).strip()
+            if c_str in CATALOG_BY_ID:
+                cid = c_str
+            else:
+                try:
+                    cid = f"{int(c_str):02d}"
+                except ValueError:
+                    if c_str.lower() in CATALOG_BY_KEY:
+                        cid = CATALOG_BY_KEY[c_str.lower()].category_id
+                    else:
+                        cid = c_str.zfill(2)
+        elif offer.get("key"):
+            k_str = str(offer.get("key")).strip().lower()
+            if k_str in CATALOG_BY_KEY:
+                cid = CATALOG_BY_KEY[k_str].category_id
+
+        if cid:
+            observed_by_cat.setdefault(cid, []).append(offer)
 
     rows = []
     for spec in CANONICAL_40_MARKETS:
         cat_offers = observed_by_cat.get(spec.category_id, [])
         avail_offers = [
-            o for o in cat_offers if str(o.get("offer_status", "AVAILABLE")).upper() == "AVAILABLE"
+            o for o in cat_offers
+            if str(o.get("offer_status", "AVAILABLE")).strip().upper() == "AVAILABLE"
         ]
+        has_explicit_not_offered = bool(cat_offers) and any(
+            str(o.get("offer_status", "")).strip().upper() in ("NOT_OFFERED_VERIFIED", "NOT_OFFERED", "UNAVAILABLE")
+            for o in cat_offers
+        )
         all_not_offered = bool(cat_offers) and all(
-            str(o.get("offer_status", "")).upper() == "NOT_OFFERED_VERIFIED" for o in cat_offers
+            str(o.get("offer_status", "")).strip().upper() in ("NOT_OFFERED_VERIFIED", "NOT_OFFERED", "UNAVAILABLE")
+            for o in cat_offers
+        )
+
+        is_verified_not_offered = (
+            spec.category_id in verified_no_set
+            or spec.key in verified_no_set
+            or all_not_offered
+            or (not avail_offers and (has_explicit_not_offered or auto_all_unoffered))
         )
 
         if avail_offers:
@@ -204,7 +304,7 @@ def build_default_40_inventory_status(
             access_status = avail_offers[0].get("access_status", "EXPANDED")
             model_status = avail_offers[0].get("model_status", "MODEL_READY")
             lines_count = len(avail_offers)
-        elif spec.category_id in verified_no_set or all_not_offered:
+        elif is_verified_not_offered:
             offer_status = "NOT_OFFERED_VERIFIED"
             access_status = cat_offers[0].get("access_status", "VISITED") if cat_offers else "VISITED"
             model_status = cat_offers[0].get("model_status", "MODEL_READY") if cat_offers else "MODEL_READY"
