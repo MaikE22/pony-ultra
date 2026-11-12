@@ -1,4 +1,29 @@
+# Secrets & local environment
 .env
+.env.*
+!.env.example
+
+# Python bytecode & caches
 __pycache__/
-*.pyc
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local SQLite transient files, backups & offline telemetry outbox
 memory/langfuse_outbox.jsonl
+memory/*.backup*.sqlite
+memory/*.sqlite-wal
+memory/*.sqlite-shm
+memory/*.db-journal
+
+# Per-match runtime output folders & scratch logs
+runs/
+*.log
+scratch/
+tmp/
+.DS_Store
+Thumbs.db

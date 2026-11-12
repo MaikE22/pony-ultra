@@ -35,7 +35,7 @@ try:
 except Exception:
     ENGINE_VERSION = "3.6.1"
 
-BASE_DIR = Path(r"D:\GOAL")
+BASE_DIR = Path(__file__).resolve().parent.parent
 ENV_PATH = BASE_DIR / ".env"
 OUTBOX_PATH = BASE_DIR / "memory" / "langfuse_outbox.jsonl"
 PONY_NAMESPACE = uuid.uuid5(uuid.NAMESPACE_DNS, "pony.ultra.goal.v34")

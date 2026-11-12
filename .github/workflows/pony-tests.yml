@@ -1,0 +1,39 @@
+name: PONY-ULTRA Deterministic Tests
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+  workflow_dispatch:
+
+jobs:
+  unittest:
+    name: Python 3.13 Suite (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Verify no secrets tracked in git index
+        shell: bash
+        run: |
+          if git ls-files | grep -E '(^|/)\.env(\.|$)' | grep -v '\.env\.example$'; then
+            echo "ERROR: .env file is tracked in git index!"
+            exit 1
+          fi
+
+      - name: Run full deterministic unittest suite (42+ tests)
+        env:
+          PYTHONUTF8: "1"
+        run: python -m unittest discover -s tests -v

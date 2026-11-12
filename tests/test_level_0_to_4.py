@@ -14,7 +14,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-BASE_DIR = Path(r"D:\GOAL")
+BASE_DIR = Path(__file__).resolve().parent.parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
@@ -438,7 +438,7 @@ class TestPonyUltraEngineV31(unittest.TestCase):
         self.assertLess(away.expected_goals, 1.95)
 
     def test_level_11_vendor_only_high_star_repos(self) -> None:
-        vendor_dir = Path(r"D:\GOAL\vendor")
+        vendor_dir = BASE_DIR / "vendor"
         allowed_1000plus = {
             "Agent-Reach",
             "caveman",

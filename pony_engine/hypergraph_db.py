@@ -25,7 +25,7 @@ def _slugify_ascii(text: str) -> str:
     norm = unicodedata.normalize("NFKD", str(text).strip().lower()).encode("ascii", "ignore").decode("ascii")
     return re.sub(r"[^a-z0-9]+", "_", norm).strip("_")
 
-DEFAULT_DB_PATH = Path(r"D:\GOAL\memory\pony_hypergraph.sqlite")
+DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "memory" / "pony_hypergraph.sqlite"
 
 VALID_EPISTEMIC_STATUS = ("EXTRACTED", "INFERRED", "AMBIGUOUS", "NO_DISPONIBLE", "CALCULATED")
 EPISTEMIC_FACTOR: Dict[str, float] = {
