@@ -24,6 +24,8 @@ from pony_engine.selector_k import (
     _norm_player_name,
     evaluate_universal_eligibility,
     generate_comparisons_and_select_top3,
+    is_individual_player_market,
+    is_collective_match_market,
 )
 from pony_engine.simulator_ft90 import (
     TeamParams,
@@ -353,6 +355,419 @@ class TestEngineV36(unittest.TestCase):
         sel_res = generate_comparisons_and_select_top3(eligible, min_robustness_threshold=0.45)
         selected_keys = [p["selection_key"] for p in sel_res["selected_picks"]]
         self.assertLessEqual(len(selected_keys), 1)
+
+    def test_portfolio_diversity_collective_markets_guaranteed(self) -> None:
+        """
+        Verify portfolio diversity architecture:
+        When multiple high-volume player props and multiple collective match markets are available,
+        Top 3 must NEVER be monopolized by player props. It must contain at most 1 individual player prop
+        and at least 2 collective tactical match markets (e.g., corners, goals, team shots, cards).
+        """
+        home = TeamParams(
+            name="Real Madrid",
+            expected_goals=2.30,
+            expected_xg=2.25,
+            expected_shots=17.0,
+            expected_corners=6.8,
+            player_profiles=[
+                {"player": "Vinicius Junior", "share": 0.35, "sot_rate": 0.40, "starter_confirmed": True},
+                {"player": "Kylian Mbappe", "share": 0.40, "sot_rate": 0.45, "starter_confirmed": True},
+                {"player": "Jude Bellingham", "share": 0.20, "sot_rate": 0.35, "starter_confirmed": True},
+            ],
+        )
+        away = TeamParams(
+            name="Barcelona",
+            expected_goals=1.90,
+            expected_xg=1.85,
+            expected_shots=15.0,
+            expected_corners=5.5,
+            player_profiles=[
+                {"player": "Robert Lewandowski", "share": 0.40, "sot_rate": 0.45, "starter_confirmed": True},
+                {"player": "Lamine Yamal", "share": 0.30, "sot_rate": 0.35, "starter_confirmed": True},
+            ],
+        )
+
+        sim = simulate_fixture_ft90(home, away, n_sims=1500, seed=42)
+
+        offers = [
+            # 4 High-volume player props
+            {
+                "selection_key": "sh_vini_over_1.5",
+                "category_id": "17",
+                "direction": "over",
+                "line": 1.5,
+                "target": "Vinicius Junior",
+                "player_name": "Vinicius Junior",
+                "odds_decimal": 1.45,
+                "settlement_period": "FT_90",
+                "tactical_support_score": 0.95,
+                "dnp_rule_verified": True,
+            },
+            {
+                "selection_key": "sh_mbappe_over_1.5",
+                "category_id": "17",
+                "direction": "over",
+                "line": 1.5,
+                "target": "Kylian Mbappe",
+                "player_name": "Kylian Mbappe",
+                "odds_decimal": 1.42,
+                "settlement_period": "FT_90",
+                "tactical_support_score": 0.96,
+                "dnp_rule_verified": True,
+            },
+            {
+                "selection_key": "sh_lewa_over_1.5",
+                "category_id": "17",
+                "direction": "over",
+                "line": 1.5,
+                "target": "Robert Lewandowski",
+                "player_name": "Robert Lewandowski",
+                "odds_decimal": 1.48,
+                "settlement_period": "FT_90",
+                "tactical_support_score": 0.94,
+                "dnp_rule_verified": True,
+            },
+            {
+                "selection_key": "sh_yamal_over_1.5",
+                "category_id": "17",
+                "direction": "over",
+                "line": 1.5,
+                "target": "Lamine Yamal",
+                "player_name": "Lamine Yamal",
+                "odds_decimal": 1.52,
+                "settlement_period": "FT_90",
+                "tactical_support_score": 0.92,
+                "dnp_rule_verified": True,
+            },
+            # 4 Collective match / team markets
+            {
+                "selection_key": "c_total_over_8.5",
+                "category_id": "07",
+                "direction": "over",
+                "line": 8.5,
+                "target": "match",
+                "odds_decimal": 1.55,
+                "settlement_period": "FT_90",
+                "tactical_support_score": 0.93,
+            },
+            {
+                "selection_key": "g_total_over_2.5",
+                "category_id": "05",
+                "direction": "over",
+                "line": 2.5,
+                "target": "match",
+                "odds_decimal": 1.50,
+                "settlement_period": "FT_90",
+                "tactical_support_score": 0.91,
+            },
+            {
+                "selection_key": "sh_total_over_24.5",
+                "category_id": "13",
+                "direction": "over",
+                "line": 24.5,
+                "target": "match",
+                "odds_decimal": 1.62,
+                "settlement_period": "FT_90",
+                "tactical_support_score": 0.89,
+            },
+            {
+                "selection_key": "cards_total_over_3.5",
+                "category_id": "09",
+                "direction": "over",
+                "line": 3.5,
+                "target": "match",
+                "odds_decimal": 1.58,
+                "settlement_period": "FT_90",
+                "tactical_support_score": 0.88,
+            },
+        ]
+
+        eval_map = {o["selection_key"]: evaluate_offer_on_simulations(o, sim, home, away) for o in offers}
+        eligible, _ = evaluate_universal_eligibility(offers, eval_map, {})
+        sel_res = generate_comparisons_and_select_top3(eligible, min_robustness_threshold=0.50)
+
+        selected = sel_res["selected_picks"]
+        self.assertEqual(len(selected), 3, "Top 3 must be complete")
+
+        # Classify selected picks
+        player_picks = [p for p in selected if is_individual_player_market(p)]
+        collective_picks = [p for p in selected if is_collective_match_market(p)]
+
+        self.assertLessEqual(
+            len(player_picks),
+            1,
+            f"Portfolio balance violation: more than 1 player prop selected in Top 3: {[p['selection_key'] for p in player_picks]}",
+        )
+        self.assertGreaterEqual(
+            len(collective_picks),
+            2,
+            f"Portfolio balance violation: fewer than 2 collective markets selected in Top 3: {[p['selection_key'] for p in collective_picks]}",
+        )
+
+        # Check rejection reasons record the portfolio balance limit
+        reasons = sel_res["coverage_certificate"]["razones_y_limites"]
+        portfolio_balance_reason_found = any("balance de portafolio" in r for r in reasons)
+        self.assertTrue(
+            portfolio_balance_reason_found,
+            f"Expected portfolio balance rejection reason on excess player props, found: {reasons}",
+        )
+
+    def test_portfolio_balance_max_player_props_zero(self) -> None:
+        """
+        Verify that passing max_player_props=0 strictly prohibits any player prop from entering Top 3,
+        guaranteeing that 100% of selected picks come from collective tactical match markets.
+        """
+        home = TeamParams(
+            name="Liverpool",
+            expected_goals=2.10,
+            expected_xg=2.05,
+            expected_shots=16.0,
+            expected_corners=6.5,
+            player_profiles=[
+                {"player": "Mohamed Salah", "share": 0.40, "sot_rate": 0.45, "starter_confirmed": True},
+            ],
+        )
+        away = TeamParams(
+            name="Man City",
+            expected_goals=2.00,
+            expected_xg=1.95,
+            expected_shots=15.0,
+            expected_corners=6.0,
+            player_profiles=[
+                {"player": "Erling Haaland", "share": 0.45, "sot_rate": 0.50, "starter_confirmed": True},
+            ],
+        )
+        sim = simulate_fixture_ft90(home, away, n_sims=1500, seed=42)
+
+        offers = [
+            # High-volume player props
+            {
+                "selection_key": "sh_salah_over_1.5",
+                "category_id": "17",
+                "direction": "over",
+                "line": 1.5,
+                "target": "Mohamed Salah",
+                "player_name": "Mohamed Salah",
+                "odds_decimal": 1.40,
+                "settlement_period": "FT_90",
+                "tactical_support_score": 0.95,
+                "dnp_rule_verified": True,
+            },
+            {
+                "selection_key": "sh_haaland_over_1.5",
+                "category_id": "17",
+                "direction": "over",
+                "line": 1.5,
+                "target": "Erling Haaland",
+                "player_name": "Erling Haaland",
+                "odds_decimal": 1.38,
+                "settlement_period": "FT_90",
+                "tactical_support_score": 0.96,
+                "dnp_rule_verified": True,
+            },
+            # Collective match markets
+            {
+                "selection_key": "c_total_over_8.5",
+                "category_id": "07",
+                "direction": "over",
+                "line": 8.5,
+                "target": "match",
+                "odds_decimal": 1.55,
+                "settlement_period": "FT_90",
+                "tactical_support_score": 0.92,
+            },
+            {
+                "selection_key": "g_total_over_2.5",
+                "category_id": "05",
+                "direction": "over",
+                "line": 2.5,
+                "target": "match",
+                "odds_decimal": 1.52,
+                "settlement_period": "FT_90",
+                "tactical_support_score": 0.91,
+            },
+            {
+                "selection_key": "cards_total_over_3.5",
+                "category_id": "09",
+                "direction": "over",
+                "line": 3.5,
+                "target": "match",
+                "odds_decimal": 1.60,
+                "settlement_period": "FT_90",
+                "tactical_support_score": 0.89,
+            },
+        ]
+        eval_map = {o["selection_key"]: evaluate_offer_on_simulations(o, sim, home, away) for o in offers}
+        eligible, _ = evaluate_universal_eligibility(offers, eval_map, {})
+        sel_res = generate_comparisons_and_select_top3(
+            eligible, min_robustness_threshold=0.50, max_player_props=0, min_collective_props=3
+        )
+
+        selected = sel_res["selected_picks"]
+        self.assertEqual(len(selected), 3, "Top 3 must be complete")
+        for pick in selected:
+            self.assertFalse(
+                is_individual_player_market(pick),
+                f"Violation: player prop {pick['selection_key']} was selected when max_player_props=0",
+            )
+            self.assertTrue(is_collective_match_market(pick))
+
+    def test_portfolio_fallback_prevents_partial_starvation(self) -> None:
+        """
+        Verify that when a fixture offers multiple alternative lines of a single collective market
+        (which become mutually redundant) alongside independent player props, the system never gets
+        stuck at PARTIAL_2_PICKS. It must execute the contingency backfill to deliver a COMPLETE_TOP_3.
+        """
+        home = TeamParams(
+            name="Team A",
+            expected_goals=1.5,
+            expected_xg=1.5,
+            expected_shots=14.0,
+            expected_corners=5.5,
+            player_profiles=[
+                {"player": "Player Alpha", "share": 0.45, "sot_rate": 0.45, "starter_confirmed": True},
+                {"player": "Player Beta", "share": 0.35, "sot_rate": 0.40, "starter_confirmed": True},
+            ],
+        )
+        away = TeamParams(
+            name="Team B",
+            expected_goals=1.4,
+            expected_xg=1.4,
+            expected_shots=13.0,
+            expected_corners=5.0,
+            player_profiles=[
+                {"player": "Player Gamma", "share": 0.40, "sot_rate": 0.45, "starter_confirmed": True},
+            ],
+        )
+        sim = simulate_fixture_ft90(home, away, n_sims=1500, seed=42)
+
+        offers = [
+            # 1 family of collective markets: 3 alternative lines of Total Corners (mutually redundant lines)
+            {
+                "selection_key": "c_total_over_8.5",
+                "category_id": "07",
+                "direction": "over",
+                "line": 8.5,
+                "target": "match",
+                "odds_decimal": 1.60,
+                "settlement_period": "FT_90",
+                "tactical_support_score": 0.90,
+            },
+            {
+                "selection_key": "c_total_over_9.5",
+                "category_id": "07",
+                "direction": "over",
+                "line": 9.5,
+                "target": "match",
+                "odds_decimal": 1.95,
+                "settlement_period": "FT_90",
+                "tactical_support_score": 0.85,
+            },
+            {
+                "selection_key": "c_total_over_10.5",
+                "category_id": "07",
+                "direction": "over",
+                "line": 10.5,
+                "target": "match",
+                "odds_decimal": 2.40,
+                "settlement_period": "FT_90",
+                "tactical_support_score": 0.80,
+            },
+            # 3 distinct, independent player props
+            {
+                "selection_key": "sh_player1_over_1.5",
+                "category_id": "17",
+                "direction": "over",
+                "line": 1.5,
+                "target": "Player Alpha",
+                "player_name": "Player Alpha",
+                "odds_decimal": 1.50,
+                "settlement_period": "FT_90",
+                "tactical_support_score": 0.92,
+                "dnp_rule_verified": True,
+            },
+            {
+                "selection_key": "sh_player2_over_1.5",
+                "category_id": "17",
+                "direction": "over",
+                "line": 1.5,
+                "target": "Player Beta",
+                "player_name": "Player Beta",
+                "odds_decimal": 1.55,
+                "settlement_period": "FT_90",
+                "tactical_support_score": 0.91,
+                "dnp_rule_verified": True,
+            },
+            {
+                "selection_key": "sh_player3_over_1.5",
+                "category_id": "17",
+                "direction": "over",
+                "line": 1.5,
+                "target": "Player Gamma",
+                "player_name": "Player Gamma",
+                "odds_decimal": 1.58,
+                "settlement_period": "FT_90",
+                "tactical_support_score": 0.89,
+                "dnp_rule_verified": True,
+            },
+        ]
+        eval_map = {o["selection_key"]: evaluate_offer_on_simulations(o, sim, home, away) for o in offers}
+        eligible, _ = evaluate_universal_eligibility(offers, eval_map, {})
+        sel_res = generate_comparisons_and_select_top3(eligible, min_robustness_threshold=0.45)
+
+        self.assertEqual(sel_res["status"], "COMPLETE_TOP_3", f"Expected complete Top 3 but got {sel_res['status']}")
+        self.assertEqual(len(sel_res["selected_picks"]), 3)
+
+        # Corners Over 8.5 must be selected
+        sel_keys = [p["selection_key"] for p in sel_res["selected_picks"]]
+        self.assertIn("c_total_over_8.5", sel_keys)
+        # Exactly 1 collective pick and 2 player picks (backfilled gracefully)
+        player_picks = [p for p in sel_res["selected_picks"] if is_individual_player_market(p)]
+        self.assertEqual(len(player_picks), 2)
+
+    def test_family_and_collective_pareto_optimality(self) -> None:
+        """
+        Verify multi-category stratified Pareto dominance:
+        Collective match markets (corners, totals, cards) are marked is_family_pareto_optimal
+        and is_collective_pareto_optimal, guaranteeing all offering categories compete on the Pareto frontier.
+        """
+        home = TeamParams(name="Home", expected_goals=2.0, expected_xg=1.9, expected_shots=15.0, expected_corners=6.0)
+        away = TeamParams(name="Away", expected_goals=1.2, expected_xg=1.2, expected_shots=10.0, expected_corners=4.0)
+        sim = simulate_fixture_ft90(home, away, n_sims=1500, seed=42)
+
+        offers = [
+            {"selection_key": "sh_player_a", "category_id": "17", "direction": "over", "line": 1.5, "target": "Player A", "player_name": "Player A", "odds_decimal": 1.45, "settlement_period": "FT_90", "tactical_support_score": 0.95, "dnp_rule_verified": True},
+            {"selection_key": "c_total_o8.5", "category_id": "07", "direction": "over", "line": 8.5, "target": "match", "odds_decimal": 1.60, "settlement_period": "FT_90", "tactical_support_score": 0.91},
+            {"selection_key": "g_total_o2.5", "category_id": "05", "direction": "over", "line": 2.5, "target": "match", "odds_decimal": 1.65, "settlement_period": "FT_90", "tactical_support_score": 0.90},
+            {"selection_key": "cards_total_o3.5", "category_id": "09", "direction": "over", "line": 3.5, "target": "match", "odds_decimal": 1.70, "settlement_period": "FT_90", "tactical_support_score": 0.88},
+        ]
+        eval_map = {o["selection_key"]: evaluate_offer_on_simulations(o, sim, home, away) for o in offers}
+        eligible, _ = evaluate_universal_eligibility(offers, eval_map, {})
+        sel_res = generate_comparisons_and_select_top3(eligible, min_robustness_threshold=0.45)
+
+        cert = sel_res["coverage_certificate"]
+        self.assertIn("family_pareto_optimal_count", cert)
+        self.assertIn("collective_pareto_optimal_count", cert)
+        self.assertGreaterEqual(cert["family_pareto_optimal_count"], 3)
+        self.assertGreaterEqual(cert["collective_pareto_optimal_count"], 1)
+
+    def test_is_individual_player_market_edge_cases(self) -> None:
+        """
+        Verify robust classification of individual player vs collective markets.
+        """
+        # Cat 17 & 24 always player props
+        self.assertTrue(is_individual_player_market({"category_id": "17", "target": "Vinicius"}))
+        self.assertTrue(is_individual_player_market({"category_id": "24", "target": "Mbappe"}))
+        # Cat 25 with player name is player prop; with team/match is collective
+        self.assertTrue(is_individual_player_market({"category_id": "25", "player_name": "Gianluigi Donnarumma", "target": "home"}))
+        self.assertFalse(is_individual_player_market({"category_id": "25", "player_name": "", "target": "home"}))
+        self.assertFalse(is_individual_player_market({"category_id": "25", "target": "match"}))
+        # Cat 07 & 05 are collective
+        self.assertFalse(is_individual_player_market({"category_id": "07", "target": "match"}))
+        self.assertFalse(is_individual_player_market({"category_id": "05", "target": "match"}))
+        self.assertTrue(is_collective_match_market({"category_id": "07", "target": "match"}))
+        # Custom category with player_name is detected as individual player prop
+        self.assertTrue(is_individual_player_market({"category_id": "26", "player_name": "Casemiro", "target": "Casemiro"}))
 
     def test_skellam_cross_check_math(self) -> None:
         """

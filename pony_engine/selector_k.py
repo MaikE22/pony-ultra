@@ -25,6 +25,41 @@ def _norm_player_name(name: str) -> str:
     return re.sub(r"\s+", " ", clean).strip()
 
 
+def is_individual_player_market(c: Dict[str, Any]) -> bool:
+    """
+    Returns True if candidate corresponds to an individual player prop
+    (e.g., Cat 17 remates_jugador, Cat 24 tiros_arco_jugador, individual goalkeeper in Cat 25,
+    or any prop with a specific player_name).
+    """
+    cat = str(c.get("category_id", "")).zfill(2)
+    spec = CATALOG_BY_ID.get(cat)
+    fam = c.get("canonical_family", "")
+    target = str(c.get("target", "")).strip().lower()
+    pname = str(c.get("player_name", "")).strip().lower()
+
+    if cat in ("17", "24") or fam in ("shots_player", "sot_player"):
+        return True
+    if pname and pname not in ("none", "null", "undefined", "match", "total", "home", "away", "local", "visitante", ""):
+        return True
+    if cat == "25":
+        if pname or (target and target not in ("match", "total", "home", "away", "local", "visitante", "")):
+            return True
+        return False
+    if spec and spec.is_player_market:
+        if target and target in ("match", "total", "home", "away", "local", "visitante"):
+            return False
+        return True
+    return False
+
+
+def is_collective_match_market(c: Dict[str, Any]) -> bool:
+    """
+    Returns True if candidate corresponds to a collective tactical match or team market
+    (e.g. 1X2, double chance, total goals, corners, cards, team shots, fouls, etc.).
+    """
+    return not is_individual_player_market(c)
+
+
 def _extract_raw_pareto_axes(c: Dict[str, Any]) -> Tuple[float, float, float, float]:
     return (
         float(c["ci_95_low"]),
@@ -54,11 +89,14 @@ def _pareto_dominates(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
 
 def compute_pareto_frontier(candidates: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """
-    Inspired by coin-or/frontier & NSGA-II non-dominated sorting:
+    Inspired by coin-or/frontier, NSGA-II non-dominated sorting & Multi-Category Stratified Pareto:
     1. Z-normalizes the 4 structural axes across the candidate pool for scale-invariant comparisons.
-    2. Tags each candidate with `is_pareto_optimal`, `dominated_by_count`, `dominates_count`,
-       `pareto_layer` (1 = Pareto frontier, 2 = second non-dominated front, ...),
-       and `pareto_dominance_depth` in [0, 1].
+    2. Computes Global Pareto Dominance (tags `is_pareto_optimal`, `dominated_by_count`, `dominates_count`, `pareto_layer`).
+    3. Computes Stratified Family Pareto Dominance (`is_family_pareto_optimal`) across canonical families,
+       ensuring that collective markets (corners, outcome, goals, cards, team shots, fouls) have genuine
+       Pareto standing in their tactical niches.
+    4. Computes Collective Pareto Dominance (`is_collective_pareto_optimal`) among all collective/match markets.
+    5. Calculates blended `pareto_dominance_depth` in [0, 1] incorporating global, family, and collective depth.
     """
     n = len(candidates)
     if n == 0:
@@ -73,6 +111,7 @@ def compute_pareto_frontier(candidates: List[Dict[str, Any]]) -> List[Dict[str, 
     for i, c in enumerate(candidates):
         c["_norm_pareto_axes"] = tuple((raw_axes[i][k] - means[k]) / stds[k] for k in range(4))
 
+    # 1. Global Pareto Dominance
     dominated_by_sets: List[set] = [set() for _ in range(n)]
     dominates_sets: List[set] = [set() for _ in range(n)]
     for i in range(n):
@@ -99,6 +138,27 @@ def compute_pareto_frontier(candidates: List[Dict[str, Any]]) -> List[Dict[str, 
             current_dom[i] -= front
         layer += 1
 
+    # 2. Stratified Family Pareto Dominance
+    fam_map: Dict[str, List[int]] = {}
+    for i, c in enumerate(candidates):
+        fam = c.get("canonical_family", "other")
+        fam_map.setdefault(fam, []).append(i)
+
+    fam_dom_by = [0] * n
+    for fam, indices in fam_map.items():
+        for idx_i in indices:
+            for idx_j in indices:
+                if idx_i != idx_j and _pareto_dominates(candidates[idx_j], candidates[idx_i]):
+                    fam_dom_by[idx_i] += 1
+
+    # 3. Collective Match Pareto Dominance
+    coll_indices = [i for i, c in enumerate(candidates) if is_collective_match_market(c)]
+    coll_dom_by = [0] * n
+    for idx_i in coll_indices:
+        for idx_j in coll_indices:
+            if idx_i != idx_j and _pareto_dominates(candidates[idx_j], candidates[idx_i]):
+                coll_dom_by[idx_i] += 1
+
     max_layer = max(layers.values()) if layers else 1
     for i, c in enumerate(candidates):
         dom_by = len(dominated_by_sets[i])
@@ -107,11 +167,29 @@ def compute_pareto_frontier(candidates: List[Dict[str, Any]]) -> List[Dict[str, 
         dom_ratio = 1.0 - (dom_by / max(1, n - 1))
         win_ratio = dom_cnt / max(1, n - 1)
         layer_score = 1.0 - ((p_layer - 1) / max(1, max_layer))
+
+        fam = c.get("canonical_family", "other")
+        fam_size = len(fam_map.get(fam, []))
+        fam_dom_ratio = 1.0 - (fam_dom_by[i] / max(1, fam_size - 1)) if fam_size > 1 else 1.0
+        is_fam_opt = fam_dom_by[i] == 0
+
+        is_coll = is_collective_match_market(c)
+        coll_size = len(coll_indices)
+        coll_dom_ratio = 1.0 - (coll_dom_by[i] / max(1, coll_size - 1)) if (is_coll and coll_size > 1) else (1.0 if is_coll else 0.0)
+        is_coll_opt = is_coll and (coll_dom_by[i] == 0)
+
+        # Blended depth recognizes tactical family and collective non-domination
+        depth = 0.40 * dom_ratio + 0.25 * fam_dom_ratio + 0.20 * layer_score + 0.15 * win_ratio
+        if is_fam_opt or is_coll_opt:
+            depth = max(depth, 0.50 * fam_dom_ratio + 0.30 * coll_dom_ratio + 0.20 * layer_score)
+
         c["dominated_by_count"] = dom_by
         c["dominates_count"] = dom_cnt
         c["pareto_layer"] = p_layer
         c["is_pareto_optimal"] = dom_by == 0
-        c["pareto_dominance_depth"] = round(0.50 * dom_ratio + 0.30 * layer_score + 0.20 * win_ratio, 4)
+        c["is_family_pareto_optimal"] = is_fam_opt
+        c["is_collective_pareto_optimal"] = is_coll_opt
+        c["pareto_dominance_depth"] = round(depth, 4)
         c.pop("_norm_pareto_axes", None)
     return candidates
 
@@ -542,14 +620,18 @@ def generate_comparisons_and_select_top3(
     max_correlation_lift: float = 1.35,
     max_phi_same_family: float = 0.42,
     max_phi_coupled_volume: float = 0.45,
+    max_player_props: int = 1,
+    min_collective_props: int = 2,
 ) -> Dict[str, Any]:
     """
-    Sistema K2–K7 v3.4+:
+    Sistema K2–K7 v3.6.1+:
     1. Cribado de Dominancia de Pareto 4D z-normalizado sobre el 100% de las elegibles (coin-or/frontier).
-    2. Torneo Par-a-Par Bradley-Terry MLE multi-criterio sobre toda la frontera competitiva (fried-catfish).
-    3. Selección de Pick 1, Pick 2, Pick 3 con filtro anti-trampa (Más/Menos mismo sujeto canónico) y
-       control de colinealidad dual: Lift <= max_correlation_lift Y Pearson-Bernoulli |phi| <= max_phi.
-    4. Cálculo O(1) por POPCNT de Matriz Conjunta P(A ^ B), Riesgo Conjunto 3-Vías P(1 ^ 2 ^ 3),
+    2. Estratificación y niching multi-categoría para garantizar representación genuina de mercados
+       colectivos (córners, tarjetas, remates de equipo, goles, 1X2) junto a los mejores props de jugador.
+    3. Torneo Par-a-Par Bradley-Terry MLE multi-criterio sobre la frontera competitiva diversa (fried-catfish).
+    4. Selección de Top 3 con Balance Estructural de Portafolio (máximo 1 prop individual y mínimo 2 mercados
+       colectivos del partido cuando hay oferta disponible), filtro anti-trampa, y control dual de colinealidad.
+    5. Cálculo O(1) por POPCNT de Matriz Conjunta P(A ^ B), Riesgo Conjunto 3-Vías P(1 ^ 2 ^ 3),
        Entropía de Portafolio y Certificado de Cobertura K2.
     """
     total_eligibles = len(eligible_candidates)
@@ -592,15 +674,82 @@ def generate_comparisons_and_select_top3(
         reverse=True,
     )
 
-    third_score = sorted_all[min(2, len(sorted_all) - 1)]["universal_robustness_score"]
-    challenger_margin = 0.08
-    potential_top3 = [
-        c
-        for c in sorted_all
-        if c.get("is_pareto_optimal") or c["universal_robustness_score"] >= (third_score - challenger_margin)
-    ]
-    if len(potential_top3) < min(8, len(sorted_all)):
-        potential_top3 = sorted_all[: min(8, len(sorted_all))]
+    # Multi-Category Stratified Niching for Tournament Pool:
+    # Guarantees that collective markets (corners, cards, team shots, goals, 1X2)
+    # have genuine representation alongside top player props in the Bradley-Terry tournament.
+    selected_pool_keys = set()
+    potential_top3: List[Dict[str, Any]] = []
+
+    def _add_to_pool(cand: Dict[str, Any]) -> bool:
+        key = cand["selection_key"]
+        if key not in selected_pool_keys:
+            selected_pool_keys.add(key)
+            potential_top3.append(cand)
+            return True
+        return False
+
+    max_player_pool = 0 if max_player_props == 0 else max(2, min(4, max_player_props * 2 + 1))
+    player_pool_count = 0
+
+    # 1. Include non-dominated candidates: global Pareto optimal and collective Pareto optimal
+    for c in sorted_all:
+        if c.get("is_pareto_optimal") or c.get("is_collective_pareto_optimal"):
+            is_p = is_individual_player_market(c)
+            if is_p:
+                if player_pool_count < max_player_pool:
+                    if _add_to_pool(c):
+                        player_pool_count += 1
+            else:
+                _add_to_pool(c)
+
+    # 2. Include the best candidate from each distinct canonical family meeting robustness threshold
+    family_candidates: Dict[str, List[Dict[str, Any]]] = {}
+    for c in sorted_all:
+        if c["universal_robustness_score"] >= min_robustness_threshold and c.get("frustration_penalty", 0.0) < 0.40:
+            fam = c.get("canonical_family", "other")
+            family_candidates.setdefault(fam, []).append(c)
+
+    for fam, f_cands in family_candidates.items():
+        best_in_family = max(
+            f_cands,
+            key=lambda x: (
+                1 if x.get("is_family_pareto_optimal") else 0,
+                x.get("pareto_dominance_depth", 0.0),
+                x["universal_robustness_score"],
+                x["ci_95_low"],
+            ),
+        )
+        is_p = is_individual_player_market(best_in_family)
+        if is_p:
+            if player_pool_count < max_player_pool:
+                if _add_to_pool(best_in_family):
+                    player_pool_count += 1
+        else:
+            _add_to_pool(best_in_family)
+
+    # 3. Add top global scorers up to pool target (14)
+    for c in sorted_all:
+        if len(potential_top3) >= 14:
+            break
+        if c["universal_robustness_score"] < min_robustness_threshold or c.get("frustration_penalty", 0.0) >= 0.40:
+            continue
+        is_player = is_individual_player_market(c)
+        if is_player and player_pool_count >= max_player_pool:
+            continue
+        if _add_to_pool(c):
+            if is_player:
+                player_pool_count += 1
+
+    # Ensure frontier contains at least min(8, len(sorted_all))
+    for c in sorted_all:
+        if len(potential_top3) >= min(8, len(sorted_all)):
+            break
+        is_player = is_individual_player_market(c)
+        if is_player and max_player_props == 0:
+            continue
+        if _add_to_pool(c):
+            if is_player:
+                player_pool_count += 1
 
     # Step 2: Fit Bradley-Terry MLE Tournament over potential_top3 (fried-catfish / deliberative-calibration)
     bt_ratings, consistency_ratio = fit_bradley_terry_mle(potential_top3)
@@ -629,13 +778,29 @@ def generate_comparisons_and_select_top3(
             bt_b = b["bradley_terry_rating"]
             diff_score = a["universal_robustness_score"] - b["universal_robustness_score"]
 
-            if abs(bt_a - bt_b) < 1e-6 and abs(diff_score) < 1e-4:
-                pref = "UNRESOLVED"
-                unresolved_count += 1
-            elif bt_a >= bt_b:
-                pref = a["selection_key"]
+            if abs(bt_a - bt_b) >= 1e-6:
+                pref = a["selection_key"] if bt_a > bt_b else b["selection_key"]
+            elif abs(diff_score) >= 1e-4:
+                pref = a["selection_key"] if diff_score > 0 else b["selection_key"]
             else:
-                pref = b["selection_key"]
+                # Deterministic structural tie-breakers (tactical support, tail safety, stress test, canonical hierarchy)
+                tact_diff = float(a.get("tactical_support_score", 0.0)) - float(b.get("tactical_support_score", 0.0))
+                tail_diff = float(a.get("tail_safety", 0.0)) - float(b.get("tail_safety", 0.0))
+                stress_diff = float(a.get("stress_test_survival", 0.0)) - float(b.get("stress_test_survival", 0.0))
+                if abs(tact_diff) >= 1e-4:
+                    pref = a["selection_key"] if tact_diff > 0 else b["selection_key"]
+                elif abs(tail_diff) >= 1e-4:
+                    pref = a["selection_key"] if tail_diff > 0 else b["selection_key"]
+                elif abs(stress_diff) >= 1e-4:
+                    pref = a["selection_key"] if stress_diff > 0 else b["selection_key"]
+                elif a.get("category_id") != b.get("category_id"):
+                    # Primary canonical category takes precedence over derived/handicap category
+                    pref = a["selection_key"] if str(a.get("category_id", "99")) < str(b.get("category_id", "99")) else b["selection_key"]
+                elif a["selection_key"] != b["selection_key"]:
+                    pref = a["selection_key"] if a["selection_key"] < b["selection_key"] else b["selection_key"]
+                else:
+                    pref = "UNRESOLVED"
+                    unresolved_count += 1
 
             comparisons.append(
                 {
@@ -655,11 +820,108 @@ def generate_comparisons_and_select_top3(
                 }
             )
 
-    # Step 3: Select Top 3 enforcing threshold, hard Graphify orphan veto, non-contradictory pairs, and dual collinearity cap (Lift + Phi)
+    # Step 3: Select Top 3 enforcing threshold, hard Graphify orphan veto, non-contradictory pairs,
+    # dual collinearity cap (Lift + Phi), and Structural Portfolio Balance (Collective vs Player props)
     selected: List[Dict[str, Any]] = []
     rejected_frontier_reasons: List[str] = []
     coupled_volume_families = {"shots", "sot", "saves", "corners", "shots_player", "sot_player"}
     non_orphan_eligible_count = sum(1 for c in eligible_candidates if not c.get("graph_orphan", False))
+
+    robust_collective_candidates = [
+        c
+        for c in eligible_candidates
+        if is_collective_match_market(c)
+        and c.get("universal_robustness_score", 0.0) >= min_robustness_threshold
+        and c.get("frustration_penalty", 0.0) < 0.40
+        and (not c.get("graph_orphan", False) or non_orphan_eligible_count < 3)
+    ]
+    # Deduplicate collective candidates by distinct parent category and target
+    # so alternative lines of the same market don't artificially inflate effective_min_collective
+    distinct_collective_groups = set()
+    for c in robust_collective_candidates:
+        cat = str(c.get("category_id", "")).zfill(2)
+        spec = CATALOG_BY_ID.get(cat)
+        parent = spec.parent_category_id if spec and spec.parent_category_id else cat
+        distinct_collective_groups.add((parent, str(c.get("target", "")).strip().lower()))
+
+    distinct_collective_count = len(distinct_collective_groups)
+    if max_player_props == 0:
+        effective_max_player = 0
+        effective_min_collective = min(3, len(robust_collective_candidates))
+    else:
+        effective_min_collective = min(min_collective_props, distinct_collective_count)
+        effective_max_player = min(3, max(max_player_props, 3 - effective_min_collective))
+
+    player_selected_count = 0
+    collective_selected_count = 0
+
+    def _check_conflicts(cand: Dict[str, Any], current_selected: List[Dict[str, Any]]) -> Tuple[bool, Optional[str]]:
+        cat_c = str(cand.get("category_id", "")).zfill(2)
+        spec_c = CATALOG_BY_ID.get(cat_c)
+        parent_c = spec_c.parent_category_id if spec_c and spec_c.parent_category_id else cat_c
+        tgt_c = str(cand.get("target", "")).strip().lower()
+        dir_c = str(cand.get("direction", "")).strip().lower()
+        fam_c = cand.get("canonical_family", "")
+        pname_c = str(cand.get("player_name") or cand.get("target", "")).strip()
+        norm_p_c = _norm_player_name(pname_c)
+        is_p_c = is_individual_player_market(cand)
+
+        for already in current_selected:
+            cat_a = str(already.get("category_id", "")).zfill(2)
+            spec_a = CATALOG_BY_ID.get(cat_a)
+            parent_a = spec_a.parent_category_id if spec_a and spec_a.parent_category_id else cat_a
+            tgt_a = str(already.get("target", "")).strip().lower()
+            dir_a = str(already.get("direction", "")).strip().lower()
+            fam_a = already.get("canonical_family", "")
+            pname_a = str(already.get("player_name") or already.get("target", "")).strip()
+            norm_p_a = _norm_player_name(pname_a)
+            is_p_a = is_individual_player_market(already)
+
+            same_player = is_p_c and is_p_a and bool(norm_p_c and norm_p_a and norm_p_c == norm_p_a) and norm_p_c not in ("", "match", "total", "home", "away", "local", "visitante")
+
+            same_subject = (parent_c == parent_a and tgt_c == tgt_a) or (same_player and parent_c == parent_a)
+            if same_subject and dir_c != dir_a:
+                return True, f"{cand['selection_key']}: par opuesto Más/Menos sobre el mismo conteo que {already['selection_key']}"
+            if same_subject and dir_c == dir_a:
+                return True, f"{cand['selection_key']}: línea anidada redundante con {already['selection_key']}"
+
+            # P-01: Prohibit two props on the same player representing coupled attacking volume (shots_player + sot_player)
+            if same_player and {fam_a, fam_c} == {"shots_player", "sot_player"}:
+                return True, f"{cand['selection_key']}: colinealidad de volumen sobre el mismo jugador '{pname_c}' (shots_player/sot_player) con {already['selection_key']}"
+
+            j_stats = _compute_joint_stats(already, cand)
+            if j_stats is not None:
+                lift = j_stats["lift"]
+                phi = j_stats["phi"]
+                abs_phi = abs(phi)
+
+                # P-01: If both are props on the same player and phi exceeds max_phi_same_family (0.42) or lift exceeds max_correlation_lift (1.35)
+                if same_player and (abs_phi > max_phi_same_family or lift > max_correlation_lift):
+                    return True, f"{cand['selection_key']}: colinealidad excesiva sobre el mismo jugador '{pname_c}' (phi={phi:.3f}, Lift={lift:.2f}x) con {already['selection_key']}"
+
+                if fam_a == fam_c and (lift > max_correlation_lift or abs_phi > max_phi_same_family):
+                    return True, f"{cand['selection_key']}: colinealidad excesiva en familia '{fam_c}' (phi={phi:.3f}, Lift={lift:.2f}x) con {already['selection_key']}"
+
+                # P-01: Include {"shots_player", "sot_player"} in coupled volume check
+                if (
+                    {fam_a, fam_c} in ({"shots", "shots_player"}, {"sot", "sot_player"}, {"shots_player", "sot_player"})
+                    and (lift > max_correlation_lift or abs_phi > max_phi_coupled_volume)
+                ):
+                    return True, f"{cand['selection_key']}: colinealidad equipo-jugador / jugador-jugador en '{fam_a}/{fam_c}' (phi={phi:.3f}, Lift={lift:.2f}x) con {already['selection_key']}"
+
+                if (
+                    {fam_a, fam_c} <= coupled_volume_families
+                    and tgt_c in ("match", "total") and tgt_a in ("match", "total")
+                    and abs_phi > max_phi_coupled_volume
+                ):
+                    return True, f"{cand['selection_key']}: colinealidad mecánica entre familias acopladas {fam_a}/{fam_c} (phi={phi:.3f} > {max_phi_coupled_volume}) con {already['selection_key']}"
+
+        if len(current_selected) == 2:
+            tri_stats = _compute_top3_portfolio_stats([current_selected[0], current_selected[1], cand])
+            if tri_stats["joint_3way_lift"] > 1.65:
+                return True, f"{cand['selection_key']}: concentración excesiva 3-vías (Lift3={tri_stats['joint_3way_lift']:.2f}x > 1.65x)"
+
+        return False, None
 
     for cand in potential_top3:
         if len(selected) == 3:
@@ -680,107 +942,88 @@ def generate_comparisons_and_select_top3(
             )
             continue
 
-        is_conflicting_pair = False
-        cat_c = str(cand.get("category_id", "")).zfill(2)
-        spec_c = CATALOG_BY_ID.get(cat_c)
-        parent_c = spec_c.parent_category_id if spec_c and spec_c.parent_category_id else cat_c
-        tgt_c = str(cand.get("target", "")).strip().lower()
-        dir_c = str(cand.get("direction", "")).strip().lower()
-        fam_c = cand.get("canonical_family", "")
-        pname_c = str(cand.get("player_name") or cand.get("target", "")).strip()
-        norm_p_c = _norm_player_name(pname_c)
-        is_player_c = bool((spec_c and spec_c.is_player_market) or fam_c in ("shots_player", "sot_player") or cat_c in ("17", "24", "25"))
+        is_conflicting, conflict_reason = _check_conflicts(cand, selected)
+        if is_conflicting:
+            if conflict_reason:
+                rejected_frontier_reasons.append(conflict_reason)
+            continue
 
-        for already in selected:
-            cat_a = str(already.get("category_id", "")).zfill(2)
-            spec_a = CATALOG_BY_ID.get(cat_a)
-            parent_a = spec_a.parent_category_id if spec_a and spec_a.parent_category_id else cat_a
-            tgt_a = str(already.get("target", "")).strip().lower()
-            dir_a = str(already.get("direction", "")).strip().lower()
-            fam_a = already.get("canonical_family", "")
-            pname_a = str(already.get("player_name") or already.get("target", "")).strip()
-            norm_p_a = _norm_player_name(pname_a)
-            is_player_a = bool((spec_a and spec_a.is_player_market) or fam_a in ("shots_player", "sot_player") or cat_a in ("17", "24", "25"))
+        is_p = is_individual_player_market(cand)
+        if is_p and player_selected_count >= effective_max_player:
+            rejected_frontier_reasons.append(
+                f"{cand['selection_key']}: balance de portafolio Top 3 — cupo de props individuales agotado ({player_selected_count}/{effective_max_player}) para garantizar diversidad táctica y colectiva"
+            )
+            continue
 
-            same_player = is_player_c and is_player_a and bool(norm_p_c and norm_p_a and norm_p_c == norm_p_a) and norm_p_c not in ("", "match", "total", "home", "away", "local", "visitante")
+        selected.append(cand)
+        if is_p:
+            player_selected_count += 1
+        else:
+            collective_selected_count += 1
 
-            same_subject = (parent_c == parent_a and tgt_c == tgt_a) or (same_player and parent_c == parent_a)
-            if same_subject and dir_c != dir_a:
-                is_conflicting_pair = True
-                rejected_frontier_reasons.append(
-                    f"{cand['selection_key']}: par opuesto Más/Menos sobre el mismo conteo que {already['selection_key']}"
-                )
+    # Second pass: if potential_top3 exhausted before reaching 3 picks, scan sorted_all
+    if len(selected) < 3:
+        for cand in sorted_all:
+            if len(selected) == 3:
                 break
-            if same_subject and dir_c == dir_a:
-                is_conflicting_pair = True
-                rejected_frontier_reasons.append(
-                    f"{cand['selection_key']}: línea anidada redundante con {already['selection_key']}"
-                )
-                break
+            if any(cand["selection_key"] == s["selection_key"] for s in selected):
+                continue
+            if cand in potential_top3:
+                continue
+            if cand.get("graph_orphan", False) and non_orphan_eligible_count >= 3:
+                continue
+            if cand["universal_robustness_score"] < min_robustness_threshold:
+                continue
+            if cand["frustration_penalty"] >= 0.40:
+                continue
 
-            # P-01: Prohibit two props on the same player representing coupled attacking volume (shots_player + sot_player)
-            if same_player and {fam_a, fam_c} == {"shots_player", "sot_player"}:
-                is_conflicting_pair = True
-                rejected_frontier_reasons.append(
-                    f"{cand['selection_key']}: colinealidad de volumen sobre el mismo jugador '{pname_c}' (shots_player/sot_player) con {already['selection_key']}"
-                )
-                break
+            is_p = is_individual_player_market(cand)
+            if is_p and player_selected_count >= effective_max_player:
+                continue
 
-            j_stats = _compute_joint_stats(already, cand)
-            if j_stats is not None:
-                lift = j_stats["lift"]
-                phi = j_stats["phi"]
-                abs_phi = abs(phi)
-                fam_a = already.get("canonical_family", "")
-                fam_b = cand.get("canonical_family", "")
+            is_conflicting, conflict_reason = _check_conflicts(cand, selected)
+            if is_conflicting:
+                if conflict_reason:
+                    rejected_frontier_reasons.append(conflict_reason)
+                continue
 
-                # P-01: If both are props on the same player and phi exceeds max_phi_same_family (0.42) or lift exceeds max_correlation_lift (1.35)
-                if same_player and (abs_phi > max_phi_same_family or lift > max_correlation_lift):
-                    is_conflicting_pair = True
-                    rejected_frontier_reasons.append(
-                        f"{cand['selection_key']}: colinealidad excesiva sobre el mismo jugador '{pname_c}' (phi={phi:.3f}, Lift={lift:.2f}x) con {already['selection_key']}"
-                    )
-                    break
-
-                if fam_a == fam_b and (lift > max_correlation_lift or abs_phi > max_phi_same_family):
-                    is_conflicting_pair = True
-                    rejected_frontier_reasons.append(
-                        f"{cand['selection_key']}: colinealidad excesiva en familia '{fam_b}' (phi={phi:.3f}, Lift={lift:.2f}x) con {already['selection_key']}"
-                    )
-                    break
-
-                # P-01: Include {"shots_player", "sot_player"} in coupled volume check
-                if (
-                    {fam_a, fam_b} in ({"shots", "shots_player"}, {"sot", "sot_player"}, {"shots_player", "sot_player"})
-                    and (lift > max_correlation_lift or abs_phi > max_phi_coupled_volume)
-                ):
-                    is_conflicting_pair = True
-                    rejected_frontier_reasons.append(
-                        f"{cand['selection_key']}: colinealidad equipo-jugador / jugador-jugador en '{fam_a}/{fam_b}' (phi={phi:.3f}, Lift={lift:.2f}x) con {already['selection_key']}"
-                    )
-                    break
-
-                if (
-                    {fam_a, fam_b} <= coupled_volume_families
-                    and tgt_c in ("match", "total") and tgt_a in ("match", "total")
-                    and abs_phi > max_phi_coupled_volume
-                ):
-                    is_conflicting_pair = True
-                    rejected_frontier_reasons.append(
-                        f"{cand['selection_key']}: colinealidad mecánica entre familias acopladas {fam_a}/{fam_b} (phi={phi:.3f} > {max_phi_coupled_volume}) con {already['selection_key']}"
-                    )
-                    break
-
-        if not is_conflicting_pair and len(selected) == 2:
-            tri_stats = _compute_top3_portfolio_stats([selected[0], selected[1], cand])
-            if tri_stats["joint_3way_lift"] > 1.65:
-                is_conflicting_pair = True
-                rejected_frontier_reasons.append(
-                    f"{cand['selection_key']}: concentración excesiva 3-vías (Lift3={tri_stats['joint_3way_lift']:.2f}x > 1.65x)"
-                )
-
-        if not is_conflicting_pair:
             selected.append(cand)
+            if is_p:
+                player_selected_count += 1
+            else:
+                collective_selected_count += 1
+
+    # Third pass: if Top 3 is still incomplete (< 3 picks) because collective offerings
+    # were sparse or mutually collinear, backfill remaining slots with non-conflicting robust player props
+    # (provided max_player_props > 0) to prevent unnecessary portfolio starvation.
+    if len(selected) < 3 and max_player_props > 0:
+        for cand in sorted_all:
+            if len(selected) == 3:
+                break
+            if any(cand["selection_key"] == s["selection_key"] for s in selected):
+                continue
+            if cand.get("graph_orphan", False) and non_orphan_eligible_count >= 3:
+                continue
+            if cand["universal_robustness_score"] < min_robustness_threshold:
+                continue
+            if cand["frustration_penalty"] >= 0.40:
+                continue
+
+            is_conflicting, conflict_reason = _check_conflicts(cand, selected)
+            if is_conflicting:
+                if conflict_reason:
+                    rejected_frontier_reasons.append(conflict_reason)
+                continue
+
+            is_p = is_individual_player_market(cand)
+            selected.append(cand)
+            if is_p:
+                player_selected_count += 1
+                rejected_frontier_reasons.append(
+                    f"{cand['selection_key']}: balance de portafolio Top 3 — backfill de contingencia activado para completar Top 3 ante oferta colectiva no redundante insuficiente"
+                )
+            else:
+                collective_selected_count += 1
 
     # Step 4: Compute Joint Dependency Matrix P(A), P(B), P(A ^ B), P(B | A), phi(A, B) & 3-Way Portfolio Risk
     dependency_matrix: List[Dict[str, Any]] = []
@@ -825,6 +1068,8 @@ def generate_comparisons_and_select_top3(
         "total_elegibles": total_eligibles,
         "evaluadas_universalmente": total_eligibles,
         "pareto_optimal_count": pareto_optimal_count,
+        "family_pareto_optimal_count": sum(1 for c in eligible_candidates if c.get("is_family_pareto_optimal")),
+        "collective_pareto_optimal_count": sum(1 for c in eligible_candidates if c.get("is_collective_pareto_optimal")),
         "potenciales_top3": len(potential_top3),
         "comparadas_a_fondo": len(potential_top3),
         "pairwise_comparisons_count": len(comparisons),
@@ -853,6 +1098,8 @@ def generate_comparisons_and_select_top3(
                 "universal_score": c["universal_robustness_score"],
                 "bt_rating": c["bradley_terry_rating"],
                 "is_pareto_optimal": c["is_pareto_optimal"],
+                "is_family_pareto_optimal": c.get("is_family_pareto_optimal", False),
+                "is_collective_pareto_optimal": c.get("is_collective_pareto_optimal", False),
                 "pareto_layer": c.get("pareto_layer", 1),
                 "pareto_dominance_depth": c.get("pareto_dominance_depth", 0.90),
                 "frustration_penalty": c["frustration_penalty"],

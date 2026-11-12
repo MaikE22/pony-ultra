@@ -242,10 +242,17 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
         contradictions_by_node=contradictions_map,
         graph_support_by_node=graph_support_map,
     )
+    p_props = bundle.get("max_player_props")
+    c_props = bundle.get("min_collective_props")
+    max_p = int(p_props) if p_props is not None else 1
+    min_c = int(c_props) if c_props is not None else 2
+
     selection_result = generate_comparisons_and_select_top3(
         eligible_candidates=eligible,
         min_robustness_threshold=float(bundle.get("min_robustness_threshold", 0.52)),
         max_correlation_lift=float(bundle.get("max_correlation_lift", 1.35)),
+        max_player_props=max_p,
+        min_collective_props=min_c,
     )
 
     # 6. Write Auditable Stage Outputs & Immutable SHA256 Receipt
