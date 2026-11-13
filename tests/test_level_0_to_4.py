@@ -192,21 +192,21 @@ class TestPonyUltraEngineV31(unittest.TestCase):
                 "stress_test_survival": 0.80,
             },
             {
-                "selection_key": "shots_home_over_12.5",
-                "category_id": "11",
+                "selection_key": "shots_away_over_7.5",
+                "category_id": "12",
                 "direction": "over",
-                "line": 12.5,
-                "target": "home",
+                "line": 7.5,
+                "target": "away",
                 "settlement_period": "FT_90",
                 "tactical_support_score": 0.88,
                 "stress_test_survival": 0.85,
             },
             {
-                "selection_key": "shots_home_alt_dup_over_12.5",
-                "category_id": "14",
+                "selection_key": "shots_away_alt_dup_over_7.5",
+                "category_id": "15",
                 "direction": "over",
-                "line": 12.5,
-                "target": "home",
+                "line": 7.5,
+                "target": "away",
                 "settlement_period": "FT_90",
                 "tactical_support_score": 0.88,
                 "stress_test_survival": 0.85,
@@ -339,7 +339,7 @@ class TestPonyUltraEngineV31(unittest.TestCase):
         digest = format_rtk_compact_digest(sample_receipt)
         lines = digest.strip().splitlines()
         self.assertLessEqual(len(lines), 40)
-        self.assertIn("RTK COMPACT DIGEST | PONY-ULTRA 3.4", digest)
+        self.assertIn("RTK COMPACT DIGEST | PONY-ULTRA 3.6", digest)
         self.assertIn("BT_CR=0.0", digest)
 
     def test_level_8_graph_to_selector_bridge_and_graphify_export(self) -> None:

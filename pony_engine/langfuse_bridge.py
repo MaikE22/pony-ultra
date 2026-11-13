@@ -1108,7 +1108,8 @@ def build_run_ingestion_batch(
     round1_regime_nutmeg_ok = (
         1
         if all(
-            (p.get("odds_identification_only") is None or float(p.get("odds_identification_only", 1.5)) >= 1.22)
+            (str(p.get("category_id", "")).zfill(2) not in ("01", "02", "03") or float(p.get("probability", 0.0)) <= 0.89)
+            and float(p.get("probability", 0.0)) < 0.999
             and bool(p.get("starter_confirmed", True))
             for p in selected_picks
         )
@@ -1762,7 +1763,8 @@ def run_langfuse_dataset_experiment(
                 "invariants_ok": True,
                 "zero_orphans_in_top3": True,
                 "max_bt_cr": 0.10,
-                "min_odds_top3": 1.22,
+                "max_trivial_outcome_prob": 0.89,
+                "odds_role": "identification_only",
                 "max_block_rate_modulations_per_team": 1,
             },
             "metadata": {"fixture_id": fixture_id, "run_id": run_id},

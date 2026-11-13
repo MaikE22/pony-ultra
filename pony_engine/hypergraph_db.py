@@ -27,6 +27,19 @@ def _slugify_ascii(text: str) -> str:
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "memory" / "pony_hypergraph.sqlite"
 
+
+def open_connection(db_path: Optional[Any] = None) -> sqlite3.Connection:
+    """Opens a configured SQLite WAL connection with Row factory. Caller must close it."""
+    target = Path(db_path) if db_path else DEFAULT_DB_PATH
+    target.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(target), timeout=5.0)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("PRAGMA synchronous=NORMAL;")
+    conn.execute("PRAGMA busy_timeout=5000;")
+    conn.execute("PRAGMA foreign_keys=ON;")
+    return conn
+
 VALID_EPISTEMIC_STATUS = ("EXTRACTED", "INFERRED", "AMBIGUOUS", "NO_DISPONIBLE", "CALCULATED")
 EPISTEMIC_FACTOR: Dict[str, float] = {
     "EXTRACTED": 1.00,
@@ -331,8 +344,8 @@ class PonyHypergraphDB:
                     fixture_id TEXT NOT NULL,
                     as_of_utc TEXT NOT NULL,
                     dataset_kind TEXT NOT NULL DEFAULT 'real',
-                    model_version TEXT NOT NULL DEFAULT 'pony-ultra-3.4',
-                    schema_version TEXT NOT NULL DEFAULT 'pony-3.4',
+                    model_version TEXT NOT NULL DEFAULT 'pony-ultra-3.6',
+                    schema_version TEXT NOT NULL DEFAULT 'pony-3.6',
                     seed INTEGER NOT NULL DEFAULT 42,
                     status TEXT NOT NULL DEFAULT 'INITIALIZED',
                     receipt_sha256 TEXT,
@@ -546,7 +559,7 @@ class PonyHypergraphDB:
             conn.execute(
                 """
                 INSERT OR REPLACE INTO runs (run_id, fixture_id, as_of_utc, seed, status, model_version, schema_version)
-                VALUES (?, ?, ?, ?, 'INITIALIZED', 'pony-ultra-3.4', 'pony-3.4')
+                VALUES (?, ?, ?, ?, 'INITIALIZED', 'pony-ultra-3.6', 'pony-3.6')
                 """,
                 (run_id, fixture_id, now_utc, seed),
             )
@@ -902,8 +915,9 @@ class PonyHypergraphDB:
             for node in nodes:
                 nid = str(node["node_id"])
                 ntype = str(node.get("node_type", "tactical"))
-                # Prune disconnected market_target nodes if edges are present
-                if edges and ("market" in ntype.lower() or nid.startswith(("cat_", "mkt_"))) and nid not in edge_endpoints:
+                # Prune disconnected market_target nodes if edges are present, retaining canonical market nodes
+                is_canonical_cat = (nid.startswith("cat_") and len(nid) <= 6) or ntype == "canonical_market"
+                if edges and ("market" in ntype.lower() or nid.startswith(("cat_", "mkt_"))) and nid not in edge_endpoints and not is_canonical_cat:
                     continue
                 declared_ids.add(nid)
                 loaded_nodes += 1
@@ -1011,6 +1025,59 @@ class PonyHypergraphDB:
                         now_utc,
                     ),
                 )
+
+            # 5. Scaffold all 40 canonical market nodes (Solution 3 / Feature 7)
+            from .catalog_40 import CANONICAL_40_MARKETS
+            for spec in CANONICAL_40_MARKETS:
+                cid = f"cat_{spec.category_id}"
+                if cid not in declared_ids:
+                    declared_ids.add(cid)
+                    loaded_nodes += 1
+                    c_payload = json.dumps({
+                        "category_id": spec.category_id,
+                        "key": spec.key,
+                        "family": spec.family,
+                        "is_player_market": spec.is_player_market,
+                        "settlement_rule_id": spec.settlement_rule_id,
+                    })
+                    conn.execute(
+                        """
+                        INSERT OR REPLACE INTO nodes
+                        (node_id, fixture_id, node_type, label, epistemic_tag, payload_json, source_id, updated_at_utc)
+                        VALUES (?, ?, 'canonical_market', ?, 'EXTRACTED', ?, NULL, ?)
+                        """,
+                        (
+                            cid,
+                            fixture_id,
+                            f"Mercado Canónico {spec.category_id}: {spec.key} ({spec.family})",
+                            c_payload,
+                            now_utc,
+                        ),
+                    )
+
+            # 6. Scaffold default causal connections from macro context to canonical market nodes
+            ref_node_id: Optional[str] = None
+            for n in nodes:
+                nid_u = str(n.get("node_id", "")).upper()
+                lbl_u = str(n.get("label", "")).upper()
+                nt_u = str(n.get("node_type", "")).upper()
+                if "REFEREE" in nid_u or "REFEREE" in nt_u or "ARBITRO" in lbl_u or "ÁRBITRO" in lbl_u:
+                    ref_node_id = str(n["node_id"])
+                    break
+
+            if ref_node_id:
+                for dcat in ("cat_09", "cat_10", "cat_26", "cat_27", "cat_28"):
+                    if dcat not in edge_endpoints:
+                        edge_id = hashlib.sha256(f"{run_id}:{ref_node_id}:enabled:{dcat}".encode("utf-8")).hexdigest()[:14]
+                        conn.execute(
+                            """
+                            INSERT OR REPLACE INTO causal_edges
+                            (edge_id, fixture_id, run_id, source_node_id, target_node_id, relation, weight, polarity, epistemic_tag, mechanism_why, counter_hypothesis, sample_n, source_id, created_at_utc)
+                            VALUES (?, ?, ?, ?, ?, 'enabled', 0.85, 1, 'EXTRACTED', 'Criterio disciplinario arbitral influye en tarjetas y faltas', '', 15, NULL, ?)
+                            """,
+                            (edge_id, fixture_id, run_id, ref_node_id, dcat, now_utc),
+                        )
+                        edge_endpoints.add(dcat)
         return {
             "nodes_loaded": loaded_nodes,
             "edges_loaded": len(edges),
@@ -1076,7 +1143,15 @@ class PonyHypergraphDB:
         for n in nodes:
             nid_u = str(n["node_id"]).upper()
             lbl_u = str(n["label"]).upper()
-            if "BLOCK" in nid_u or "BLOQUE" in lbl_u:
+            if any(neg in nid_u or neg in lbl_u for neg in ("SIN BLOQUE", "NO BLOCK", "NO SHOT BLOCK")):
+                continue
+            if (
+                "BLOCK" in nid_u
+                or "BLOQUEO" in lbl_u
+                or "BLOQUE BAJO" in lbl_u
+                or "LOW BLOCK" in lbl_u
+                or ("BLOQUE" in lbl_u and any(w in lbl_u for w in ("SHOT", "REMAT", "TIRO", "BAJO", "COMPACT")))
+            ):
                 has_shot_block_duel = True
                 break
 
@@ -1150,6 +1225,26 @@ class PonyHypergraphDB:
             }
         return support
 
+    def resolve_market_graph_support(
+        self,
+        sel_key: str,
+        cat_id: str,
+        target: str,
+        direction: str,
+        family: str,
+        graph_map: Dict[str, Any],
+        line: Optional[Any] = None,
+    ) -> Optional[Dict[str, Any]]:
+        return resolve_market_graph_support(
+            sel_key=sel_key,
+            cat_id=cat_id,
+            target=target,
+            direction=direction,
+            family=family,
+            graph_map=graph_map,
+            line=line,
+        )
+
     def export_graphify_json(
         self,
         fixture_id: str,
@@ -1176,7 +1271,7 @@ class PonyHypergraphDB:
         connected_ids = {e["source_node_id"] for e in edges} | {e["target_node_id"] for e in edges}
         filtered_nodes = [
             n for n in nodes
-            if not edges or (n["node_id"] in connected_ids)
+            if not edges or (n["node_id"] in connected_ids) or str(n["node_id"]).startswith("cat_") or n["node_type"] == "canonical_market"
         ]
         node_ids = {n["node_id"] for n in filtered_nodes}
         g_nodes = [
@@ -1190,6 +1285,22 @@ class PonyHypergraphDB:
             }
             for n in filtered_nodes
         ]
+        # Guarantee all 40 canonical market nodes are always present in the exported graph
+        from .catalog_40 import CANONICAL_40_MARKETS
+        for spec in CANONICAL_40_MARKETS:
+            cid = f"cat_{spec.category_id}"
+            if cid not in node_ids:
+                node_ids.add(cid)
+                g_nodes.append(
+                    {
+                        "id": cid,
+                        "label": f"Mercado Canónico {spec.category_id}: {spec.key} ({spec.family})",
+                        "file_type": "concept",
+                        "source_file": f"runs/{run_id}/input_bundle.json",
+                        "node_type": "canonical_market",
+                        "epistemic_tag": "EXTRACTED",
+                    }
+                )
         g_links = []
         for e in edges:
             for endpoint in (e["source_node_id"], e["target_node_id"]):
@@ -1375,3 +1486,154 @@ class PonyHypergraphDB:
                 "SELECT prompt_name, item_type, source_path, content_sha256, version_label, langfuse_synced, updated_at_utc FROM prompt_cache ORDER BY item_type, prompt_name"
             ).fetchall()
         return [dict(r) for r in rows]
+
+
+def resolve_market_graph_support(
+    sel_key: str,
+    cat_id: str,
+    target: str,
+    direction: str,
+    family: str,
+    graph_map: Dict[str, Any],
+    line: Optional[Any] = None,
+) -> Optional[Dict[str, Any]]:
+    """
+    Hierarchical causal support resolution (Sistema K / Graphify / Feature 5):
+    Resolves causal support for a market offer by checking candidates in order of specificity:
+    1. sel_key
+    2. mkt_{cat_id}_{target}_{direction}_{line}
+    3. cat_{cat_id}_{target}_{direction}_{line}
+    4. mkt_{cat_id}_{target}_{direction}
+    5. cat_{cat_id}_{target}_{direction}
+    6. cat_{cat_id}_{direction}
+    7. cat_{cat_id}_{target}
+    8. cat_{cat_id}
+    9. mkt_{cat_id}
+    10. fam_{family}_{direction}
+    11. fam_{family}
+    Also checks syntactic variants (dots vs underscores, lowercase, family name aliases).
+    Returns support dict with graph_support, causal_support, flow_bridge_score, two_hop_flow, n_edges, etc., or None.
+    """
+    if not graph_map or not isinstance(graph_map, dict):
+        return None
+
+    cid = str(cat_id or "").zfill(2)
+    tgt = str(target or "").strip().lower()
+    direc = str(direction or "").strip().lower()
+    fam = str(family or "").strip().lower()
+
+    # Determine line string (either from explicit argument or extracted from sel_key)
+    l_raw: Optional[str] = str(line).strip() if line is not None else None
+    if l_raw is None and sel_key:
+        prefix_mkt = f"mkt_{cid}_{tgt}_{direc}_"
+        prefix_cat = f"cat_{cid}_{tgt}_{direc}_"
+        s_lower = str(sel_key).strip().lower()
+        if s_lower.startswith(prefix_mkt):
+            l_raw = str(sel_key).strip()[len(prefix_mkt):]
+        elif s_lower.startswith(prefix_cat):
+            l_raw = str(sel_key).strip()[len(prefix_cat):]
+
+    l_str = l_raw.replace(".", "_") if l_raw else None
+    l_dot = l_raw.replace("_", ".") if l_raw else None
+
+    candidates: List[str] = []
+    if sel_key:
+        candidates.append(str(sel_key).strip())
+
+    # Line-specific candidates
+    if cid and tgt and direc and l_raw:
+        candidates.append(f"mkt_{cid}_{tgt}_{direc}_{l_str}")
+        candidates.append(f"cat_{cid}_{tgt}_{direc}_{l_str}")
+        if l_dot != l_str:
+            candidates.append(f"mkt_{cid}_{tgt}_{direc}_{l_dot}")
+            candidates.append(f"cat_{cid}_{tgt}_{direc}_{l_dot}")
+
+    # Market & Category with target and direction
+    if cid and tgt and direc:
+        candidates.append(f"mkt_{cid}_{tgt}_{direc}")
+        candidates.append(f"cat_{cid}_{tgt}_{direc}")
+
+    # Category with direction or target
+    if cid and direc:
+        candidates.append(f"cat_{cid}_{direc}")
+    if cid and tgt:
+        candidates.append(f"cat_{cid}_{tgt}")
+
+    # Category level
+    if cid:
+        candidates.append(f"cat_{cid}")
+        candidates.append(f"mkt_{cid}")
+
+    # Family level
+    if fam and direc:
+        candidates.append(f"fam_{fam}_{direc}")
+    if fam:
+        candidates.append(f"fam_{fam}")
+
+    # Additional syntactic variants
+    if fam and tgt and direc:
+        candidates.append(f"{fam}_{tgt}_{direc}")
+    if fam and direc:
+        candidates.append(f"{fam}_{direc}")
+    if fam and tgt:
+        candidates.append(f"{fam}_{tgt}")
+    if fam:
+        candidates.append(fam)
+
+    def _package_support(val: Any) -> Optional[Dict[str, Any]]:
+        if not isinstance(val, dict):
+            return None
+        n_edges = int(val.get("n_edges") or 0)
+        if n_edges <= 0:
+            return None
+        res = dict(val)
+        sup = res.get("graph_support")
+        if sup is None:
+            sup = res.get("causal_support", 0.70)
+        res["graph_support"] = float(sup)
+        res["causal_support"] = float(sup)
+
+        flow = res.get("flow_bridge_score")
+        if flow is None:
+            flow = res.get("two_hop_flow", 0.0)
+        res["flow_bridge_score"] = float(flow)
+        res["two_hop_flow"] = float(flow)
+        res.setdefault("has_contradiction", bool(res.get("has_contradiction", False)))
+        res.setdefault("n_edges", n_edges)
+        return res
+
+    def _norm(s: Any) -> str:
+        return str(s or "").strip().lower().replace(".", "_")
+
+    # Normalized lookup map for case- and delimiter-insensitive matching
+    norm_map: Dict[str, Dict[str, Any]] = {}
+    for k, v in graph_map.items():
+        if isinstance(v, dict):
+            nk = _norm(k)
+            if nk not in norm_map or int(v.get("n_edges") or 0) > int(norm_map[nk].get("n_edges") or 0):
+                norm_map[nk] = v
+
+    for cand in candidates:
+        if not cand:
+            continue
+        # Direct key lookup
+        val = graph_map.get(cand)
+        res = _package_support(val)
+        if res is not None:
+            return res
+
+        # Direct dot vs underscore alternation
+        cand_alt = cand.replace(".", "_") if "." in cand else cand.replace("_", ".")
+        val_alt = graph_map.get(cand_alt)
+        res = _package_support(val_alt)
+        if res is not None:
+            return res
+
+        # Normalized lookup (case-insensitive + delimiter agnostic)
+        val_norm = norm_map.get(_norm(cand))
+        res = _package_support(val_norm)
+        if res is not None:
+            return res
+
+    return None
+

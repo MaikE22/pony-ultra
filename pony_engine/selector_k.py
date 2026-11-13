@@ -12,6 +12,7 @@ import math
 from typing import Any, Dict, List, Optional, Tuple
 
 from .catalog_40 import CATALOG_BY_ID, get_settlement_definition, is_period_allowed
+from .hypergraph_db import resolve_market_graph_support
 import re
 import unicodedata
 
@@ -460,7 +461,7 @@ def evaluate_universal_eligibility(
     eligible: List[Dict[str, Any]] = []
     rejected: List[Dict[str, Any]] = []
     seen_canonical_keys = set()
-    graph_map = graph_support_by_node or {}
+    graph_map = graph_support_by_node if isinstance(graph_support_by_node, dict) else {}
     meta_info = graph_map.get("__meta__", {}) if isinstance(graph_map, dict) else {}
     has_shot_block_duel = bool(meta_info.get("has_shot_block_duel", False))
     tactical_traps = set(meta_info.get("tactical_traps", [])) if isinstance(meta_info.get("tactical_traps"), list) else set()
@@ -470,7 +471,10 @@ def evaluate_universal_eligibility(
     ordered_offers = (
         sorted(
             offers,
-            key=lambda o: 0 if (graph_map.get(o.get("selection_key", ""), {}) or {}).get("n_edges", 0) > 0 else 1,
+            key=lambda o: 0
+            if isinstance(graph_map.get(o.get("selection_key", "")), dict)
+            and int((graph_map.get(o.get("selection_key", "")) or {}).get("n_edges") or 0) > 0
+            else 1,
         )
         if has_active_graph
         else offers
@@ -518,11 +522,25 @@ def evaluate_universal_eligibility(
         sim_res = evaluated_sim_map[sel_key]
         prob = float(sim_res["probability"])
         odds_dec = offer.get("odds_decimal")
-        if (odds_dec is not None and float(odds_dec) < 1.22) or (cat_id in ("01", "02", "03") and prob > 0.89):
+        # Feature 6 (PONY-ULTRA 3.6): Odds are strictly identifying (Invariants I6).
+        # Trivial lines are filtered purely by mathematical probability bounds or explicit trivial markers.
+        is_zero_var_under = (
+            float(sim_res.get("std_stat", 1.0)) <= 0.005
+            and (prob >= 0.995 or prob <= 0.005)
+        ) or (
+            str(offer.get("direction", "")).lower() == "under"
+            and offer.get("line") is not None
+            and float(offer.get("line") or 0.0) <= 0.5
+            and float(sim_res.get("expected_stat", 1.0)) <= 0.05
+            and prob >= 0.95
+        )
+        if (cat_id in ("01", "02", "03") and prob > 0.89) or is_zero_var_under or "trivial" in sel_key.lower() or offer.get("is_trivial", False):
             rejected.append({"selection_key": sel_key, "reason": "TRIVIAL_LOW_INFORMATION_LINE"})
             continue
 
-        conflict = contradictions_by_node.get(sel_key)
+        conflict = contradictions_by_node.get(sel_key) or contradictions_by_node.get(
+            f"cat_{cat_id}"
+        ) or contradictions_by_node.get(f"mkt_{cat_id}")
         if isinstance(conflict, dict):
             frustration_penalty = float(conflict.get("frustration_score", 0.0))
         elif isinstance(conflict, (int, float)):
@@ -533,12 +551,33 @@ def evaluate_universal_eligibility(
         ci_low = float(sim_res["ci_95_low"])
         tail_safety = float(sim_res.get("tail_safety", 0.70))
         raw_tactical_support = float(offer.get("tactical_support_score", 0.70))
-        g_info = graph_map.get(sel_key)
 
-        if g_info and g_info.get("n_edges", 0) > 0:
-            graph_causal_support = float(g_info["graph_support"])
-            two_hop_flow = float(g_info.get("two_hop_flow", 0.0))
-            three_hop_flow = float(g_info.get("three_hop_flow", 0.0))
+        # Hierarchical causal support resolution (Solution 2 / Feature 5)
+        offer_dir = str(offer.get("direction", "OVER")).upper()
+        offer_tgt = str(offer.get("target", "")).lower()
+
+        g_info = resolve_market_graph_support(
+            sel_key=sel_key,
+            cat_id=cat_id,
+            target=offer_tgt,
+            direction=offer_dir,
+            family=spec.family,
+            graph_map=graph_map,
+            line=offer.get("line"),
+        )
+
+        if g_info and int(g_info.get("n_edges") or 0) > 0:
+            graph_causal_support = float(
+                g_info.get("graph_support")
+                or g_info.get("causal_support")
+                or 0.70
+            )
+            two_hop_flow = float(
+                g_info.get("two_hop_flow")
+                or g_info.get("flow_bridge_score")
+                or 0.0
+            )
+            three_hop_flow = float(g_info.get("three_hop_flow") or 0.0)
             tactical_support = min(
                 0.98,
                 0.50 * raw_tactical_support
@@ -909,12 +948,22 @@ def generate_comparisons_and_select_top3(
                 ):
                     return True, f"{cand['selection_key']}: colinealidad equipo-jugador / jugador-jugador en '{fam_a}/{fam_c}' (phi={phi:.3f}, Lift={lift:.2f}x) con {already['selection_key']}"
 
+                # Universal outcome/handicap opposing-pincer guard (prevents 1X + Away +1.5 hedging trap)
+                _outcome_fams = {"goals_result", "goals_handicap"}
+                if fam_a in _outcome_fams and fam_c in _outcome_fams:
+                    if ({tgt_a, tgt_c} == {"home", "away"} or phi < -0.25) and lift < 0.98:
+                        return True, f"{cand['selection_key']}: tenaza opuesta en resultado/hándicap (phi={phi:.3f}, Lift={lift:.2f}x) con {already['selection_key']}"
+
+                # Universal portfolio collinearity guard aligned with Langfuse audit_phi_collinearity_ok (|phi| <= 0.45, Lift <= 1.35)
                 if (
                     {fam_a, fam_c} <= coupled_volume_families
-                    and tgt_c in ("match", "total") and tgt_a in ("match", "total")
+                    and (tgt_c in ("match", "total") or tgt_a in ("match", "total") or tgt_a == tgt_c)
                     and abs_phi > max_phi_coupled_volume
                 ):
                     return True, f"{cand['selection_key']}: colinealidad mecánica entre familias acopladas {fam_a}/{fam_c} (phi={phi:.3f} > {max_phi_coupled_volume}) con {already['selection_key']}"
+
+                if abs_phi > 0.45 or (lift > max_correlation_lift and (fam_a == fam_c or {fam_a, fam_c} <= coupled_volume_families)):
+                    return True, f"{cand['selection_key']}: violación universal de colinealidad/dependencia (phi={phi:.3f}, Lift={lift:.2f}x) con {already['selection_key']}"
 
         if len(current_selected) == 2:
             tri_stats = _compute_top3_portfolio_stats([current_selected[0], current_selected[1], cand])

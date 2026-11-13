@@ -1,6 +1,6 @@
 {
   "name": "pony-ultra",
-  "version": "3.4.0",
+  "version": "3.6.0",
   "description": "PONY-ULTRA 3.4: 40-Market FT_90 Football Intelligence Engine with Temporal-Core, Graphify Knowledge Graph, Superpowers Parallel Dispatch, Frontier Grill-Me, Knowledge-Dream Instincts & Langfuse Pro Cloud OTLP v4",
   "agents": "../../agents",
   "skills": "../../skills",

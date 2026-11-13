@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-CLI Determinista de PONY-ULTRA 3.3 (D:\\GOAL\\pony_engine\\cli.py).
+CLI Determinista de PONY-ULTRA 3.6 (D:\\GOAL\\pony_engine\\cli.py).
 Integra y conecta extremo a extremo:
 - Fases 0 a 7 en un único flujo determinista (<0.6s, 0% saturación de PC).
 - Reloj Temporal (Temporal-Core): impone el piso `recommended_xi_uncertainty_floor` en `TeamParams`.
@@ -25,7 +25,13 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
-from pony_engine.catalog_40 import build_default_40_inventory_status, validate_catalog_exact_40
+from pony_engine.catalog_40 import (
+    CANONICAL_40_MARKETS,
+    CATALOG_BY_ID,
+    build_default_40_inventory_status,
+    generate_canonical_benchmark_offers,
+    validate_catalog_exact_40,
+)
 from pony_engine.hypergraph_db import PonyHypergraphDB, compute_temporal_context
 from pony_engine.instinct_dream import record_post_mortem_and_dream
 from pony_engine.langfuse_bridge import (
@@ -56,12 +62,12 @@ def format_rtk_compact_digest(master: Dict[str, Any]) -> str:
     g_mod = master.get("graph_param_modulations", {})
     p_met = master.get("portfolio_metrics", {}) or {}
     lf_info = master.get("langfuse_telemetry", {})
-    lf_tag = f" | LF_TRACE={lf_info.get('trace_id', 'LOCAL')[:8]}({'SYNCED' if lf_info.get('synced') else 'LOCAL'})" if lf_info else ""
+    lf_tag = f" | LF_TRACE={(lf_info.get('trace_id') or 'LOCAL')[:8]}({'SYNCED' if lf_info.get('synced') else 'LOCAL'})" if lf_info else ""
     mods_list = g_mod.get("modulations", [])
     mods_short = "; ".join(str(m) for m in mods_list[:4]) if mods_list else "NONE"
     p_depth = cert.get("pareto_dominance_depth", p_met.get("pareto_dominance_depth", 0.90))
     lines = [
-        f"=== [RTK COMPACT DIGEST | PONY-ULTRA 3.4] run_id={master['run_id']} | fixture={master['fixture_id']}{lf_tag} ===",
+        f"=== [RTK COMPACT DIGEST | PONY-ULTRA 3.6] run_id={master['run_id']} | fixture={master['fixture_id']}{lf_tag} ===",
         f"SIMS={master['n_sims']} (2-Phase 45'+45') | INVARIANTS_OK={master['invariants_ok']} | LAMBDA_SHRUNK=({master['shrunk_lambda_home']}, {master['shrunk_lambda_away']}) | DC_RHO={master['dixon_coles_rho']} | TEMPORAL={t_core.get('temporal_regime', 'STANDARD')} (xi_floor={t_core.get('recommended_xi_uncertainty_floor', 0.065)})",
         f"K2_CERT: eligibles={cert['total_elegibles']}/{cert['evaluadas_universalmente']} | pareto_opt={cert['pareto_optimal_count']} (depth={p_depth}) | frontier={cert['potenciales_top3']} | pairs={cert['pairwise_comparisons_count']} | BT_CR={cert['bradley_terry_consistency_ratio']} | unresolved={cert['no_resueltas']} | VERIFIED={cert['coverage_verified']}",
         f"GRAPH->SIM_MODS: actions={g_mod.get('applied_count', 0)} [{mods_short}] | RECEIPT_SHA256={master['receipt_sha256']}",
@@ -178,14 +184,18 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
     if not cat_ok:
         raise ValueError(f"Catalog validation failed: {cat_errors}")
 
-    # 2. Populate Hypergraph Nodes & Causal Edges in a single transaction + export Graphify JSON
+    # 2. Populate Hypergraph Nodes, Causal Edges, Sources & Observations in a single transaction + export Graphify JSON
     nodes_list = bundle.get("nodes", [])
     edges_list = bundle.get("causal_edges", [])
+    sources_list = bundle.get("sources", []) or []
+    observations_list = bundle.get("observations", []) or []
     db.load_graph_bundle(
         fixture_id=fixture_id,
         run_id=run_id,
         nodes=nodes_list,
         edges=edges_list,
+        sources=sources_list,
+        observations=observations_list,
     )
     god_nodes = db.compute_god_nodes(fixture_id, top_k=5, run_id=run_id)
     contradictions = db.detect_sheaf_contradictions(fixture_id, run_id)
@@ -219,16 +229,40 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
     if not sim_bundle["invariants_ok"]:
         raise RuntimeError(f"Simulation invariants violated: {sim_bundle['invariant_errors']}")
 
-    # 4. Build 40-Market Inventory & Evaluate 100% of Active Offers
-    offers: List[Dict[str, Any]] = bundle.get("offers", [])
+    # 4. Build 40-Market Inventory & Evaluate 100% of Active Offers with Benchmark Generation (Feature 4)
+    offers: List[Dict[str, Any]] = list(bundle.get("offers", []))
     not_offered_cats = bundle.get("not_offered_verified_categories")
-    try:
-        inventory_40 = build_default_40_inventory_status(offers, verified_not_offered_categories=not_offered_cats)
-    except TypeError:
-        inventory_40 = build_default_40_inventory_status(offers)
+
+    # Discover categories lacking commercial offers to generate canonical benchmark lines
+    offered_cat_ids = set()
+    for o in offers:
+        cid = str(o.get("category_id", "")).zfill(2)
+        st = str(o.get("offer_status", "AVAILABLE")).strip().upper()
+        if st not in ("NOT_OFFERED_VERIFIED", "NOT_OFFERED", "UNAVAILABLE") and cid in CATALOG_BY_ID:
+            offered_cat_ids.add(cid)
+
+    missing_cat_ids = [m.category_id for m in CANONICAL_40_MARKETS if m.category_id not in offered_cat_ids]
+    benchmark_offers = generate_canonical_benchmark_offers(sim_bundle["records"], missing_cat_ids)
+    all_offers = offers + benchmark_offers
+
+    not_offered_cats = (
+        bundle.get("not_offered_verified_categories")
+        or bundle.get("verified_not_offered_categories")
+        or []
+    )
+    not_offered_set = {str(c).zfill(2) for c in not_offered_cats if str(c).strip()}
+    inventory_offers = [
+        o
+        for o in all_offers
+        if not (o.get("is_synthetic_benchmark") and str(o.get("category_id", "")).zfill(2) in not_offered_set)
+    ]
+    inventory_40 = build_default_40_inventory_status(
+        inventory_offers,
+        verified_not_offered_categories=not_offered_cats,
+    )
 
     active_offers = [
-        o for o in offers if str(o.get("offer_status", "AVAILABLE")).strip().upper() != "NOT_OFFERED_VERIFIED"
+        o for o in all_offers if str(o.get("offer_status", "AVAILABLE")).strip().upper() != "NOT_OFFERED_VERIFIED"
     ]
     evaluated_sim_map: Dict[str, Dict[str, Any]] = {}
     for offer in active_offers:
@@ -294,7 +328,7 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
     )
 
     master_output = {
-        "schema_version": "pony-3.4",
+        "schema_version": "pony-3.6",
         "run_id": run_id,
         "fixture_id": fixture_id,
         "n_sims": n_sims,
@@ -320,7 +354,7 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
     receipt_sha256 = hashlib.sha256(master_bytes).hexdigest()
     master_output["receipt_sha256"] = receipt_sha256
 
-    # Sync run trace + 5 spans + 3 pick spans + 17 scores to Langfuse Pro Cloud (unless --no-langfuse)
+    # Sync run trace + 5 spans + 3 pick spans + 21 scores to Langfuse Pro Cloud (unless --no-langfuse)
     if not getattr(args, "no_langfuse", False):
         lf_res = sync_run_to_langfuse(master_output, bundle=bundle, version_tag="3.4.0")
         master_output["langfuse_telemetry"] = {
@@ -441,7 +475,7 @@ def cmd_langfuse_metrics(args: argparse.Namespace) -> None:
 def main() -> None:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    parser = argparse.ArgumentParser(description="PONY-ULTRA 3.4 Deterministic Engine CLI")
+    parser = argparse.ArgumentParser(description="PONY-ULTRA 3.6 Deterministic Engine CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p_init = sub.add_parser("init-run", help="Initialize fixture & run in SQLite Hypergraph")
@@ -480,7 +514,7 @@ def main() -> None:
     p_lfm.add_argument("--limit", type=int, default=15)
     p_lfm.set_defaults(func=cmd_langfuse_metrics)
 
-    p_vb = sub.add_parser("validate-bundle", help="Validate an input_bundle.json against PONY-ULTRA 3.4 invariants")
+    p_vb = sub.add_parser("validate-bundle", help="Validate an input_bundle.json against PONY-ULTRA 3.6 invariants")
     p_vb.add_argument("--file", required=True)
     p_vb.set_defaults(func=cmd_validate_bundle)
 

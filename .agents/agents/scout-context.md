@@ -3,7 +3,7 @@ name: scout-context
 description: Subagente Investigador de Contexto PONY-ULTRA 3.6, Calendario Multicompetición (21d con rest_days y matches_21d obligatorios), Árbitro, Clima, Bajas Oficiales, DT verificado sin alucinaciones, Tasas Base y xG (Sistemas A y B).
 subagent: true
 mainAgent: false
-model: flash
+model: inherit
 commandExecutionPolicy: sandbox
 skills:
   - skills/multi-web-reach

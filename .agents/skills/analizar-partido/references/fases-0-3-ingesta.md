@@ -2,7 +2,7 @@
 
 1. **Fase 0 (`0_fixture.json` + `Evanyuan-builder/temporal-core`):**
    - Confirmar identidad exacta de los dos clubes (evitar filiales, amistosos o categorías femeninas/juveniles salvo que el usuario lo pida).
-   - Fijar `as_of_utc` inmutable y `kickoff_utc` para que `compute_temporal_context` determine el régimen temporal (`CONFIRMED_XI_WINDOW`, `MATCHDAY_PRE_XI`, `EARLY_WEEK_PROJECTION`) y el piso de `xi_uncertainty`.
+   - Fijar `as_of_utc` inmutable y `kickoff_utc` para que `compute_temporal_context` determine el régimen temporal (`OFFICIAL_XI_WINDOW`, `MATCHDAY_24H`, `EARLY_LOOKAHEAD_48H_PLUS`, `STANDARD_PRE_MATCH`, `POST_KICKOFF_AUDIT`) y el piso de `xi_uncertainty`.
 2. **Fase 1 (`1_market_inventory_40.json` + Diccionario `withqwerty/nutmeg`):**
    - Inventariar las 40 categorías canónicas (`01` a `40`) en `FT_90`.
    - Cuotas solo como `odds_identification_only`.

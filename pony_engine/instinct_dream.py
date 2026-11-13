@@ -186,67 +186,106 @@ def _resolve_saves_stat(
     return None
 
 
+def _resolve_pair_total(m: Dict[str, Any], total_keys: Tuple[str, ...], h_keys: Tuple[str, ...], a_keys: Tuple[str, ...]) -> Optional[float]:
+    """Resolves a total metric only if explicit total or both team metrics are present (NULL != 0)."""
+    for tk in total_keys:
+        if tk in m and m[tk] is not None:
+            try:
+                return float(m[tk])
+            except (TypeError, ValueError):
+                pass
+    hv = None
+    for hk in h_keys:
+        if hk in m and m[hk] is not None:
+            try:
+                hv = float(m[hk])
+                break
+            except (TypeError, ValueError):
+                pass
+    av = None
+    for ak in a_keys:
+        if ak in m and m[ak] is not None:
+            try:
+                av = float(m[ak])
+                break
+            except (TypeError, ValueError):
+                pass
+    if hv is not None and av is not None:
+        return hv + av
+    return None
+
+
+def _resolve_first(m: Dict[str, Any], *keys: str) -> Optional[float]:
+    for k in keys:
+        if k in m and m[k] is not None:
+            try:
+                return float(m[k])
+            except (TypeError, ValueError):
+                pass
+    return None
+
+
 CAT_METRIC_MAP: Dict[str, Tuple[str, Optional[Callable[..., Any]]]] = {
     # 01 1X2
-    "01": ("goals_result", lambda m: ("1" if m.get("goals_h", 0) > m.get("goals_a", 0) else ("2" if m.get("goals_a", 0) > m.get("goals_h", 0) else "x"))),
+    "01": ("goals_result", lambda m: ("1" if m["goals_h"] > m["goals_a"] else ("2" if m["goals_a"] > m["goals_h"] else "x")) if (m.get("goals_h") is not None and m.get("goals_a") is not None) else None),
     # 02 Doble Oportunidad
-    "02": ("double_chance", lambda m: (m.get("goals_h", 0), m.get("goals_a", 0))),
+    "02": ("double_chance", lambda m: (m["goals_h"], m["goals_a"]) if (m.get("goals_h") is not None and m.get("goals_a") is not None) else None),
     # 03 DNB (Draw No Bet)
-    "03": ("dnb", lambda m: (m.get("goals_h", 0), m.get("goals_a", 0))),
+    "03": ("dnb", lambda m: (m["goals_h"], m["goals_a"]) if (m.get("goals_h") is not None and m.get("goals_a") is not None) else None),
     # 04 Ambos Marcan (BTTS)
-    "04": ("btts", lambda m: (m.get("goals_h", 0) >= 1 and m.get("goals_a", 0) >= 1)),
+    "04": ("btts", lambda m: (m["goals_h"] >= 1 and m["goals_a"] >= 1) if (m.get("goals_h") is not None and m.get("goals_a") is not None) else None),
     # 05 Goles Más/Menos
-    "05": ("goals_total", lambda m: m.get("goals_h", 0) + m.get("goals_a", 0)),
+    "05": ("goals_total", lambda m: _resolve_pair_total(m, ("goals_total",), ("goals_h",), ("goals_a",))),
     # 06 Hándicap Asiático
-    "06": ("handicap", lambda m: m.get("goals_h", 0) - m.get("goals_a", 0)),
+    "06": ("handicap", lambda m: (float(m["goals_h"]) - float(m["goals_a"])) if (m.get("goals_h") is not None and m.get("goals_a") is not None) else None),
     # 07 Córners Totales
-    "07": ("corners_total", lambda m: m.get("corners_h", 0) + m.get("corners_a", 0)),
+    "07": ("corners_total", lambda m: _resolve_pair_total(m, ("corners_total",), ("corners_h",), ("corners_a",))),
     # 08 Córners Equipo
-    "08": ("corners_team", lambda m: (m.get("corners_h", 0), m.get("corners_a", 0))),
+    "08": ("corners_team", lambda m: (m["corners_h"], m["corners_a"]) if (m.get("corners_h") is not None and m.get("corners_a") is not None) else None),
     # 09 Tarjetas Totales
-    "09": ("cards_total", lambda m: m.get("cards_h", 0) + m.get("cards_a", 0)),
+    "09": ("cards_total", lambda m: _resolve_pair_total(m, ("cards_total",), ("cards_h",), ("cards_a",))),
     # 10 Tarjetas Equipo
-    "10": ("cards_team", lambda m: (m.get("cards_h", 0), m.get("cards_a", 0))),
+    "10": ("cards_team", lambda m: (m["cards_h"], m["cards_a"]) if (m.get("cards_h") is not None and m.get("cards_a") is not None) else None),
     # 11-16 Remates
-    "11": ("shots_h", None),
-    "12": ("shots_a", None),
-    "13": ("shots_total", lambda m: m.get("shots_h", 0) + m.get("shots_a", 0)),
-    "14": ("shots_h", None),
-    "15": ("shots_a", None),
-    "16": ("shots_total", lambda m: m.get("shots_h", 0) + m.get("shots_a", 0)),
+    "11": ("shots_h", lambda m: _resolve_first(m, "shots_h", "shots_h_alt_feed")),
+    "12": ("shots_a", lambda m: _resolve_first(m, "shots_a", "shots_a_alt_feed")),
+    "13": ("shots_total", lambda m: _resolve_pair_total(m, ("shots_total", "shots_total_alt_feed"), ("shots_h", "shots_h_alt_feed"), ("shots_a", "shots_a_alt_feed"))),
+    "14": ("shots_h", lambda m: _resolve_first(m, "shots_h", "shots_h_alt_feed")),
+    "15": ("shots_a", lambda m: _resolve_first(m, "shots_a", "shots_a_alt_feed")),
+    "16": ("shots_total", lambda m: _resolve_pair_total(m, ("shots_total", "shots_total_alt_feed"), ("shots_h", "shots_h_alt_feed"), ("shots_a", "shots_a_alt_feed"))),
     # 17 Remates Jugador
     "17": ("shots_player", None),
     # 18-23 SOT
     "18": ("sot_h", None),
     "19": ("sot_a", None),
-    "20": ("sot_total", lambda m: m.get("sot_h", 0) + m.get("sot_a", 0)),
+    "20": ("sot_total", lambda m: _resolve_pair_total(m, ("sot_total",), ("sot_h",), ("sot_a",))),
     "21": ("sot_h", None),
     "22": ("sot_a", None),
-    "23": ("sot_total", lambda m: m.get("sot_h", 0) + m.get("sot_a", 0)),
+    "23": ("sot_total", lambda m: _resolve_pair_total(m, ("sot_total",), ("sot_h",), ("sot_a",))),
     # 24 SOT Jugador
     "24": ("sot_player", None),
     # 25 Atajadas Arquero
-    "25": ("saves", lambda m: m.get("saves_total", m.get("saves_h", 0) + m.get("saves_a", 0))),
+    "25": ("saves", lambda m: _resolve_pair_total(m, ("saves_total",), ("saves_h",), ("saves_a",))),
     # 26-28 Faltas
-    "26": ("fouls_total", lambda m: m.get("fouls_h", 0) + m.get("fouls_a", 0)),
+    "26": ("fouls_total", lambda m: _resolve_pair_total(m, ("fouls_total",), ("fouls_h",), ("fouls_a",))),
     "27": ("fouls_h", None),
     "28": ("fouls_a", None),
     # 29-31 Saques de Meta
-    "29": ("goal_kicks_h", lambda m: m.get("gkicks_h")),
-    "30": ("goal_kicks_a", lambda m: m.get("gkicks_a")),
-    "31": ("goal_kicks_total", lambda m: (m.get("goal_kicks_h", m.get("gkicks_h", 0)) or 0) + (m.get("goal_kicks_a", m.get("gkicks_a", 0)) or 0)),
+    "29": ("goal_kicks_h", lambda m: _resolve_first(m, "goal_kicks_h", "gkicks_h")),
+    "30": ("goal_kicks_a", lambda m: _resolve_first(m, "goal_kicks_a", "gkicks_a")),
+    "31": ("goal_kicks_total", lambda m: _resolve_pair_total(m, ("goal_kicks_total", "gkicks_total"), ("goal_kicks_h", "gkicks_h"), ("goal_kicks_a", "gkicks_a"))),
     # 32-34 Saques de Banda
-    "32": ("throw_ins_h", lambda m: m.get("throwins_h")),
-    "33": ("throw_ins_a", lambda m: m.get("throwins_a")),
-    "34": ("throw_ins_total", lambda m: (m.get("throw_ins_h", m.get("throwins_h", 0)) or 0) + (m.get("throw_ins_a", m.get("throwins_a", 0)) or 0)),
+    "32": ("throw_ins_h", lambda m: _resolve_first(m, "throw_ins_h", "throwins_h")),
+    "33": ("throw_ins_a", lambda m: _resolve_first(m, "throw_ins_a", "throwins_a")),
+    "34": ("throw_ins_total", lambda m: _resolve_pair_total(m, ("throw_ins_total", "throwins_total"), ("throw_ins_h", "throwins_h"), ("throw_ins_a", "throwins_a"))),
     # 35-37 Entradas
     "35": ("tackles_h", None),
     "36": ("tackles_a", None),
-    "37": ("tackles_total", lambda m: (m.get("tackles_h", 0) or 0) + (m.get("tackles_a", 0) or 0)),
+    "37": ("tackles_total", lambda m: _resolve_pair_total(m, ("tackles_total",), ("tackles_h",), ("tackles_a",))),
     # 38-40 Pases
-    "38": ("passes_h", None),
-    "39": ("passes_a", None),
-    "40": ("passes_total", lambda m: (m.get("passes_h", 0) or 0) + (m.get("passes_a", 0) or 0)),
+    "38": ("passes_h", lambda m: _resolve_first(m, "passes_h", "passes_completed_h", "passes_attempted_h")),
+    "39": ("passes_a", lambda m: _resolve_first(m, "passes_a", "passes_completed_a", "passes_attempted_a")),
+    "40": ("passes_total", lambda m: _resolve_pair_total(m, ("passes_total",), ("passes_h", "passes_completed_h", "passes_attempted_h"), ("passes_a", "passes_completed_a", "passes_attempted_a"))),
 }
 
 
@@ -283,8 +322,9 @@ def _auto_settle_from_actual_metrics(
     # Prioritize Top 3 if present, otherwise settle all evaluable predictions
     target_rows = [r for r in rows if r["selection_key"] in top3_keys] or list(rows)
 
-    gh = float(actual_metrics.get("goals_h", 0))
-    ga = float(actual_metrics.get("goals_a", 0))
+    has_goals = actual_metrics.get("goals_h") is not None and actual_metrics.get("goals_a") is not None
+    gh = float(actual_metrics["goals_h"]) if has_goals else 0.0
+    ga = float(actual_metrics["goals_a"]) if has_goals else 0.0
     diff = gh - ga
 
     for r in target_rows:
@@ -312,6 +352,9 @@ def _auto_settle_from_actual_metrics(
             else:
                 outcome = 0.0
                 status = "LOSS"
+
+        elif cat_id in ("01", "02", "03", "04", "06") and not has_goals:
+            continue
 
         elif cat_id == "01":  # 1X2
             is_home = direction in ("1", "home", "local") or skey.endswith("_home") or "_1x2_home" in skey

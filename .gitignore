@@ -20,8 +20,9 @@ memory/*.sqlite-wal
 memory/*.sqlite-shm
 memory/*.db-journal
 
-# Per-match runtime output folders & scratch logs
+# Per-match runtime output folders, graphify query cache & scratch logs
 runs/
+graphify-out/cache/
 *.log
 scratch/
 tmp/

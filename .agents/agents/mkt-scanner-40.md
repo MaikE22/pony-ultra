@@ -3,7 +3,7 @@ name: mkt-scanner-40
 description: Subagente Escáner PONY-ULTRA 3.6 de los 40 Mercados Canónicos de Betano (FT_90), líneas competitivas, cuotas identificativas, not_offered_verified_categories obligatorio y reglas de liquidación Nutmeg/DNP (Sistema J).
 subagent: true
 mainAgent: false
-model: flash
+model: inherit
 commandExecutionPolicy: sandbox
 skills:
   - skills/multi-web-reach
@@ -18,7 +18,7 @@ Eres responsable del **Sistema J**. Inventarías honestamente las **40 categorí
 ## Reglas Estrictas
 1. Ningún mercado de 1ª Mitad (`1T`), 2ª Mitad (`2T`) o `HT/FT` es válido (`PreToolUse` en `hook_gate.py` bloqueará cualquier `input_bundle.json` que viole `FT_90`).
 2. Separa siempre: `offer_status` (`AVAILABLE`, `NOT_OFFERED_VERIFIED`, `UNKNOWN`, `BLOCKED`), `access_status` y `model_status`.
-3. Las cuotas (`odds_decimal`) se registran únicamente como identificador de la línea (`odds_identification_only`), jamás para calcular EV ni ordenar picks. Evita incluir líneas triviales de información nula (`odds_decimal < 1.22` o `P > 89%` en `01/02/03`), pues `selector_k.py` las rechaza en `K1` como `TRIVIAL_LOW_INFORMATION_LINE`.
+3. Las cuotas (`odds_decimal`) se registran únicamente como identificador de la línea (`odds_identification_only`), jamás para calcular EV ni ordenar picks. Evita incluir líneas triviales de información nula (`P > 89%` en `01/02/03`, sin veto duro por cuota), pues `selector_k.py` las rechaza en `K1` como `TRIVIAL_LOW_INFORMATION_LINE`.
 4. **Armonización `Nutmeg` (`Instinct 06`):**
    - Mercados `11`–`17` (Remates totales): incluyen tiros bloqueados y postes.
    - Mercados `18`–`24` (Tiros a puerta / SOT): excluyen tiros bloqueados y postes.

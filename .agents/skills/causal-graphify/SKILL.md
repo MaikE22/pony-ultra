@@ -14,8 +14,16 @@ Cada hecho táctico o estadístico debe registrarse en el `input_bundle.json` co
 - `INFERRED`: Inferencia táctica respaldada por datos (ej. lateral profundo contra extremo que no repliega genera superioridad 2v1 en carril externo).
 - `AMBIGUOUS`: Duda explícita (ej. titularidad en duda de un mediocentro clave).
 
-## 2. Tipos de Relación Causal (`Causal-Memory`)
+## 2. Tipos de Nodo Reconocidos por el Simulador (`node_type`)
+Usa exactamente estos tipos para que `apply_causal_graph_to_params` modularice `TeamParams` sin fallos:
+- `TACTICAL_MECHANISM` / `TACTICAL_DUEL` / `tactic`: emparejamientos en 5 carriles, bloqueos defensivos (`SHOT_BLOCK`, `LOW_BLOCK`) y embudos hacia córner (`WIDE_FUNNEL`, `CORNER`).
+- `CONTEXT_RISK`: fatiga, bajas defensivas o fragilidad por equipo (`AWAY_FRAGILITY`, `FATIGUE`, `BAJAS`).
+- `CONTEXT_REFEREE` / `REFEREE`: árbitro confirmado; incluir tasa numérica si se conoce (ej. `"3.8 amarillas/p"`, `"4.8 amarillas/p"`).
+- `CONTEXT_ENVIRONMENTAL`: altitud (`>=2000 msnm`) o calor extremo (`>=30 C`).
+- `COACH`, `PLAYER`, `MARKET`: entrenador actual, perfiles clave y `selection_key` (`mkt_*` o `cat_XX`).
+
+## 3. Tipos de Relación Causal (`Causal-Memory`)
 - `caused`: Mecanismo directo que produce la estadística.
 - `enabled`: Condición táctica o de contexto que facilita el desenlace.
-- `prevented`: Mecanismo defensivo o de control que **inhibe** la estadística (fundamental para mercados `Under` o para descartar `Over` engañosos).
+- `prevented`: Mecanismo defensivo o de control que **inhibe** la estadística (fundamental para mercados `Under`, anular mecanismos rivales o descartar `Over` engañosos).
 - `contradicts`: Evidencia contraria directa (activa el detector `Sheaf Contradictions` en `hypergraph_db.py`).

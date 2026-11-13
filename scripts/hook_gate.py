@@ -68,20 +68,7 @@ def _resolve_player_target(
     if raw_clean in all_profiles:
         return True, "OK", raw_clean
 
-    # 3. Entity resolver module if available
-    try:
-        from pony_engine.entity_resolver import resolve_player
-        res = resolve_player(raw_clean, all_profiles, aliases=aliases)
-        if isinstance(res, tuple) and len(res) >= 2:
-            canon, method = res[0], res[1]
-            if canon and canon in all_profiles:
-                return True, "OK", canon
-            if method and "ambiguous" in str(method).lower():
-                return False, f"apunta a jugador='{raw_clean}' que es ambiguo ({method}) en player_profiles.", None
-    except (ImportError, Exception):
-        pass
-
-    # 4. NFKD normalized match (accents, lowercase, punctuation folding)
+    # 3. NFKD normalized match (accents, lowercase, punctuation folding)
     norm_target = _normalize_player_slug(raw_clean)
     if not norm_target:
         return False, "nombre de jugador vacío o no especificado.", None
@@ -160,15 +147,10 @@ def get_instincts_summary() -> str:
             f"PONY-ULTRA 3.6 Hypergraph listo | UTC: {now_utc} | {tools_tag} | "
             "Escribe 'Equipo A vs Equipo B' para iniciar Fases 0-7."
         )
+    conn = None
     try:
-        try:
-            from pony_engine.hypergraph_db import open_connection
-            conn = open_connection(str(DB_PATH))
-        except (ImportError, AttributeError):
-            conn = sqlite3.connect(str(DB_PATH), timeout=2.0)
-            conn.execute("PRAGMA journal_mode=WAL;")
-            conn.execute("PRAGMA synchronous=NORMAL;")
-            conn.execute("PRAGMA busy_timeout=5000;")
+        from pony_engine.hypergraph_db import open_connection
+        conn = open_connection(str(DB_PATH))
         cur = conn.cursor()
         cur.execute("SELECT COUNT(*) FROM runs")
         runs_count = cur.fetchone()[0]
@@ -181,7 +163,6 @@ def get_instincts_summary() -> str:
             "WHERE active = 1 ORDER BY confidence DESC LIMIT 6"
         )
         instincts = cur.fetchall()
-        conn.close()
         inst_str = "; ".join(
             [f"[{k} ({c:.2f})]: {r}" for k, r, c in instincts]
         ) if instincts else "Sin instintos adicionales aún."
@@ -192,6 +173,12 @@ def get_instincts_summary() -> str:
         )
     except Exception as exc:
         return f"PONY-ULTRA 3.6 Activo en D:\\GOAL | UTC: {now_utc} (DB status: {exc})"
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
 
 
 def handle_session_start() -> None:

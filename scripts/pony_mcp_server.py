@@ -51,7 +51,7 @@ from pony_engine.langfuse_bridge import (
 TOOLS_SCHEMA: List[Dict[str, Any]] = [
     {
         "name": "pony_init_run",
-        "description": "Initialize a PONY-ULTRA 3.4 match run in SQLite Hypergraph with Temporal-Core regime and active Instincts.",
+        "description": "Initialize a PONY-ULTRA 3.6 match run in SQLite Hypergraph with Temporal-Core regime and active Instincts.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -67,7 +67,7 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
     },
     {
         "name": "pony_run_pipeline",
-        "description": "Run the complete deterministic PONY-ULTRA 3.4 FT_90 pipeline (Graphify + Causal Param Modulation + 2-Phase 45'+45' Sims + Pareto 4D + Bradley-Terry MLE + Phi/POPCNT + K2 Certificate + Langfuse OTLP v4) and return the RTK Compact Digest.",
+        "description": "Run the complete deterministic PONY-ULTRA 3.6 FT_90 pipeline (Graphify + Causal Param Modulation + 2-Phase 45'+45' Sims + Pareto 4D + Bradley-Terry MLE + Phi/POPCNT + K2 Certificate + Langfuse OTLP v4) and return the RTK Compact Digest.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -93,7 +93,7 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
     },
     {
         "name": "pony_validate_bundle",
-        "description": "Validate an input_bundle.json against all PONY-ULTRA 3.4 invariants (40 canonical markets, FT_90 only, Nutmeg settlement rules, player_profiles integrity, and graph orphan detection).",
+        "description": "Validate an input_bundle.json against all PONY-ULTRA 3.6 invariants (40 canonical markets, FT_90 only, Nutmeg settlement rules, player_profiles integrity, and graph orphan detection).",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -232,11 +232,16 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
     h_profiles = {p.get("player") for p in h_raw if isinstance(p, dict)} if isinstance(h_raw, list) else set((h_raw or {}).keys())
     a_profiles = {p.get("player") for p in a_raw if isinstance(p, dict)} if isinstance(a_raw, list) else set((a_raw or {}).keys())
     all_profiles = {p for p in (h_profiles | a_profiles) if p}
-    unconfirmed_starters = {
-        p.get("player")
-        for p in (list(h_raw if isinstance(h_raw, list) else []) + list(a_raw if isinstance(a_raw, list) else []))
-        if isinstance(p, dict) and p.get("starter_confirmed") is False
-    }
+    unconfirmed_starters = set()
+    for prof_container in (h_raw, a_raw):
+        if isinstance(prof_container, list):
+            for p in prof_container:
+                if isinstance(p, dict) and p.get("starter_confirmed") is False and p.get("player"):
+                    unconfirmed_starters.add(p.get("player"))
+        elif isinstance(prof_container, dict):
+            for p_name, p_data in prof_container.items():
+                if isinstance(p_data, dict) and (p_data.get("starter_confirmed") is False or p_data.get("starter_projected") is False):
+                    unconfirmed_starters.add(p_name)
 
     orphan_offers: List[str] = []
     seen_sel_keys = set()
@@ -355,8 +360,16 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
             if isinstance(n, dict)
         )
     )
+    h_sample_raw = h_params.get("sample_n")
+    a_sample_raw = a_params.get("sample_n")
+    coach_sample_ok = (
+        h_sample_raw is not None
+        and a_sample_raw is not None
+        and int(h_sample_raw) >= 4
+        and int(a_sample_raw) >= 4
+    )
     deep_dive_5_pillars = {
-        "coach_sample_ok": int(h_params.get("sample_n", 10)) >= 4 and int(a_params.get("sample_n", 10)) >= 4,
+        "coach_sample_ok": coach_sample_ok,
         "starters_ok": len(unconfirmed_starters) == 0,
         "rest_21d_ok": bool(has_rest_signal),
         "referee_ok": (not has_discipline_offers) or has_ref_node or ("referee_discipline_multiplier" in h_params),
@@ -377,10 +390,16 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def handle_tool_call(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
-    db = PonyHypergraphDB()
+    _db_instance: Optional[PonyHypergraphDB] = None
+
+    def get_db() -> PonyHypergraphDB:
+        nonlocal _db_instance
+        if _db_instance is None:
+            _db_instance = PonyHypergraphDB()
+        return _db_instance
 
     if name == "pony_init_run":
-        info = db.init_fixture_and_run(
+        info = get_db().init_fixture_and_run(
             home_team=args["home"],
             away_team=args["away"],
             competition=args.get("competition", "OFFICIALLY_VERIFIED"),
@@ -409,6 +428,7 @@ def handle_tool_call(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
         rid = args.get("run_id")
         nid = args.get("node_id")
         top_k = int(args.get("top_k", 5))
+        db = get_db()
         out: Dict[str, Any] = {
             "active_instincts": db.get_active_instincts(),
             "recent_runs": db.list_runs(limit=5),
@@ -445,7 +465,7 @@ def handle_tool_call(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
     if name == "pony_post_mortem":
         payload = json.loads(Path(args["post_mortem_file"]).read_text(encoding="utf-8"))
         res = record_post_mortem_and_dream(
-            db=db,
+            db=get_db(),
             fixture_id=payload["fixture_id"],
             run_id=payload["run_id"],
             actual_metrics=payload.get("actual_metrics", {}),

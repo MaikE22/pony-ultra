@@ -115,6 +115,24 @@ class TeamParams:
         self.opponent_block_rate = min(0.60, max(0.0, float(self.opponent_block_rate)))
         self.xi_uncertainty = min(0.40, max(0.0, float(self.xi_uncertainty)))
         self.sample_n = max(1, int(self.sample_n))
+        if isinstance(self.player_profiles, dict):
+            normalized_profiles: List[Dict[str, Any]] = []
+            for p_name, p_data in self.player_profiles.items():
+                if isinstance(p_data, dict):
+                    entry = dict(p_data)
+                    entry.setdefault("player", str(p_name))
+                    if "shots_per90" in entry and "share" not in entry:
+                        entry["share"] = max(0.02, float(entry["shots_per90"]) / max(8.0, float(self.expected_shots)))
+                    if "sot_per90" in entry and "sot_rate" not in entry and float(entry.get("shots_per90") or 0.0) > 0:
+                        entry["sot_rate"] = min(0.75, max(0.10, float(entry["sot_per90"]) / float(entry["shots_per90"])))
+                    if "starter_projected" in entry and "starter_confirmed" not in entry:
+                        entry["starter_confirmed"] = bool(entry["starter_projected"])
+                    normalized_profiles.append(entry)
+                elif isinstance(p_data, (int, float)):
+                    normalized_profiles.append({"player": str(p_name), "share": float(p_data)})
+            self.player_profiles = normalized_profiles
+        elif not isinstance(self.player_profiles, list):
+            self.player_profiles = []
         if self.rest_days is not None:
             self.rest_days = max(0.0, float(self.rest_days))
         if self.matches_21d is not None:
@@ -195,14 +213,30 @@ def apply_causal_graph_to_params(
     applied_fatigue_home = False
     applied_fatigue_away = False
 
+    inhibited_nodes: set = set()
+    if edges:
+        net_flow: Dict[str, float] = {}
+        for e in edges:
+            if not isinstance(e, dict):
+                continue
+            tgt = _norm_ascii(e.get("target") or e.get("target_id") or "")
+            rel = str(e.get("relation") or e.get("relation_type") or "enabled").strip().lower()
+            w = float(e.get("weight", 1.0) or 1.0)
+            sign = -1.0 if rel in ("prevented", "inhibited", "contradicts", "suppressed", "neutralized") else 1.0
+            if tgt:
+                net_flow[tgt] = net_flow.get(tgt, 0.0) + sign * w
+        inhibited_nodes = {k for k, v in net_flow.items() if v < -1e-6}
+
     for n in nodes:
         nid = _norm_ascii(n.get("node_id", ""))
+        if nid in inhibited_nodes:
+            continue
         ntype = _norm_ascii(n.get("node_type", ""))
         label = str(n.get("label", ""))
         label_u = _norm_ascii(label)
 
         is_ref = ("REFEREE" in ntype or "REFEREE" in nid or "REF_" in nid or "ARBITR" in label_u)
-        is_env = ("ENVIRONMENTAL" in ntype)
+        is_env = ("ENVIRONMENTAL" in ntype or "ENV" in ntype or "ALTITUD" in label_u or "ALTITUDE" in nid or "CLIMA" in label_u or "WEATHER" in nid or "CALOR" in label_u or "HEAT" in nid)
         is_ref_or_env = is_ref or is_env
         is_corner_or_wide = ("CORNER" in nid or "WIDE" in nid)
 
@@ -240,7 +274,9 @@ def apply_causal_graph_to_params(
                 mentions_home_def = ("HOME" in nid and "AWAY" not in nid) or (
                     _owner == "home" and "VISITANTE" not in label_u
                 )
-                if mentions_home_def and not any(tok in label_u for tok in ("ORBAN", "LUKEBA")):
+                if any(neg in label_u or neg in nid for neg in ("SIN BLOQUE", "NO BLOCK", "NO SHOT BLOCK")):
+                    continue
+                if mentions_home_def:
                     if not applied_block_for_away_shots:
                         old_b = away.opponent_block_rate
                         away.opponent_block_rate = min(0.42, round(away.opponent_block_rate + delta_b, 4))
@@ -258,7 +294,9 @@ def apply_causal_graph_to_params(
                         )
 
         # 2. Wide funnel / high corner & touchline throw-in mechanism node (single-lock per match)
-        if not applied_corner_funnel and ("CORNER" in nid or "WIDE_FUNNEL" in nid) and ntype in ("TACTICAL_MECHANISM", "TACTICAL"):
+        if not applied_corner_funnel and ("CORNER" in nid or "WIDE_FUNNEL" in nid or "EMBUDO" in label_u) and (
+            ntype in ("TACTICAL_MECHANISM", "TACTICAL", "TACTIC", "TACTICAL_SYSTEM") or "TACTIC" in ntype
+        ):
             old_ch, old_ca = home.expected_corners, away.expected_corners
             home.expected_corners = round(home.expected_corners * 1.03, 3)
             away.expected_corners = round(away.expected_corners * 1.03, 3)
@@ -270,14 +308,13 @@ def apply_causal_graph_to_params(
             )
 
         # 3. Multi-competition fatigue / away fragility context risk (NFKD matched)
-        if ntype == "CONTEXT_RISK" or "FRAGILITY" in nid or "FATIGUE" in nid:
+        if ntype in ("CONTEXT_RISK", "RISK") or "FRAGILITY" in nid or "FATIGUE" in nid or "FATIGA" in label_u or ("BAJAS" in label_u and "DEF" in nid):
             penalty = round(0.04 * rest_inst_conf, 4)
             if (
                 away_u in label_u
                 or any(t in label_u or t in nid for t in away_toks)
                 or "AWAY" in nid
-                or "RBL" in nid
-                or "LEIPZIG" in label_u
+                or _first_team_mention(label_u) == "away"
             ):
                 old_g = away.expected_goals
                 away.expected_goals = round(max(0.4, away.expected_goals * (1.0 - penalty)), 4)
@@ -304,7 +341,7 @@ def apply_causal_graph_to_params(
             home.expected_goal_kicks = round(home.expected_goal_kicks * 1.02, 3)
             away.expected_goal_kicks = round(away.expected_goal_kicks * 1.025, 3)
             applied_altitude = True
-            if "PARITY" not in nid and "GUARNE" not in label_u and "PARIDAD" not in label_u:
+            if "PARITY" not in nid and "PARIDAD" not in label_u:
                 old_ga = away.expected_goals
                 away.expected_goals = round(max(0.35, away.expected_goals * 0.965), 4)
                 home.trailing_volume_boost = round(min(1.42, home.trailing_volume_boost + 0.025), 4)
@@ -335,9 +372,15 @@ def apply_causal_graph_to_params(
             )
 
         # 6. Referee discipline rigor / lenience node (single-lock per match)
-        _ref_lenient = any(k in nid or k in label_u for k in ("LENIENT", "PERMISIV", "BAJO RIGOR", "FLUIDO"))
+        _card_match = re.search(r"(\d+(?:[.,]\d+)?)\s*(?:amarillas|tarjetas|cards|yc)\b", label_u, re.IGNORECASE)
+        _ref_card_avg = float(_card_match.group(1).replace(",", ".")) if _card_match else None
+        _ref_lenient = any(k in nid or k in label_u for k in ("LENIENT", "PERMISIV", "BAJO RIGOR", "FLUIDO")) or (
+            _ref_card_avg is not None and _ref_card_avg < 4.2
+        )
+        _ref_strict_kw = any(k in nid or k in label_u for k in ("RIGOR", "FRICTION", "ESTRICTO", "STRICT", "ALTO RIGOR", "HIGH CARDS"))
+        _ref_strict_num = _ref_card_avg is not None and _ref_card_avg >= 4.2
         if not applied_referee and is_ref:
-            if not _ref_lenient and any(k in nid or k in label_u for k in ("RIGOR", "CARDS", "FRICTION", "AMARILLAS", "TARJETAS", "ESTRICTO")):
+            if not _ref_lenient and (_ref_strict_kw or _ref_strict_num or any(k in nid for k in ("CARDS", "TARJETAS"))):
                 old_dm = home.referee_discipline_multiplier
                 home.referee_discipline_multiplier = round(min(1.25, home.referee_discipline_multiplier * 1.05), 4)
                 away.referee_discipline_multiplier = round(min(1.25, away.referee_discipline_multiplier * 1.05), 4)
@@ -655,8 +698,22 @@ def simulate_fixture_ft90(
             rem_sot = team_sot
             rem_share = 1.0
             block_atten = 1.0 - 0.32 * max(0.0, team_block_r - 0.25)
+            if isinstance(team_profiles, dict):
+                _t_shots = float(home.expected_shots if team_profiles is home.player_profiles else away.expected_shots)
+                team_profiles = [
+                    {
+                        "player": k,
+                        "share": v.get("share", max(0.02, float(v.get("shots_per90", 1.0)) / max(8.0, _t_shots)))
+                        if isinstance(v, dict)
+                        else 0.10,
+                        **(v if isinstance(v, dict) else {}),
+                    }
+                    for k, v in team_profiles.items()
+                ]
             for p in team_profiles:
-                p_name = p["player"]
+                if not isinstance(p, dict):
+                    continue
+                p_name = str(p.get("player") or p.get("player_name") or p.get("name") or "")
                 base_share = min(0.60, max(0.01, float(p.get("share", 0.18))))
                 starter_ok = bool(p.get("starter_confirmed", True))
                 exp_mins = float(p.get("expected_minutes", 90.0 if starter_ok else 28.0))

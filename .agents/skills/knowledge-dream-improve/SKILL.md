@@ -1,12 +1,12 @@
 ---
 name: knowledge-dream-improve
 description: >-
-  Ciclo de auto-mejora continua PONY-ULTRA 3.4 en 4 fases (Orient -> Gather -> Consolidate -> Prune)
+  Ciclo de auto-mejora continua PONY-ULTRA 3.6 en 4 fases (Orient -> Gather -> Consolidate -> Prune)
   para auditar resultados reales post-partido, calcular Brier/Log-Loss, evolucionar Instincts
   y publicar scores empíricos en Langfuse Pro Cloud OTLP v4.
 ---
 
-# Knowledge-Dream & Instincts v3.4 (Auto-Mejora Continua Post-Partido + Langfuse Scores)
+# Knowledge-Dream & Instincts v3.6 (Auto-Mejora Continua Post-Partido + Langfuse Scores)
 
 Activa esta skill cuando el usuario pida evaluar cómo salieron los picks de un partido ya jugado (`post-mortem` o `evaluar partido`).
 

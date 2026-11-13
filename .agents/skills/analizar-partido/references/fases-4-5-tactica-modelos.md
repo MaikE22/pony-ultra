@@ -59,7 +59,7 @@
     ]
   },
   "nodes": [
-    {"node_id": "n_press_home", "node_type": "tactical", "label": "Presión alta Local en salida", "epistemic_tag": "EXTRACTED"}
+    {"node_id": "n_press_home", "node_type": "tactical_mechanism", "label": "Presión alta Local en salida", "epistemic_tag": "EXTRACTED"}
   ],
   "causal_edges": [
     {
