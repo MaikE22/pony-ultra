@@ -424,15 +424,53 @@ def _safe_finite_float(val: Any) -> Optional[float]:
 def generate_canonical_benchmark_offers(
     records: Any,
     missing_category_ids: List[Any],
+    existing_offers: Optional[List[Dict[str, Any]]] = None,
 ) -> List[Dict[str, Any]]:
     """
     Generates canonical benchmark lines (is_synthetic_benchmark=True, odds_decimal=1.85)
     for categories unoffered by bookmakers, ensuring 100% of the 40 canonical FT_90 markets
     are evaluated in 1_market_inventory_40.json and the simulation pipeline (Sistema J3 / Feature 4).
-    Computes empirical median from simulated records, rounding to nearest .5 line (Over & Under).
+    When `existing_offers` is provided, automatically shifts colliding alternative lines (Cat 14-16, 21-23)
+    so none are dropped by selector_k.py as DUPLICATE_ALTERNATIVE_LINE.
     """
     if not missing_category_ids:
         return []
+
+    enforce_unique = existing_offers is not None
+    used_sigs: set = set()
+    if existing_offers:
+        for eo in existing_offers:
+            if not isinstance(eo, dict):
+                continue
+            eo_st = str(eo.get("offer_status", "AVAILABLE")).strip().upper()
+            if eo_st in ("NOT_OFFERED_VERIFIED", "NOT_OFFERED", "UNAVAILABLE"):
+                continue
+            eo_cid = str(eo.get("category_id", "")).zfill(2)
+            eo_spec = CATALOG_BY_ID.get(eo_cid)
+            if not eo_spec:
+                continue
+            eo_parent = eo_spec.parent_category_id or eo_cid
+            eo_tgt = str(eo.get("target", "")).strip().lower()
+            eo_dir = str(eo.get("direction", "")).strip().lower()
+            eo_line = _safe_finite_float(eo.get("line"))
+            norm_l = round(eo_line, 3) if eo_line is not None else None
+            used_sigs.add((eo_parent, eo_tgt, eo_dir, norm_l))
+
+    def _pick_unique_line(cid: str, tgt: str, dirs: Tuple[str, ...], base_line: float) -> float:
+        if not enforce_unique:
+            return base_line
+        spec_c = CATALOG_BY_ID[cid]
+        parent_c = spec_c.parent_category_id or cid
+        tgt_l = tgt.strip().lower()
+        for off in (0.0, 1.0, 2.0, -1.0, 3.0, -2.0, 4.0, -3.0, 5.0):
+            cand = round(base_line + off, 3)
+            if cand < 0.5:
+                continue
+            if all((parent_c, tgt_l, d.lower(), cand) not in used_sigs for d in dirs):
+                for d in dirs:
+                    used_sigs.add((parent_c, tgt_l, d.lower(), cand))
+                return cand
+        return base_line
 
     # Unpack records
     rec_list: List[Dict[str, Any]] = []
@@ -611,7 +649,8 @@ def generate_canonical_benchmark_offers(
             med = statistics.median(vals) if vals else (1.5 if cat_id == "17" else 0.5)
             if not math.isfinite(med):
                 med = 1.5 if cat_id == "17" else 0.5
-            line = max(0.5, math.floor(med) + 0.5)
+            base_line = max(0.5, math.floor(med) + 0.5)
+            line = _pick_unique_line(cat_id, top_player, ("over", "under"), base_line)
             pos_ratio = (sum(1 for v in vals if v > line) / len(vals)) if vals else None
             for d in ("over", "under"):
                 is_degen_under = bool(
@@ -665,7 +704,8 @@ def generate_canonical_benchmark_offers(
                 if not math.isfinite(med):
                     _LOGGER.warning(f"Non-finite median for benchmark {cat_id} ({m_key}); skipping target {tgt}")
                     continue
-                line = max(0.5, math.floor(med) + 0.5)
+                base_line = max(0.5, math.floor(med) + 0.5)
+                line = _pick_unique_line(cat_id, tgt, ("over", "under"), base_line)
                 for d in ("over", "under"):
                     benchmark_offers.append({
                         "category_id": cat_id,
@@ -702,7 +742,8 @@ def generate_canonical_benchmark_offers(
             if not math.isfinite(med):
                 _LOGGER.warning(f"Non-finite median for category {cat_id} ({spec.key}:{m_key}); skipping.")
                 continue
-            line = max(0.5, math.floor(med) + 0.5)
+            base_line = max(0.5, math.floor(med) + 0.5)
+            line = _pick_unique_line(cat_id, tgt, ("over", "under"), base_line)
             for d in ("over", "under"):
                 benchmark_offers.append({
                     "category_id": cat_id,

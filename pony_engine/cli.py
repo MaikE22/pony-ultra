@@ -25,6 +25,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
+from pony_engine import __version__
+
 from pony_engine.catalog_40 import (
     CANONICAL_40_MARKETS,
     CATALOG_BY_ID,
@@ -188,7 +190,60 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
     nodes_list = bundle.get("nodes", [])
     edges_list = bundle.get("causal_edges", [])
     sources_list = bundle.get("sources", []) or []
-    observations_list = bundle.get("observations", []) or []
+    observations_list = list(bundle.get("observations", []) or [])
+    seen_obs = {
+        (str(o.get("subject_id", "")), str(o.get("metric", "")))
+        for o in observations_list
+        if isinstance(o, dict)
+    }
+    canonical_obs_metrics = (
+        "expected_goals",
+        "expected_xg",
+        "expected_xga",
+        "expected_shots",
+        "sot_accuracy_rate",
+        "opponent_block_rate",
+        "expected_corners",
+        "expected_fouls",
+        "expected_cards",
+        "expected_tackles",
+        "expected_throw_ins",
+        "expected_passes",
+        "possession_share",
+        "xi_uncertainty",
+        "sample_n",
+        "league_prior_goals",
+        "shrinkage_k",
+        "trailing_volume_boost",
+        "referee_foul_multiplier",
+        "referee_discipline_multiplier",
+        "rest_days",
+        "matches_21d",
+        "ppda",
+        "field_tilt",
+        "set_piece_xg_share",
+        "gk_save_rate",
+    )
+    for subj, params_dict in (("home", bundle.get("home_params") or {}), ("away", bundle.get("away_params") or {})):
+        if not isinstance(params_dict, dict):
+            continue
+        for m_k in canonical_obs_metrics:
+            if (subj, m_k) in seen_obs:
+                continue
+            val = params_dict.get(m_k)
+            if isinstance(val, (int, float)) and not isinstance(val, bool):
+                observations_list.append(
+                    {
+                        "subject_id": subj,
+                        "metric": m_k,
+                        "value": float(val),
+                        "period": "FT_90",
+                        "provider": "pony_engine_params_topup",
+                        "published_at_utc": as_of_utc,
+                        "epistemic_tag": "INFERRED",
+                    }
+                )
+                seen_obs.add((subj, m_k))
     db.load_graph_bundle(
         fixture_id=fixture_id,
         run_id=run_id,
@@ -233,17 +288,25 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
     offers: List[Dict[str, Any]] = list(bundle.get("offers", []))
     not_offered_cats = bundle.get("not_offered_verified_categories")
 
-    # Discover categories lacking commercial offers to generate canonical benchmark lines
-    offered_cat_ids = set()
+    # Discover categories lacking non-colliding commercial offers to generate canonical benchmark lines
+    offered_non_colliding_cats = set()
+    seen_offer_sigs = set()
     for o in offers:
         cid = str(o.get("category_id", "")).zfill(2)
         st = str(o.get("offer_status", "AVAILABLE")).strip().upper()
         if st not in ("NOT_OFFERED_VERIFIED", "NOT_OFFERED", "UNAVAILABLE") and cid in CATALOG_BY_ID:
-            offered_cat_ids.add(cid)
-
-    missing_cat_ids = [m.category_id for m in CANONICAL_40_MARKETS if m.category_id not in offered_cat_ids]
-    benchmark_offers = generate_canonical_benchmark_offers(sim_bundle["records"], missing_cat_ids)
-    all_offers = offers + benchmark_offers
+            spec_o = CATALOG_BY_ID[cid]
+            parent_o = spec_o.parent_category_id or cid
+            norm_l = round(float(o["line"]), 3) if o.get("line") is not None else None
+            sig_o = (
+                parent_o,
+                str(o.get("target", "")).strip().lower(),
+                str(o.get("direction", "")).strip().lower(),
+                norm_l,
+            )
+            if sig_o not in seen_offer_sigs:
+                seen_offer_sigs.add(sig_o)
+                offered_non_colliding_cats.add(cid)
 
     not_offered_cats = (
         bundle.get("not_offered_verified_categories")
@@ -251,6 +314,19 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
         or []
     )
     not_offered_set = {str(c).zfill(2) for c in not_offered_cats if str(c).strip()}
+
+    missing_cat_ids = [m.category_id for m in CANONICAL_40_MARKETS if m.category_id not in offered_non_colliding_cats]
+    benchmark_offers = generate_canonical_benchmark_offers(
+        sim_bundle["records"],
+        missing_cat_ids,
+        existing_offers=offers,
+    )
+    for b_off in benchmark_offers:
+        if str(b_off.get("category_id", "")).zfill(2) in not_offered_set:
+            b_off["is_not_offered_benchmark"] = True
+            b_off["offer_status"] = "NOT_OFFERED_VERIFIED"
+
+    all_offers = offers + benchmark_offers
     inventory_offers = [
         o
         for o in all_offers
@@ -262,7 +338,10 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
     )
 
     active_offers = [
-        o for o in all_offers if str(o.get("offer_status", "AVAILABLE")).strip().upper() != "NOT_OFFERED_VERIFIED"
+        o
+        for o in all_offers
+        if str(o.get("offer_status", "AVAILABLE")).strip().upper() != "NOT_OFFERED_VERIFIED"
+        and not o.get("is_not_offered_benchmark")
     ]
     evaluated_sim_map: Dict[str, Dict[str, Any]] = {}
     for offer in active_offers:
@@ -338,6 +417,7 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
         "shrunk_lambda_away": sim_bundle["shrunk_lambda_away"],
         "dixon_coles_rho": sim_bundle["dixon_coles_rho"],
         "invariants_ok": sim_bundle["invariants_ok"],
+        "script_distribution": sim_bundle.get("script_distribution", {}),
         "ignored_team_param_keys": {"home": h_unknown, "away": a_unknown},
         "god_nodes": god_nodes,
         "sheaf_contradictions": contradictions,
@@ -354,18 +434,7 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
     receipt_sha256 = hashlib.sha256(master_bytes).hexdigest()
     master_output["receipt_sha256"] = receipt_sha256
 
-    # Sync run trace + 5 spans + 3 pick spans + 21 scores to Langfuse Pro Cloud (unless --no-langfuse)
-    if not getattr(args, "no_langfuse", False):
-        lf_res = sync_run_to_langfuse(master_output, bundle=bundle, version_tag="3.4.0")
-        master_output["langfuse_telemetry"] = {
-            "synced": lf_res.get("synced", False),
-            "trace_id": lf_res.get("trace_id"),
-            "session_id": lf_res.get("session_id"),
-            "events_sent": lf_res.get("events_sent", 0),
-            "payload_bytes": lf_res.get("payload_bytes", 0),
-        }
-
-    # Persist predictions, comparisons and decisions in SQLite for post-mortem/Dream
+    # Persist predictions, comparisons and decisions in SQLite BEFORE remote Langfuse sync
     db.persist_run_outputs(
         run_id=run_id,
         evaluated=eligible,
@@ -375,6 +444,23 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
         dependency_matrix=selection_result["dependency_matrix"],
         receipt_sha256=receipt_sha256,
     )
+
+    # Sync run trace + 5 spans + 3 pick spans + 21 scores to Langfuse Pro Cloud (unless --no-langfuse)
+    if not getattr(args, "no_langfuse", False):
+        try:
+            lf_res = sync_run_to_langfuse(master_output, bundle=bundle, version_tag=__version__)
+            master_output["langfuse_telemetry"] = {
+                "synced": lf_res.get("synced", False),
+                "trace_id": lf_res.get("trace_id"),
+                "session_id": lf_res.get("session_id"),
+                "events_sent": lf_res.get("events_sent", 0),
+                "payload_bytes": lf_res.get("payload_bytes", 0),
+            }
+        except Exception as exc:
+            master_output["langfuse_telemetry"] = {
+                "synced": False,
+                "error": str(exc),
+            }
 
     (run_dir / "7_master_receipt.json").write_text(
         json.dumps(master_output, indent=2, ensure_ascii=False), encoding="utf-8"
@@ -462,7 +548,7 @@ def cmd_query_graph(args: argparse.Namespace) -> None:
 def cmd_langfuse_experiment(args: argparse.Namespace) -> None:
     res = run_langfuse_dataset_experiment(
         dataset_name=getattr(args, "dataset", "pony-ultra-golden-fixtures"),
-        experiment_name=getattr(args, "name", "v3.4.0-bugfix-verified"),
+        experiment_name=getattr(args, "name", f"v{__version__}-bugfix-verified"),
     )
     print(json.dumps(res, indent=2, ensure_ascii=False))
 
@@ -507,7 +593,7 @@ def main() -> None:
 
     p_lfe = sub.add_parser("langfuse-experiment", help="Run Dataset & Experiment benchmark on Langfuse Pro Cloud")
     p_lfe.add_argument("--dataset", default="pony-ultra-golden-fixtures")
-    p_lfe.add_argument("--name", default="v3.4.0-otel-v4-verified")
+    p_lfe.add_argument("--name", default=f"v{__version__}-otel-v4-verified")
     p_lfe.set_defaults(func=cmd_langfuse_experiment)
 
     p_lfm = sub.add_parser("langfuse-metrics", help="Query traces, scores, skills, and datasets from Langfuse Pro Cloud")

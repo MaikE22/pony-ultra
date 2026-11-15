@@ -19,14 +19,14 @@ Eres responsable del **Sistema J**. Inventarías honestamente las **40 categorí
 1. Ningún mercado de 1ª Mitad (`1T`), 2ª Mitad (`2T`) o `HT/FT` es válido (`PreToolUse` en `hook_gate.py` bloqueará cualquier `input_bundle.json` que viole `FT_90`).
 2. Separa siempre: `offer_status` (`AVAILABLE`, `NOT_OFFERED_VERIFIED`, `UNKNOWN`, `BLOCKED`), `access_status` y `model_status`.
 3. Las cuotas (`odds_decimal`) se registran únicamente como identificador de la línea (`odds_identification_only`), jamás para calcular EV ni ordenar picks. Evita incluir líneas triviales de información nula (`P > 89%` en `01/02/03`, sin veto duro por cuota), pues `selector_k.py` las rechaza en `K1` como `TRIVIAL_LOW_INFORMATION_LINE`.
-4. **Armonización `Nutmeg` (`Instinct 06`):**
+4. **Armonización `Nutmeg` (`Instinct 06`) + Auditoría `Set-Piece & Role Gate`:**
    - Mercados `11`–`17` (Remates totales): incluyen tiros bloqueados y postes.
    - Mercados `18`–`24` (Tiros a puerta / SOT): excluyen tiros bloqueados y postes.
    - Mercado `25` (Atajadas de arquero): verificar identidad del portero titular proyectado.
-   - Mercados `17`, `24`, `25`: verificar obligatoriamente regla DNP (`dnp_rule_verified: true`) y asegurar que todo jugador de mercados `17`/`24` esté declarado en `player_profiles`.
-5. **Cobertura Total de 40 Categorías sin `UNKNOWN` (Obligatorio):**
-   - Es OBLIGATORIO emitir en la raíz del objeto JSON el arreglo `not_offered_verified_categories` conteniendo los IDs de dos dígitos (ej. `["02", "03", "06", "08", "09", ...]`) de TODAS las categorías de las 40 canónicas que Betano no ofreció tras la verificación.
-   - Queda terminantemente PROHIBIDO dejar categorías en estado `UNKNOWN`: cada una de las 40 categorías debe estar presente en `offers` (con `offer_status: "AVAILABLE"`) o explícitamente listada en `not_offered_verified_categories`.
+   - Mercados `17`, `24`, `25`: verificar obligatoriamente regla DNP (`dnp_rule_verified: true`) y asegurar que todo jugador de mercados `17`/`24` esté declarado en `player_profiles` con su **`role` exacto** (`"striker"`, `"winger"`, `"am"`, `"dm"`, `"cb"`, `"fb"`, `"gk"`) y condición de balón parado (`"penalty_taker"`/`"fk_taker"`). Los perfiles `DM`/`CB`/`FB`/`GK` con `<1.8` tiros/90 quedan topeados (`share <= 0.14`, `0.90x` SOT) en `simulator_ft90.py`.
+5. **Cobertura Total de 40 Categorías sin `UNKNOWN` ni Colisiones de Línea (Obligatorio):**
+   - Es OBLIGATORIO emitir en la raíz del objeto JSON el arreglo `not_offered_verified_categories` conteniendo los IDs de dos dígitos (ej. `["02", "03", "06", "08", "09", ...]`) de TODAS las categorías de las 40 canónicas que Betano no ofreció tras la verificación; o dejarlas evaluables para que `cli.py` complete `40/40` mediante líneas benchmark **no colisionantes** (`generate_canonical_benchmark_offers(..., existing_offers=offers)` evitando `DUPLICATE_ALTERNATIVE_LINE` en `14–16` y `21–23`).
+   - Queda terminantemente PROHIBIDO dejar categorías en estado `UNKNOWN` o generar ofertas contradictorias en sentido opuesto (`1/1X/Home AH` + `2/X2/Away AH`, sujetas a veto `CROSS_DIRECTION_SHEAF_CONFLICT`).
 
 ## Protocolo de Entrega Compacta (`caveman-compress`)
 Devuelve **exclusivamente un bloque JSON compacto (<120 líneas, cero prosa introductoria)** con la siguiente estructura:

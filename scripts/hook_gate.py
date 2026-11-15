@@ -11,6 +11,7 @@ Integrates:
 - Zero wasted PostToolUse process spawns.
 """
 import json
+import os
 import re
 import sqlite3
 import sys
@@ -30,6 +31,11 @@ except Exception:
     __version__ = "3.6.0"
 
 DB_PATH = BASE_DIR / "memory" / "pony_hypergraph.sqlite"
+
+
+def _get_db_path() -> Path:
+    env_p = os.environ.get("PONY_DB_PATH", "").strip()
+    return Path(env_p) if env_p else DB_PATH
 
 
 def _normalize_player_slug(name: str) -> str:
@@ -142,7 +148,8 @@ def get_instincts_summary() -> str:
         f"Langfuse={'PRO-CLOUD' if lf_ok else 'LOCAL'} | MCP=pony-ultra-mcp+graphify-mcp"
     )
 
-    if not DB_PATH.exists():
+    db_target = _get_db_path()
+    if not db_target.exists():
         return (
             f"PONY-ULTRA 3.6 Hypergraph listo | UTC: {now_utc} | {tools_tag} | "
             "Escribe 'Equipo A vs Equipo B' para iniciar Fases 0-7."
@@ -150,7 +157,7 @@ def get_instincts_summary() -> str:
     conn = None
     try:
         from pony_engine.hypergraph_db import open_connection
-        conn = open_connection(str(DB_PATH))
+        conn = open_connection(str(db_target))
         cur = conn.cursor()
         cur.execute("SELECT COUNT(*) FROM runs")
         runs_count = cur.fetchone()[0]
@@ -214,6 +221,61 @@ def handle_session_start() -> None:
         print(json.dumps(fallback))
 
 
+def _validate_player_profiles_list(
+    h_raw: Any,
+    a_raw: Any,
+) -> Tuple[List[str], List[str]]:
+    """
+    Validates starter_confirmed type and physical shot share bounds across home/away player_profiles.
+    Returns (errors, poacher_warnings).
+    """
+    errors: List[str] = []
+    warnings: List[str] = []
+    for side_key, raw_profs in (("home_params", h_raw), ("away_params", a_raw)):
+        prof_entries: List[Tuple[str, Dict[str, Any]]] = []
+        if isinstance(raw_profs, list):
+            for p in raw_profs:
+                if isinstance(p, dict):
+                    prof_entries.append((str(p.get("player") or p.get("player_name") or p.get("name") or "?"), p))
+        elif isinstance(raw_profs, dict):
+            for p_k, p_v in raw_profs.items():
+                if isinstance(p_v, dict):
+                    prof_entries.append((str(p_v.get("player") or p_k), p_v))
+
+        for p_name, p_dict in prof_entries:
+            if "starter_confirmed" in p_dict and not isinstance(p_dict.get("starter_confirmed"), bool):
+                errors.append(
+                    f"Perfil de jugador '{p_name}' en {side_key} tiene starter_confirmed inválido (debe ser booleano true/false)."
+                )
+            if "share" in p_dict and p_dict.get("share") is not None:
+                try:
+                    sh_val = float(p_dict["share"])
+                except (TypeError, ValueError):
+                    errors.append(
+                        f"Perfil de jugador '{p_name}' en {side_key} tiene share no numérico: {p_dict.get('share')!r}."
+                    )
+                    continue
+                if sh_val < 0.0 or sh_val > 0.60:
+                    errors.append(
+                        f"Perfil de jugador '{p_name}' en {side_key} tiene share fuera de rango [0.0, 0.60]: {sh_val}."
+                    )
+                    continue
+                role_l = str(p_dict.get("role") or "").strip().lower()
+                has_explicit_no_pk = ("penalty_taker" in p_dict or "is_pk_taker" in p_dict) and not bool(
+                    p_dict.get("penalty_taker") or p_dict.get("is_pk_taker") or p_dict.get("fk_taker")
+                )
+                if role_l in {"st", "cf", "striker", "9", "forward", "fw", "delantero", "poacher", "centrodelantero"} and has_explicit_no_pk:
+                    if sh_val > 0.30:
+                        errors.append(
+                            f"Perfil de delantero '{p_name}' ({p_dict.get('role')}) sin balón parado (penalty_taker=False) excede el tope físico de share ({sh_val} > 0.30)."
+                        )
+                    elif sh_val > 0.22:
+                        warnings.append(
+                            f"Poacher isolation risk on '{p_name}' (role={p_dict.get('role')}, share={sh_val}, penalty_taker=False): simulator applies Gamma(5.5) dispersion & share cap"
+                        )
+    return errors, warnings
+
+
 def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
     try:
         bundle = json.loads(raw_content)
@@ -228,6 +290,9 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
 
     h_raw = (bundle.get("home_params") or {}).get("player_profiles", [])
     a_raw = (bundle.get("away_params") or {}).get("player_profiles", [])
+    prof_errors, _ = _validate_player_profiles_list(h_raw, a_raw)
+    if prof_errors:
+        return False, prof_errors[0]
     h_profiles = {p.get("player") for p in h_raw if isinstance(p, dict)} if isinstance(h_raw, list) else set(h_raw.keys())
     a_profiles = {p.get("player") for p in a_raw if isinstance(p, dict)} if isinstance(a_raw, list) else set(a_raw.keys())
     all_profiles = {p for p in (h_profiles | a_profiles) if p}

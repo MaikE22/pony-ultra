@@ -420,6 +420,623 @@ class TestV36RegressionAudit(unittest.TestCase):
         summary = hook_gate.get_instincts_summary()
         self.assertIsInstance(summary, str)
 
+    def test_40_of_40_non_colliding_alternative_lines(self) -> None:
+        from pony_engine.catalog_40 import (
+            CATALOG_BY_ID,
+            generate_canonical_benchmark_offers,
+        )
+        from pony_engine.simulator_ft90 import (
+            TeamParams,
+            evaluate_offer_on_simulations,
+            simulate_fixture_ft90,
+        )
+        from pony_engine.selector_k import evaluate_universal_eligibility
+
+        home = TeamParams(name="AlphaFC", expected_goals=1.6, expected_shots=13.5, sot_accuracy_rate=0.36)
+        away = TeamParams(name="BetaFC", expected_goals=1.1, expected_shots=10.5, sot_accuracy_rate=0.33)
+        sim = simulate_fixture_ft90(home, away, n_sims=400, seed=11)
+        existing_offers = [
+            {
+                "selection_key": "mkt_11_home_o13_5",
+                "category_id": "11",
+                "target": "home",
+                "direction": "over",
+                "line": 13.5,
+                "settlement_period": "FT_90",
+                "odds_decimal": 1.85,
+                "supporting_node_ids": ["N1"],
+            },
+            {
+                "selection_key": "mkt_12_away_o10_5",
+                "category_id": "12",
+                "target": "away",
+                "direction": "over",
+                "line": 10.5,
+                "settlement_period": "FT_90",
+                "odds_decimal": 1.90,
+                "supporting_node_ids": ["N1"],
+            },
+            {
+                "selection_key": "mkt_13_total_o23_5",
+                "category_id": "13",
+                "target": "match",
+                "direction": "over",
+                "line": 23.5,
+                "settlement_period": "FT_90",
+                "odds_decimal": 1.88,
+                "supporting_node_ids": ["N1"],
+            },
+            {
+                "selection_key": "mkt_18_home_sot_o4_5",
+                "category_id": "18",
+                "target": "home",
+                "direction": "over",
+                "line": 4.5,
+                "settlement_period": "FT_90",
+                "odds_decimal": 1.82,
+                "supporting_node_ids": ["N1"],
+            },
+            {
+                "selection_key": "mkt_19_away_sot_o3_5",
+                "category_id": "19",
+                "target": "away",
+                "direction": "over",
+                "line": 3.5,
+                "settlement_period": "FT_90",
+                "odds_decimal": 1.86,
+                "supporting_node_ids": ["N1"],
+            },
+            {
+                "selection_key": "mkt_20_total_sot_o8_5",
+                "category_id": "20",
+                "target": "match",
+                "direction": "over",
+                "line": 8.5,
+                "settlement_period": "FT_90",
+                "odds_decimal": 1.84,
+                "supporting_node_ids": ["N1"],
+            },
+        ]
+        all_cats = sorted(CATALOG_BY_ID.keys())
+        present_cats = {o["category_id"] for o in existing_offers}
+        missing = [c for c in all_cats if c not in present_cats]
+        bench = generate_canonical_benchmark_offers(sim["records"], missing, existing_offers=existing_offers)
+        full_offers = existing_offers + bench
+        evaluated_map = {
+            o["selection_key"]: evaluate_offer_on_simulations(o, sim, home, away) for o in full_offers
+        }
+        eligible, rejected = evaluate_universal_eligibility(full_offers, evaluated_map, {})
+        dup_rej = [r for r in rejected if r.get("reason") == "DUPLICATE_ALTERNATIVE_LINE"]
+        self.assertEqual(dup_rej, [])
+        alt_cats = {o["category_id"] for o in full_offers if o["category_id"] in ("14", "15", "16", "21", "22", "23")}
+        self.assertEqual(alt_cats, {"14", "15", "16", "21", "22", "23"})
+
+    def test_inst_07_xg_divergence_guard(self) -> None:
+        from pony_engine.simulator_ft90 import TeamParams, compute_shrunk_and_blended_lambda
+
+        team = TeamParams(
+            name="DivergentFC",
+            expected_goals=0.75,
+            expected_xg=2.04,
+            sample_n=4,
+            league_prior_goals=1.40,
+            shrinkage_k=3.0,
+        )
+        # With inst_07_xg_divergence_guard: blend shifts to 75% xG / 25% goals and k <= 1.8
+        # expected raw = 0.25*0.75 + 0.75*2.04 = 1.7175; shrunk with k=1.8: (4*1.7175 + 1.8*1.4)/(4+1.8) = 1.619
+        lam = compute_shrunk_and_blended_lambda(team, shrinkage_k=None)
+        self.assertGreater(lam, 1.55)
+        self.assertLess(lam, 1.75)
+
+    def test_inst_08_defensive_collapse_and_role_cap(self) -> None:
+        from pony_engine.simulator_ft90 import (
+            TeamParams,
+            apply_causal_graph_to_params,
+            simulate_fixture_ft90,
+        )
+
+        home = TeamParams(
+            name="AttackersFC",
+            expected_goals=1.60,
+            expected_xg=1.60,
+            expected_shots=15.0,
+            sot_accuracy_rate=0.35,
+            opponent_block_rate=0.32,
+            player_profiles=[
+                {"player": "FB Wingback", "role": "fb", "shots_per90": 1.2, "share": 0.30, "sot_rate": 0.45, "starter_confirmed": True, "expected_minutes": 90},
+            ],
+        )
+        away = TeamParams(
+            name="InjuredBacklineFC",
+            expected_goals=1.00,
+            expected_xg=1.00,
+            expected_shots=10.0,
+            sot_accuracy_rate=0.32,
+            opponent_block_rate=0.22,
+            player_profiles=[],
+        )
+        nodes = [
+            {
+                "node_id": "N_DEF_CRISIS_1",
+                "node_type": "CONTEXT_RISK",
+                "label": "InjuredBacklineFC 3_CBS_OUT DEF_CRISIS en zaga central",
+                "epistemic_status": "EXTRACTED",
+            },
+            {
+                "node_id": "N_DEF_CRISIS_2",
+                "node_type": "CONTEXT_RISK",
+                "label": "InjuredBacklineFC DEFENSIVE_COLLAPSE segunda alerta",
+                "epistemic_status": "EXTRACTED",
+            },
+        ]
+        apply_causal_graph_to_params(home, away, nodes, [])
+        # Block rate reduced once (-0.04) and SOT accuracy boosted once (+0.025)
+        self.assertAlmostEqual(home.opponent_block_rate, 0.28, places=3)
+        self.assertAlmostEqual(home.sot_accuracy_rate, 0.375, places=3)
+
+        sim_fb = simulate_fixture_ft90(home, away, n_sims=600, seed=19)
+        home_am = TeamParams(
+            name="AttackersFC",
+            expected_goals=1.60,
+            expected_xg=1.60,
+            expected_shots=15.0,
+            sot_accuracy_rate=0.35,
+            opponent_block_rate=0.28,
+            player_profiles=[
+                {"player": "FB Wingback", "role": "am", "shots_per90": 1.2, "share": 0.30, "sot_rate": 0.45, "starter_confirmed": True, "expected_minutes": 90},
+            ],
+        )
+        sim_am = simulate_fixture_ft90(home_am, away, n_sims=600, seed=19)
+        fb_shots = sum(r["players"]["FB Wingback"][0] for r in sim_fb["records"]) / len(sim_fb["records"])
+        am_shots = sum(r["players"]["FB Wingback"][0] for r in sim_am["records"]) / len(sim_am["records"])
+        self.assertLess(fb_shots, am_shots)
+
+    def test_5_script_halftime_kernel_and_card_overdispersion(self) -> None:
+        from pony_engine.simulator_ft90 import TeamParams, simulate_fixture_ft90
+
+        home = TeamParams(name="HeavyFavFC", expected_goals=2.3, expected_xg=2.3, expected_cards=2.2)
+        away = TeamParams(name="UnderdogFC", expected_goals=0.8, expected_xg=0.8, expected_cards=2.6)
+        sim = simulate_fixture_ft90(home, away, n_sims=800, seed=31)
+        expected_scripts = {
+            "0_0_DEADLOCK_SIEGE",
+            "BALANCED_1_1_FRICTION",
+            "HIGH_EVENT_DRAW_TRANSITION",
+            "EARLY_BREAKTHROUGH_OPEN",
+            "BLOWOUT_MERCY_THROTTLE",
+        }
+        self.assertEqual(set(sim["script_distribution"].keys()), expected_scripts)
+        self.assertGreater(sim["script_distribution"]["BLOWOUT_MERCY_THROTTLE"], 0.0)
+        cards = [r["cards_total"] for r in sim["records"]]
+        mean_c = sum(cards) / len(cards)
+        var_c = sum((c - mean_c) ** 2 for c in cards) / len(cards)
+        # Gamma-Poisson card dispersion must exceed pure Binomial/Poisson variance (var > mean)
+        self.assertGreater(var_c, mean_c)
+
+    def test_cross_direction_sheaf_conflict_and_db_isolation(self) -> None:
+        import os
+        from pony_engine.hypergraph_db import get_default_db_path, open_connection
+
+        with tempfile.TemporaryDirectory() as td:
+            iso_db = Path(td) / "isolated.sqlite"
+            old_env = os.environ.get("PONY_DB_PATH")
+            os.environ["PONY_DB_PATH"] = str(iso_db)
+            try:
+                self.assertEqual(get_default_db_path(), iso_db)
+                conn = open_connection()
+                try:
+                    db = PonyHypergraphDB()
+                    self.assertEqual(db.db_path, iso_db)
+                    with db._connect() as dconn:
+                        dconn.execute(
+                            "INSERT INTO fixtures(fixture_id, competition, season, home_team, away_team, kickoff_utc, created_at_utc) VALUES (?,?,?,?,?,?,?)",
+                            ("fix_sheaf_cross", "UNL", "2026", "HomeFC", "AwayFC", "2026-11-13T19:45:00Z", "2026-11-13T18:00:00Z"),
+                        )
+                        dconn.execute(
+                            "INSERT INTO runs(run_id, fixture_id, as_of_utc, dataset_kind, model_version, schema_version, seed, status) VALUES (?,?,?,?,?,?,?,?)",
+                            ("run_sheaf_cross", "fix_sheaf_cross", "2026-11-13T18:00:00Z", "pre_match", "pony-3.6", "pony-3.6", 42, "INITIALIZED"),
+                        )
+                        dconn.commit()
+                    loaded = db.load_graph_bundle(
+                        fixture_id="fix_sheaf_cross",
+                        run_id="run_sheaf_cross",
+                        nodes=[
+                            {"node_id": "N_A", "node_type": "TACTICAL_MECHANISM", "label": "AwayFC dominance", "epistemic_status": "EXTRACTED", "source_id": "fbref_src"},
+                            {"node_id": "N_B", "node_type": "CONTEXT_RISK", "label": "HomeFC ah cover", "epistemic_status": "EXTRACTED", "source_id": "fbref_src"},
+                        ],
+                        edges=[
+                            {"source": "N_A", "target": "mkt_06_away_ah_-1_5", "relation": "caused", "weight": 0.9, "epistemic_status": "EXTRACTED"},
+                            {"source": "N_B", "target": "mkt_06_home_ah_1_75", "relation": "enabled", "weight": 0.85, "epistemic_status": "EXTRACTED"},
+                        ],
+                    )
+                    self.assertGreaterEqual(loaded["sources_loaded"], 1)
+                    contradictions = db.detect_sheaf_contradictions("fix_sheaf_cross", "run_sheaf_cross")
+                    statuses = {c["target_node_id"]: c for c in contradictions}
+                    self.assertIn("mkt_06_home_ah_1_75", statuses)
+                    self.assertEqual(statuses["mkt_06_home_ah_1_75"]["status"], "CROSS_DIRECTION_SHEAF_CONFLICT")
+                    self.assertGreaterEqual(statuses["mkt_06_home_ah_1_75"]["frustration_score"], 0.42)
+                finally:
+                    conn.close()
+            finally:
+                if old_env is None:
+                    os.environ.pop("PONY_DB_PATH", None)
+                else:
+                    os.environ["PONY_DB_PATH"] = old_env
+
+    def test_mcp_server_ensure_fresh_engine_modules_reloads_cleanly(self) -> None:
+        import scripts.pony_mcp_server as mcp_srv
+
+        mcp_srv._LAST_ENGINE_MTIME_NS = 0
+        reloaded = mcp_srv._ensure_fresh_engine_modules()
+        self.assertTrue(reloaded)
+        self.assertGreater(mcp_srv._LAST_ENGINE_MTIME_NS, 0)
+        # Immediate repeat check without disk edits must be a fast no-op
+        self.assertFalse(mcp_srv._ensure_fresh_engine_modules())
+        # Forced reload also succeeds cleanly
+        self.assertTrue(mcp_srv._ensure_fresh_engine_modules(force=True))
+
+    def test_def_crisis_node_no_double_xi_bump_and_trailing_pass_boost(self) -> None:
+        from pony_engine.simulator_ft90 import (
+            TeamParams,
+            apply_causal_graph_to_params,
+            simulate_fixture_ft90,
+        )
+
+        # Single defensive crisis node without fatigue keywords must NOT double-bump xi_uncertainty
+        home = TeamParams(
+            name="Perú",
+            expected_goals=1.38,
+            expected_xg=1.32,
+            expected_shots=11.8,
+            sot_accuracy_rate=0.355,
+            opponent_block_rate=0.22,
+            xi_uncertainty=0.03,
+        )
+        away = TeamParams(
+            name="Bolivia",
+            expected_goals=0.44,
+            expected_xg=0.34,
+            expected_shots=7.8,
+            sot_accuracy_rate=0.34,
+            opponent_block_rate=0.303,
+            xi_uncertainty=0.04,
+        )
+        nodes = [
+            {
+                "node_id": "n_risk_bol_def_crisis_bajas",
+                "node_type": "CONTEXT_RISK",
+                "label": "Bolivia bajas centrales Haquin Gomez Maraude Medina y Viscarra; 15.75 tiros concedidos",
+                "epistemic_status": "EXTRACTED",
+            }
+        ]
+        audit = apply_causal_graph_to_params(home, away, nodes, [])
+        self.assertEqual(audit["applied_count"], 1)
+        self.assertAlmostEqual(away.xi_uncertainty, 0.055, places=4)
+        self.assertAlmostEqual(away.expected_goals, 0.44, places=4)
+        self.assertAlmostEqual(home.opponent_block_rate, 0.18, places=4)
+
+        # Fatigue CONTEXT_RISK node without defensive collapse still triggers inst_04_multicomp_rest
+        away_fat = TeamParams(name="Bolivia", expected_goals=0.80, xi_uncertainty=0.04)
+        home_fat = TeamParams(name="Perú", expected_goals=1.40, xi_uncertainty=0.03)
+        fat_nodes = [
+            {
+                "node_id": "n_risk_bol_fatigue_21d",
+                "node_type": "CONTEXT_RISK",
+                "label": "Bolivia fatiga calendario 21d viaje largo",
+                "epistemic_status": "EXTRACTED",
+            }
+        ]
+        audit_fat = apply_causal_graph_to_params(home_fat, away_fat, fat_nodes, [])
+        self.assertEqual(audit_fat["applied_count"], 1)
+        self.assertLess(away_fat.expected_goals, 0.80)
+        self.assertAlmostEqual(away_fat.xi_uncertainty, 0.055, places=4)
+
+        # Trailing volume boost increases away passes when home leads at halftime (diff_1 > 0)
+        h_base = TeamParams(name="HomeFC", expected_goals=2.1, expected_xg=2.1, expected_shots=16.0, sot_accuracy_rate=0.45, expected_passes=420.0)
+        a_low = TeamParams(name="AwayFC", expected_goals=0.5, expected_xg=0.5, expected_shots=8.0, expected_passes=380.0, trailing_volume_boost=1.12)
+        a_high = TeamParams(name="AwayFC", expected_goals=0.5, expected_xg=0.5, expected_shots=8.0, expected_passes=380.0, trailing_volume_boost=1.42)
+        sim_low = simulate_fixture_ft90(h_base, a_low, n_sims=1200, seed=77)
+        sim_high = simulate_fixture_ft90(h_base, a_high, n_sims=1200, seed=77)
+        self.assertTrue(sim_low["invariants_ok"])
+        self.assertTrue(sim_high["invariants_ok"])
+        trail_passes_low = [r["passes_a"] for r in sim_low["records"] if r["goals_h_1"] > r["goals_a_1"]]
+        trail_passes_high = [r["passes_a"] for r in sim_high["records"] if r["goals_h_1"] > r["goals_a_1"]]
+        self.assertGreater(len(trail_passes_low), 50)
+        self.assertGreater(sum(trail_passes_high) / len(trail_passes_high), sum(trail_passes_low) / len(trail_passes_low))
+
+
+class TestV36ForensicFixes(unittest.TestCase):
+    """Regression suite covering v3.6 forensic engine, DB schema, selector, and bilingual fixes."""
+
+    def test_team_params_coach_xga_and_opponent_defensive_blend(self) -> None:
+        from pony_engine.simulator_ft90 import TeamParams, compute_shrunk_and_blended_lambda
+
+        home = TeamParams(
+            name="Norway",
+            coach="Stale Solbakken",
+            coach_tenure_matches=28,
+            expected_goals=1.80,
+            expected_xg=1.80,
+            expected_xga=1.00,
+            sample_n=8,
+        )
+        weak_def = TeamParams(name="WeakDef", expected_goals=0.90, expected_xga=2.40, sample_n=8)
+        strong_def = TeamParams(name="StrongDef", expected_goals=0.90, expected_xga=0.60, sample_n=8)
+
+        self.assertEqual(home.coach, "Stale Solbakken")
+        self.assertEqual(home.coach_tenure_matches, 28)
+        self.assertEqual(weak_def.expected_xga, 2.40)
+
+        lam_base = compute_shrunk_and_blended_lambda(home)
+        lam_vs_weak = compute_shrunk_and_blended_lambda(home, opponent=weak_def, def_weight=0.50)
+        lam_vs_strong = compute_shrunk_and_blended_lambda(home, opponent=strong_def, def_weight=0.50)
+        self.assertGreater(lam_vs_weak, lam_base)
+        self.assertLess(lam_vs_strong, lam_base)
+
+    def test_symmetric_rest_guard_and_fullbacks_def_crisis(self) -> None:
+        from pony_engine.simulator_ft90 import TeamParams, apply_causal_graph_to_params
+
+        h_sym = TeamParams(name="Portugal", expected_goals=2.0, xi_uncertainty=0.04, rest_days=3.0, matches_21d=5)
+        a_sym = TeamParams(name="Dinamarca", expected_goals=1.4, xi_uncertainty=0.04, rest_days=3.0, matches_21d=5)
+        bilat_node = [
+            {
+                "node_id": "n_risk_sym_rest",
+                "node_type": "CONTEXT_RISK",
+                "label": "Portugal vs Dinamarca desgaste simetrico 3d descanso",
+            }
+        ]
+        mods = apply_causal_graph_to_params(h_sym, a_sym, nodes=bilat_node, edges=[])
+        self.assertEqual(h_sym.expected_goals, 2.0)
+        self.assertEqual(a_sym.expected_goals, 1.4)
+        self.assertTrue(any("symmetric" in m.lower() for m in mods["modulations"]))
+
+        h_cri = TeamParams(name="Norway", expected_goals=1.8, xi_uncertainty=0.04)
+        a_cri = TeamParams(name="Wales", expected_goals=1.0, xi_uncertainty=0.04)
+        fb_node = [
+            {
+                "node_id": "n_wales_fullbacks_out",
+                "node_type": "CONTEXT_RISK",
+                "label": "Wales bajas en ambos laterales fullbacks titulares fuera",
+            }
+        ]
+        apply_causal_graph_to_params(h_cri, a_cri, nodes=fb_node, edges=[])
+        self.assertGreater(h_cri.expected_goals, 1.8)
+        self.assertGreater(a_cri.xi_uncertainty, 0.04)
+
+    def test_bilingual_team_slug_date_window_and_composite_pk_no_node_theft(self) -> None:
+        from pony_engine.team_aliases import canonical_team_slug
+
+        self.assertEqual(canonical_team_slug("Dinamarca"), canonical_team_slug("Denmark"))
+        self.assertEqual(canonical_team_slug("Noruega"), canonical_team_slug("Norway"))
+        self.assertEqual(canonical_team_slug("Gales"), canonical_team_slug("Wales"))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "v36_composite_pk.sqlite"
+            db = PonyHypergraphDB(db_path)
+
+            r1 = db.init_fixture_and_run("Portugal", "Dinamarca", kickoff_utc="2026-11-14T23:30:00Z", seed=1)
+            r2 = db.init_fixture_and_run("Portugal", "Denmark", kickoff_utc="2026-11-15T00:30:00Z", seed=2)
+            self.assertEqual(r1["fixture_id"], r2["fixture_id"])
+
+            r3 = db.init_fixture_and_run("Noruega", "Gales", kickoff_utc="2026-11-14T19:45:00Z", seed=3)
+            self.assertNotEqual(r1["fixture_id"], r3["fixture_id"])
+
+            db.load_graph_bundle(r1["fixture_id"], r1["run_id"], nodes=[{"node_id": "cat_01", "node_type": "MARKET_OUTCOME", "label": "POR-DEN 1X2"}], edges=[])
+            db.load_graph_bundle(r3["fixture_id"], r3["run_id"], nodes=[{"node_id": "cat_01", "node_type": "MARKET_OUTCOME", "label": "NOR-WAL 1X2"}], edges=[])
+
+            with db._connect() as conn:
+                rows = conn.execute("SELECT fixture_id, label FROM nodes WHERE node_id = 'cat_01'").fetchall()
+                labels_by_fix = {row["fixture_id"]: row["label"] for row in rows}
+            self.assertEqual(len(labels_by_fix), 2)
+            self.assertEqual(labels_by_fix[r1["fixture_id"]], "POR-DEN 1X2")
+            self.assertEqual(labels_by_fix[r3["fixture_id"]], "NOR-WAL 1X2")
+
+    def test_dedup_sig_multi_player_and_family_siblings_inheritance(self) -> None:
+        from pony_engine.hypergraph_db import resolve_market_graph_support
+        from pony_engine.simulator_ft90 import TeamParams, evaluate_offer_on_simulations, simulate_fixture_ft90
+
+        h = TeamParams(
+            name="Norway",
+            expected_goals=2.0,
+            expected_shots=15.0,
+            sot_accuracy_rate=0.40,
+            player_profiles=[
+                {"player": "Erling Haaland", "role": "ST", "share": 0.30, "sot_rate": 0.48, "starter_confirmed": True},
+                {"player": "Martin Odegaard", "role": "AM", "share": 0.20, "sot_rate": 0.42, "starter_confirmed": True},
+            ],
+        )
+        a = TeamParams(name="Wales", expected_goals=0.9, expected_shots=9.0, sot_accuracy_rate=0.33)
+        sim = simulate_fixture_ft90(h, a, n_sims=600, seed=42)
+
+        o_haal = {"selection_key": "mkt_24_haaland_sot", "category_id": "24", "target": "home", "player_name": "Erling Haaland", "direction": "over", "line": 0.5, "odds_decimal": 1.45, "dnp_rule_verified": True}
+        o_ode = {"selection_key": "mkt_24_odegaard_sot", "category_id": "24", "target": "home", "player_name": "Martin Odegaard", "direction": "over", "line": 0.5, "odds_decimal": 1.85, "dnp_rule_verified": True}
+        sim_map = {
+            o_haal["selection_key"]: evaluate_offer_on_simulations(o_haal, sim, h, a),
+            o_ode["selection_key"]: evaluate_offer_on_simulations(o_ode, sim, h, a),
+        }
+        eligible, rejected = evaluate_universal_eligibility([o_haal, o_ode], sim_map, {})
+        self.assertEqual(len(eligible), 2)
+        self.assertEqual(len(rejected), 0)
+
+        gmap = {"cat_01": {"graph_support": 0.80, "n_edges": 2}}
+        inh = resolve_market_graph_support("mkt_02_1x", "02", "home", "1x", "goals_result", gmap)
+        self.assertIsNotNone(inh)
+        self.assertEqual(inh["support_source"], "family_inherited")
+        self.assertAlmostEqual(inh["graph_support"], 0.72, places=4)
+
+    def test_dnb_conditional_prob_unknown_player_guard_and_benchmark_isolation(self) -> None:
+        from pony_engine.simulator_ft90 import TeamParams, evaluate_offer_on_simulations, simulate_fixture_ft90
+
+        h = TeamParams(
+            name="Home",
+            expected_goals=1.4,
+            expected_shots=13.0,
+            expected_corners=5.5,
+            expected_fouls=11.0,
+            player_profiles=[{"player": "Real Striker", "role": "ST", "share": 0.25, "sot_rate": 0.45, "starter_confirmed": True}],
+        )
+        a = TeamParams(name="Away", expected_goals=1.1, expected_shots=10.0, expected_corners=4.5, expected_fouls=12.0)
+        sim = simulate_fixture_ft90(h, a, n_sims=1200, seed=11)
+
+        dnb = {"selection_key": "mkt_03_dnb_home", "category_id": "03", "target": "home", "direction": "home", "odds_decimal": 1.70}
+        dnb_eval = evaluate_offer_on_simulations(dnb, sim, h, a)
+        self.assertGreater(dnb_eval["push_probability"], 0.10)
+        wins = sum(dnb_eval["hit_vector"])
+        pushes = round(dnb_eval["push_probability"] * len(dnb_eval["hit_vector"]))
+        expected_cond = wins / (len(dnb_eval["hit_vector"]) - pushes)
+        self.assertAlmostEqual(dnb_eval["probability"], round(expected_cond, 4), places=3)
+
+        ghost = {"selection_key": "mkt_24_ghost_sot", "category_id": "24", "target": "away", "player_name": "Retired Keeper", "direction": "over", "line": 0.5, "odds_decimal": 1.90, "dnp_rule_verified": True}
+        ghost_eval = evaluate_offer_on_simulations(ghost, sim, h, a)
+        self.assertEqual(ghost_eval["status"], "NO_DISPONIBLE")
+
+        real_offers = [
+            dnb,
+            {"selection_key": "mkt_05_goals_over_1_5", "category_id": "05", "target": "total", "direction": "over", "line": 1.5, "odds_decimal": 1.35},
+            {"selection_key": "mkt_07_corners_over_7_5", "category_id": "07", "target": "total", "direction": "over", "line": 7.5, "odds_decimal": 1.40},
+            {"selection_key": "mkt_26_fouls_over_19_5", "category_id": "26", "target": "total", "direction": "over", "line": 19.5, "odds_decimal": 1.55},
+        ]
+        synth_not_offered = {
+            "selection_key": "mkt_02_match_1x_bench",
+            "category_id": "02",
+            "target": "home",
+            "direction": "1x",
+            "odds_decimal": 1.25,
+            "is_synthetic_benchmark": True,
+            "is_not_offered_benchmark": True,
+        }
+        all_o = real_offers + [ghost, synth_not_offered]
+        sim_map = {o["selection_key"]: evaluate_offer_on_simulations(o, sim, h, a) for o in all_o}
+        elig, rej = evaluate_universal_eligibility(all_o, sim_map, {})
+        self.assertTrue(any(r["selection_key"] == "mkt_24_ghost_sot" and r["reason"] == "PLAYER_UNAVAILABLE_NO_DISPONIBLE" for r in rej))
+        res = generate_comparisons_and_select_top3(elig, min_robustness_threshold=0.40)
+        selected_keys = {p["selection_key"] for p in res["selected_picks"]}
+        self.assertEqual(len(selected_keys), 3)
+        self.assertNotIn("mkt_02_match_1x_bench", selected_keys)
+
+    def test_goncalo_ramos_poacher_isolation_and_hook_gate_striker_cap(self) -> None:
+        import json
+        from pony_engine.simulator_ft90 import (
+            apply_causal_graph_to_params,
+            evaluate_offer_on_simulations,
+            simulate_fixture_ft90,
+            team_params_from_config,
+        )
+
+        bundle_path = BASE_DIR / "runs" / "run_20261114_50cac0015e" / "input_bundle.json"
+        bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
+
+        with tempfile.TemporaryDirectory() as td:
+            db = PonyHypergraphDB(Path(td) / "ramos_iso_test.sqlite")
+            init_meta = db.init_fixture_and_run(
+                home_team=bundle["home_params"]["name"],
+                away_team=bundle["away_params"]["name"],
+                competition="UEFA Nations League",
+                kickoff_utc=bundle["kickoff_utc"],
+                as_of_utc=bundle["as_of_utc"],
+            )
+            fixture_id = init_meta["fixture_id"]
+            run_id = init_meta["run_id"]
+            db.load_graph_bundle(
+                fixture_id=fixture_id,
+                run_id=run_id,
+                nodes=bundle.get("nodes", []),
+                edges=bundle.get("causal_edges", []),
+                sources=bundle.get("sources", []) or [],
+                observations=bundle.get("observations", []) or [],
+            )
+            contradictions_map = {c["target_node_id"]: c for c in db.detect_sheaf_contradictions(fixture_id, run_id)}
+            graph_support_map = db.compute_market_graph_support(fixture_id, run_id)
+            active_instincts = db.get_active_instincts()
+
+        home, _ = team_params_from_config(bundle["home_params"])
+        away, _ = team_params_from_config(bundle["away_params"])
+        apply_causal_graph_to_params(
+            home,
+            away,
+            nodes=bundle.get("nodes", []),
+            edges=bundle.get("causal_edges", []),
+            active_instincts=active_instincts,
+        )
+        self.assertTrue(home.wide_funnel_attack)
+        # +0.055 from n_tac_den_midblock_transitions and -0.04 from n_ctx_denmark_christensen_out -> 0.255
+        self.assertAlmostEqual(home.opponent_block_rate, 0.255, places=4)
+
+        sim = simulate_fixture_ft90(home, away, n_sims=2000, seed=42, dixon_coles_rho=-0.09)
+        offers = [o for o in bundle["offers"] if str(o.get("offer_status", "AVAILABLE")).upper() != "NOT_OFFERED_VERIFIED"]
+        sim_map = {o["selection_key"]: evaluate_offer_on_simulations(o, sim, home, away) for o in offers}
+
+        ramos_eval = sim_map["mkt_24_player_sot_ramos_over_0_5"]
+        self.assertTrue(ramos_eval["poacher_isolation_risk"])
+        self.assertLess(ramos_eval["probability"], 0.68)
+        self.assertLess(ramos_eval["ci_95_low"], 0.52)
+
+        eligible, _ = evaluate_universal_eligibility(offers, sim_map, contradictions_map, graph_support_map)
+        res = generate_comparisons_and_select_top3(eligible, min_robustness_threshold=0.52)
+        selected_keys = {p["selection_key"] for p in res["selected_picks"]}
+        self.assertEqual(len(selected_keys), 3)
+        self.assertNotIn("mkt_24_player_sot_ramos_over_0_5", selected_keys)
+        eligible_by_key = {c["selection_key"]: c for c in eligible}
+        self.assertTrue(eligible_by_key["mkt_24_player_sot_ramos_over_0_5"]["poacher_isolation_risk"])
+
+        # Hard veto guard: even if an isolated non-PK #9 somehow reached the Top-8 frontier,
+        # selector_k must still veto it when >=2 robust collective picks exist.
+        boosted_ramos = dict(eligible_by_key["mkt_24_player_sot_ramos_over_0_5"])
+        boosted_ramos.update(
+            {
+                "universal_robustness_score": 0.98,
+                "tactical_support_score": 0.95,
+                "ci_95_low": 0.72,
+                "stress_test_survival": 0.95,
+                "tail_safety": 0.90,
+                "probability": 0.80,
+            }
+        )
+        veto_res = generate_comparisons_and_select_top3(
+            [c for c in eligible if c["selection_key"] != "mkt_24_player_sot_ramos_over_0_5"] + [boosted_ramos],
+            min_robustness_threshold=0.52,
+        )
+        self.assertNotIn(
+            "mkt_24_player_sot_ramos_over_0_5",
+            {p["selection_key"] for p in veto_res["selected_picks"]},
+        )
+        self.assertTrue(
+            any(
+                "mkt_24_player_sot_ramos_over_0_5" in r and "poacher_isolation_risk=True" in r
+                for r in veto_res["coverage_certificate"]["razones_y_limites"]
+            )
+        )
+
+        # Pre-hook and MCP validator reject non-PK central striker share > 0.30 and warn when > 0.22
+        cap_bad_bundle = {
+            "fixture_id": "fix_striker_cap",
+            "home_params": {
+                "name": "HomeFC",
+                "sample_n": 8,
+                "expected_xg": 1.6,
+                "rest_days": 5,
+                "player_profiles": [
+                    {"player": "Pure Poacher", "role": "striker", "share": 0.34, "penalty_taker": False, "starter_confirmed": True}
+                ],
+            },
+            "away_params": {"name": "AwayFC", "sample_n": 8, "expected_xg": 1.1, "rest_days": 5, "player_profiles": []},
+            "offers": [
+                {"selection_key": "mkt_24_poacher_sot", "category_id": "24", "target": "home", "player_name": "Pure Poacher", "direction": "over", "line": 0.5, "odds_decimal": 1.50, "dnp_rule_verified": True}
+            ],
+        }
+        ok_hook, msg_hook = hook_gate._validate_input_bundle_content(json.dumps(cap_bad_bundle))
+        self.assertFalse(ok_hook)
+        self.assertIn("0.30", msg_hook)
+        mcp_bad = validate_bundle_dict(cap_bad_bundle)
+        self.assertFalse(mcp_bad["valid"])
+        self.assertTrue(any("0.30" in e for e in mcp_bad["errors"]))
+
+        cap_bad_bundle["home_params"]["player_profiles"][0]["share"] = 0.27
+        ok_warn_hook, _ = hook_gate._validate_input_bundle_content(json.dumps(cap_bad_bundle))
+        self.assertTrue(ok_warn_hook)
+        mcp_warn = validate_bundle_dict(cap_bad_bundle)
+        self.assertTrue(mcp_warn["valid"])
+        self.assertTrue(any("Poacher isolation risk" in w for w in mcp_warn["warnings"]))
+
 
 if __name__ == "__main__":
     unittest.main()

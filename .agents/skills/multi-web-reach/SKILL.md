@@ -16,5 +16,7 @@ Cuando necesites extraer datos del partido (Sistemas A–H y J), utiliza los **3
    - `web_search`: Envía de 2 a 3 `search_queries` concisas por objetivo en una sola llamada.
 3. **Motor 3 — Búsqueda Nativa (`search_web`):**
    - Ideal para contrastar rápido noticias de lesionados, ruedas de prensa del entrenador, árbitro designado y cuotas de referencia.
+4. **Complementos Open-Source de Datos Futbolísticos (Batch / Bajo Demanda, Sin Bloat):**
+   - Para auditorías retrospectivas o ingesta tabular verificable (xG, PSxG, tiros por jugador, ClubElo, eventos Opta/StatsBomb) sin lanzar daemons pesados, apóyate en librerías Python especializadas (`soccerdata` para FBref/Sofascore/Understat/ClubElo/WhoScored, `statsbombpy`, `kloppy`, `penaltyblog` para validación Dixon-Coles/MatchFlow) y servidores MCP ligeros (`football-data-mcp` / `mcp-soccer-data`) si el entorno requiere consultas estructuradas de fixtures.
 
 Para ver las plantillas exactas por sistema A–J, lee [references/query-templates-futbol.md](references/query-templates-futbol.md).

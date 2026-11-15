@@ -1,5 +1,5 @@
 """
-PonyHypergraph DB v3.1 (SQLite-WAL + Flow Centrality + Temporal-Core + Sheaf Contradiction Detector).
+PonyHypergraph DB v3.6 (SQLite-WAL + Flow Centrality + Temporal-Core + Sheaf Contradiction Detector).
 Integra los avances de:
 - colbymchenry/codegraph & marcosotomac/agent-mem (SQLite WAL, sub-ms local queries, zero daemon)
 - Graphify-Labs/graphify (EXTRACTED / INFERRED / AMBIGUOUS epistemic tags + God Nodes)
@@ -12,6 +12,7 @@ Integra los avances de:
 import hashlib
 import json
 import math
+import os
 import re
 import sqlite3
 import unicodedata
@@ -19,6 +20,9 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
+
+from .catalog_40 import CATALOG_BY_ID
+from .team_aliases import canonical_team_slug, expand_team_alias_tokens
 
 
 def _slugify_ascii(text: str) -> str:
@@ -28,9 +32,14 @@ def _slugify_ascii(text: str) -> str:
 DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "memory" / "pony_hypergraph.sqlite"
 
 
+def get_default_db_path() -> Path:
+    env_path = os.environ.get("PONY_DB_PATH", "").strip()
+    return Path(env_path) if env_path else DEFAULT_DB_PATH
+
+
 def open_connection(db_path: Optional[Any] = None) -> sqlite3.Connection:
     """Opens a configured SQLite WAL connection with Row factory. Caller must close it."""
-    target = Path(db_path) if db_path else DEFAULT_DB_PATH
+    target = Path(db_path) if db_path else get_default_db_path()
     target.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(target), timeout=5.0)
     conn.row_factory = sqlite3.Row
@@ -172,11 +181,22 @@ def _assign_tactical_communities(
     away_team_toks: set[str] = set()
     if "_vs_" in fixture_id:
         h_part, a_part = fixture_id.lower().split("_vs_", 1)
-        a_part = re.sub(r"_\d{4}-\d{2}-\d{2}$", "", a_part)
-        h_raw = {t for t in h_part.split("_") if len(t) >= 3 and t not in generic_words}
-        a_raw = {t for t in a_part.split("_") if len(t) >= 3 and t not in generic_words}
-        home_team_toks = h_raw - a_raw
-        away_team_toks = a_raw - h_raw
+        h_base = re.sub(r"^fix_", "", h_part)
+        a_base = re.sub(r"_\d{4}-\d{2}-\d{2}$", "", a_part)
+        h_raw = {t for t in h_base.split("_") if len(t) >= 3 and t not in generic_words}
+        a_raw = {t for t in a_base.split("_") if len(t) >= 3 and t not in generic_words}
+        h_alias = {
+            t.lower()
+            for t in expand_team_alias_tokens(h_base.replace("_", " "))
+            if len(t) >= 4 and t.lower() not in generic_words
+        }
+        a_alias = {
+            t.lower()
+            for t in expand_team_alias_tokens(a_base.replace("_", " "))
+            if len(t) >= 4 and t.lower() not in generic_words
+        }
+        home_team_toks = (h_raw | h_alias) - (a_raw | a_alias)
+        away_team_toks = (a_raw | a_alias) - (h_raw | h_alias)
 
     # Pass 1: Classify explicit context and market nodes, plus lexical home/away tactical nodes
     for n in g_nodes:
@@ -300,8 +320,8 @@ def compute_temporal_context(as_of_utc: str, kickoff_utc: Optional[str] = None) 
 
 
 class PonyHypergraphDB:
-    def __init__(self, db_path: Path = DEFAULT_DB_PATH) -> None:
-        self.db_path = Path(db_path)
+    def __init__(self, db_path: Optional[Any] = None) -> None:
+        self.db_path = Path(db_path) if db_path else get_default_db_path()
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_schema()
 
@@ -365,14 +385,15 @@ class PonyHypergraphDB:
                 );
 
                 CREATE TABLE IF NOT EXISTS nodes (
-                    node_id TEXT PRIMARY KEY,
+                    node_id TEXT NOT NULL,
                     fixture_id TEXT NOT NULL,
                     node_type TEXT NOT NULL,
                     label TEXT NOT NULL,
                     epistemic_tag TEXT NOT NULL DEFAULT 'EXTRACTED',
                     payload_json TEXT NOT NULL DEFAULT '{}',
                     source_id TEXT,
-                    updated_at_utc TEXT NOT NULL
+                    updated_at_utc TEXT NOT NULL,
+                    PRIMARY KEY (fixture_id, node_id)
                 );
 
                 CREATE TABLE IF NOT EXISTS causal_edges (
@@ -469,7 +490,7 @@ class PonyHypergraphDB:
                     item_type TEXT NOT NULL DEFAULT 'prompt',
                     source_path TEXT NOT NULL,
                     content_sha256 TEXT NOT NULL,
-                    version_label TEXT NOT NULL DEFAULT 'v3.4',
+                    version_label TEXT NOT NULL DEFAULT 'v3.6',
                     langfuse_synced INTEGER NOT NULL DEFAULT 0,
                     updated_at_utc TEXT NOT NULL
                 );
@@ -480,6 +501,37 @@ class PonyHypergraphDB:
                 CREATE INDEX IF NOT EXISTS idx_comparisons_run ON comparisons(run_id);
                 """
             )
+            # Idempotent v3.6 migration: upgrade legacy single-column PK(node_id) -> composite PK(fixture_id, node_id)
+            node_cols = conn.execute("PRAGMA table_info(nodes)").fetchall()
+            pk_cols = [r[1] for r in sorted(node_cols, key=lambda x: int(x[5])) if int(r[5]) > 0]
+            if pk_cols != ["fixture_id", "node_id"]:
+                conn.execute("DROP TABLE IF EXISTS nodes_v36_mig")
+                conn.execute(
+                    """
+                    CREATE TABLE nodes_v36_mig (
+                        node_id TEXT NOT NULL,
+                        fixture_id TEXT NOT NULL,
+                        node_type TEXT NOT NULL,
+                        label TEXT NOT NULL,
+                        epistemic_tag TEXT NOT NULL DEFAULT 'EXTRACTED',
+                        payload_json TEXT NOT NULL DEFAULT '{}',
+                        source_id TEXT,
+                        updated_at_utc TEXT NOT NULL,
+                        PRIMARY KEY (fixture_id, node_id)
+                    )
+                    """
+                )
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO nodes_v36_mig
+                        (node_id, fixture_id, node_type, label, epistemic_tag, payload_json, source_id, updated_at_utc)
+                    SELECT node_id, fixture_id, node_type, label, epistemic_tag, payload_json, source_id, updated_at_utc
+                    FROM nodes
+                    """
+                )
+                conn.execute("DROP TABLE nodes")
+                conn.execute("ALTER TABLE nodes_v36_mig RENAME TO nodes")
+                conn.execute("CREATE INDEX IF NOT EXISTS idx_nodes_fixture ON nodes(fixture_id)")
             self._seed_foundational_instincts(conn)
 
     def _seed_foundational_instincts(self, conn: sqlite3.Connection) -> None:
@@ -521,6 +573,30 @@ class PonyHypergraphDB:
                 "Ante defensas centrales de alto bloqueo frontal, priorizar Remates Totales (11-17) y Córners (07-08) sobre Tiros al Arco (18-24) porque Opta/Betano contabiliza los tiros bloqueados en Remates pero no en SOT.",
                 0.95,
             ),
+            (
+                "inst_07_xg_divergence_guard",
+                "xg_vs_goals_small_sample_divergence",
+                "Cuando |expected_xg - expected_goals| >= 0.65 en muestras cortas (sample_n <= 8), ponderar 75% xG / 25% Goles para evitar subestimar la tasa latente de creación por varianza de definición.",
+                0.94,
+            ),
+            (
+                "inst_08_early_goal_block_collapse",
+                "early_goal_invalidates_low_block",
+                "Un gol temprano (0-20') o ventaja >=2 al descanso rompe el guion de bloque bajo pasivo, elevando transiciones abiertas, SOT y tarjetas por frustración.",
+                0.93,
+            ),
+            (
+                "inst_09_referee_card_dispersion",
+                "referee_card_overdispersion_and_script_collapse",
+                "Las tarjetas siguen distribución Gamma-Poisson sobredispersa (k~4.5) y caen cuando no hay fricción táctica temprana; nunca usar Binomial pura sobre faltas sin sobredispersión.",
+                0.93,
+            ),
+            (
+                "inst_10_blowout_throttle_sot_shift",
+                "blowout_mercy_throttle_and_sot_efficiency",
+                "Con ventaja >=3 al descanso (guion BLOWOUT_MERCY_THROTTLE), el favorito reduce su volumen bruto de remates en el 2T (~0.78x) pero incrementa su precisión SOT por colapso estructural del bloque rival.",
+                0.94,
+            ),
         ]
         for iid, key, rule, conf in defaults:
             conn.execute(
@@ -542,17 +618,46 @@ class PonyHypergraphDB:
         seed: int = 42,
     ) -> Dict[str, Any]:
         now_utc = as_of_utc or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        slug = f"{_slugify_ascii(home_team)}_vs_{_slugify_ascii(away_team)}"
+        h_slug = canonical_team_slug(home_team)
+        a_slug = canonical_team_slug(away_team)
+        slug = f"{h_slug}_vs_{a_slug}"
         date_anchor = (kickoff_utc or now_utc)[:10]
-        fixture_id = f"fix_{slug}_{date_anchor}"
-        run_hash = hashlib.sha256(f"{fixture_id}_{now_utc}_{seed}".encode("utf-8")).hexdigest()[:10]
-        run_id = f"run_{now_utc[:10].replace('-', '')}_{run_hash}"
 
         with self._connect() as conn:
+            fixture_id = f"fix_{slug}_{date_anchor}"
+            try:
+                anchor_d = datetime.strptime(date_anchor, "%Y-%m-%d").date()
+            except ValueError:
+                anchor_d = None
+            if anchor_d is not None:
+                existing_rows = conn.execute(
+                    "SELECT fixture_id, home_team, away_team, kickoff_utc, created_at_utc FROM fixtures"
+                ).fetchall()
+                for row in existing_rows:
+                    if canonical_team_slug(row["home_team"]) == h_slug and canonical_team_slug(row["away_team"]) == a_slug:
+                        row_date_str = str(row["kickoff_utc"] or row["created_at_utc"] or "")[:10]
+                        try:
+                            row_d = datetime.strptime(row_date_str, "%Y-%m-%d").date()
+                            if abs((row_d - anchor_d).days) <= 1:
+                                fixture_id = str(row["fixture_id"])
+                                break
+                        except ValueError:
+                            continue
+
+            run_hash = hashlib.sha256(f"{fixture_id}_{now_utc}_{seed}".encode("utf-8")).hexdigest()[:10]
+            run_id = f"run_{now_utc[:10].replace('-', '')}_{run_hash}"
+
             conn.execute(
                 """
-                INSERT OR REPLACE INTO fixtures (fixture_id, competition, season, home_team, away_team, kickoff_utc, created_at_utc)
+                INSERT INTO fixtures (fixture_id, competition, season, home_team, away_team, kickoff_utc, created_at_utc)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(fixture_id) DO UPDATE SET
+                    kickoff_utc = COALESCE(excluded.kickoff_utc, fixtures.kickoff_utc),
+                    competition = CASE
+                        WHEN fixtures.competition = 'PENDING_VERIFICATION' AND excluded.competition != 'PENDING_VERIFICATION'
+                        THEN excluded.competition
+                        ELSE fixtures.competition
+                    END
                 """,
                 (fixture_id, competition, season, home_team, away_team, kickoff_utc or now_utc, now_utc),
             )
@@ -796,6 +901,135 @@ class PonyHypergraphDB:
                         "status": "CRITICAL_CONFLICT" if total_neg_w >= pos_w * 0.6 else "MODERATE_TENSION",
                     }
                 )
+
+        # 3. Cross-direction & cross-market Sheaf semantic conflicts on positively supported targets
+        flagged_targets = {c["target_node_id"] for c in contradictions}
+        pos_mass: Dict[str, float] = {}
+        pos_mechs: Dict[str, List[str]] = {}
+        for tid, inc in by_target.items():
+            pw = sum(float(x["eff_weight"]) for x in inc if int(x["polarity"]) > 0)
+            nw = sum(float(x["eff_weight"]) for x in inc if int(x["polarity"]) < 0)
+            if pw > nw and pw > 0.0:
+                pos_mass[tid] = pw
+                pos_mechs[tid] = [str(x["mechanism_why"]) for x in inc if int(x["polarity"]) > 0]
+
+        def _extract_line(s: str) -> Optional[float]:
+            m = re.search(r"(-?\d+(?:[._]\d+)?)$", s)
+            if not m:
+                return None
+            try:
+                return float(m.group(1).replace("_", "."))
+            except ValueError:
+                return None
+
+        home_outcome_nodes: List[Tuple[str, float, Optional[float]]] = []
+        away_outcome_nodes: List[Tuple[str, float, Optional[float]]] = []
+        totals_over_nodes: List[Tuple[str, float, Optional[float]]] = []
+        totals_under_nodes: List[Tuple[str, float, Optional[float]]] = []
+
+        for tid, pw in pos_mass.items():
+            tl = tid.lower()
+            ln = _extract_line(tl)
+            if tl.startswith(("mkt_01", "cat_01", "mkt_02", "cat_02", "mkt_03", "cat_03", "mkt_06", "cat_06")):
+                if any(tok in tl for tok in ("_home_", "_local_", "_1x")) or tl.endswith(("_1", "_home", "_local")):
+                    home_outcome_nodes.append((tid, pw, ln))
+                elif any(tok in tl for tok in ("_away_", "_visitante_", "_x2")) or tl.endswith(("_2", "_away", "_visitante")):
+                    away_outcome_nodes.append((tid, pw, ln))
+            elif tl.startswith(("mkt_05", "cat_05")):
+                if "_over" in tl or "_o" in tl:
+                    totals_over_nodes.append((tid, pw, ln))
+                elif "_under" in tl or "_u" in tl:
+                    totals_under_nodes.append((tid, pw, ln))
+
+        def _emit_cross_conflict(weak_id: str, w_weak: float, w_opp: float, opp_ids: List[str], reason: str) -> None:
+            if weak_id in flagged_targets:
+                return
+            flagged_targets.add(weak_id)
+            raw_f = min(w_weak, w_opp) / max(w_weak + w_opp, 1e-9)
+            f_score = round(max(0.42, raw_f), 4)
+            contradictions.append(
+                {
+                    "target_node_id": weak_id,
+                    "frustration_score": f_score,
+                    "excitatory_weight": round(w_weak, 3),
+                    "inhibitory_weight": round(w_opp, 3),
+                    "supporting_mechanisms": pos_mechs.get(weak_id, []),
+                    "inhibiting_mechanisms": [f"[CROSS-DIRECTION CONFLICT vs {', '.join(opp_ids)}] {reason}"],
+                    "status": "CROSS_DIRECTION_SHEAF_CONFLICT",
+                }
+            )
+
+        # Opposing Home Cover / AH vs Away Win / Margin AH
+        if home_outcome_nodes and away_outcome_nodes:
+            tot_h_mass = sum(w for _, w, _ in home_outcome_nodes)
+            tot_a_mass = sum(w for _, w, _ in away_outcome_nodes)
+            for h_id, h_w, h_line in home_outcome_nodes:
+                for a_id, a_w, a_line in away_outcome_nodes:
+                    # Incompatible if direct 1X/1 vs 2/X2, or opposing AH lines (Home +X vs Away -Y where Y >= X - 0.5)
+                    is_ah_pair = ("_06_" in h_id.lower() and "_06_" in a_id.lower())
+                    incompatible_ah = (
+                        is_ah_pair
+                        and h_line is not None
+                        and a_line is not None
+                        and abs(a_line) >= abs(h_line) - 0.5
+                    )
+                    direct_1x2_clash = (not is_ah_pair and "_06_" not in h_id.lower() and "_06_" not in a_id.lower())
+                    if incompatible_ah or direct_1x2_clash or tot_a_mass >= tot_h_mass * 1.25:
+                        if tot_h_mass <= tot_a_mass:
+                            _emit_cross_conflict(
+                                h_id,
+                                tot_h_mass,
+                                tot_a_mass,
+                                [x[0] for x in away_outcome_nodes],
+                                "Soporte causal pro-local incompatible con dominio/hándicap visitante en el mismo grafo.",
+                            )
+                        else:
+                            _emit_cross_conflict(
+                                a_id,
+                                tot_a_mass,
+                                tot_h_mass,
+                                [x[0] for x in home_outcome_nodes],
+                                "Soporte causal pro-visitante incompatible con cobertura local en el mismo grafo.",
+                            )
+
+        # Incompatible Over vs Under on Goal Totals (Cat 05)
+        if totals_over_nodes and totals_under_nodes:
+            for o_id, o_w, o_line in totals_over_nodes:
+                for u_id, u_w, u_line in totals_under_nodes:
+                    if o_line is None or u_line is None or o_line >= u_line - 1.0:
+                        if u_w <= o_w:
+                            _emit_cross_conflict(
+                                u_id,
+                                u_w,
+                                o_w,
+                                [o_id],
+                                f"Hipótesis de goles totales altos ({o_id}) contradice {u_id}.",
+                            )
+                        else:
+                            _emit_cross_conflict(
+                                o_id,
+                                o_w,
+                                u_w,
+                                [u_id],
+                                f"Hipótesis de goles totales bajos ({u_id}) contradice {o_id}.",
+                            )
+
+        # Attacking overload (Away AH -1.5 + Match 2 + BTTS/Over support) contradicting passive Under <= 3.5
+        if totals_under_nodes and away_outcome_nodes:
+            away_margin_ids = [aid for aid, _, aln in away_outcome_nodes if "_06_" in aid.lower() and (aln is None or aln <= -1.0)]
+            btts_yes_mass = sum(pw for tid, pw in pos_mass.items() if ("04" in tid and "yes" in tid.lower()))
+            away_overload_mass = sum(aw for aid, aw, _ in away_outcome_nodes) + btts_yes_mass + sum(ow for _, ow, _ in totals_over_nodes)
+            if away_margin_ids and (btts_yes_mass > 0.0 or totals_over_nodes):
+                for u_id, u_w, u_line in totals_under_nodes:
+                    if (u_line is None or u_line <= 3.5) and u_w < away_overload_mass * 0.85:
+                        _emit_cross_conflict(
+                            u_id,
+                            u_w,
+                            away_overload_mass,
+                            away_margin_ids,
+                            "Sobrecarga ofensiva visitante + goles esperados contradice Under de línea baja.",
+                        )
+
         return contradictions
 
     def get_active_instincts(self) -> List[Dict[str, Any]]:
@@ -806,7 +1040,7 @@ class PonyHypergraphDB:
         return [dict(r) for r in rows]
 
     # ------------------------------------------------------------------
-    # v3.2 — Bulk graph loading, market graph support, Graphify export, persistence
+    # v3.6 — Bulk graph loading, market graph support, Graphify export, persistence
     # ------------------------------------------------------------------
     def load_graph_bundle(
         self,
@@ -842,10 +1076,38 @@ class PonyHypergraphDB:
             conn.execute("DELETE FROM causal_edges WHERE run_id = ?", (run_id,))
             conn.execute("DELETE FROM nodes WHERE fixture_id = ?", (fixture_id,))
 
-            # 1. Insert sources into source_registry
-            if sources:
-                conn.execute("DELETE FROM source_registry WHERE run_id = ?", (run_id,))
-                for item in sources:
+            # 1. Insert sources into source_registry (auto-synthesize from nodes/edges if bundle omits root sources)
+            conn.execute("DELETE FROM source_registry WHERE run_id = ?", (run_id,))
+            effective_sources = list(sources) if sources else []
+            if not effective_sources:
+                seen_src_keys = set()
+                for n in nodes:
+                    if isinstance(n, dict):
+                        s_ref = str(n.get("source_id") or n.get("source") or "").strip()
+                        prov_ref = str(n.get("provider") or "").strip()
+                        key_s = s_ref or prov_ref
+                        if key_s and key_s not in seen_src_keys:
+                            seen_src_keys.add(key_s)
+                            effective_sources.append(
+                                {
+                                    "source_id": s_ref if s_ref.startswith("src_") else f"src_{hashlib.sha256(f'{run_id}:{key_s}'.encode('utf-8')).hexdigest()[:12]}",
+                                    "url": s_ref if "://" in s_ref else f"bundle://{fixture_id}/{key_s}",
+                                    "provider": prov_ref or "bundle_node_source",
+                                    "epistemic_tag": str(n.get("epistemic_tag") or n.get("epistemic_status") or "EXTRACTED"),
+                                }
+                            )
+                if not effective_sources:
+                    effective_sources.append(
+                        {
+                            "source_id": f"src_{hashlib.sha256(f'{run_id}:bundle'.encode('utf-8')).hexdigest()[:12]}",
+                            "url": f"bundle://runs/{run_id}/input_bundle.json",
+                            "provider": "pony_bundle_manifest",
+                            "epistemic_tag": "EXTRACTED",
+                        }
+                    )
+
+            if effective_sources:
+                for item in effective_sources:
                     if isinstance(item, str):
                         url = item.strip()
                         if not url:
@@ -883,9 +1145,9 @@ class PonyHypergraphDB:
                     )
                     loaded_sources += 1
 
-            # 2. Insert explicit observations
+            # 2. Insert explicit observations (always clear prior observations for this run first)
+            conn.execute("DELETE FROM observations WHERE run_id = ?", (run_id,))
             if observations:
-                conn.execute("DELETE FROM observations WHERE run_id = ?", (run_id,))
                 for obs in observations:
                     if not isinstance(obs, dict):
                         continue
@@ -1114,7 +1376,7 @@ class PonyHypergraphDB:
 
     def compute_market_graph_support(self, fixture_id: str, run_id: str) -> Dict[str, Dict[str, Any]]:
         """
-        Graph -> Selector bridge v3.5 (Graphify + Causal-Memory + Signed 2-Hop & 3-Hop Flow + Instinct 06 + Tactical Traps):
+        Graph -> Selector bridge v3.6 (Graphify + Causal-Memory + Signed 2-Hop & 3-Hop Flow + Instinct 06 + Tactical Traps):
         For every target node (markets included) computes:
           direct_pos  = sum(w_eff) over incoming positive edges (modulated by epistemic_tag, relation, sample_n, counter_hypothesis)
           direct_neg  = sum(w_eff) over incoming negative edges (prevented/contradicts)
@@ -1140,9 +1402,12 @@ class PonyHypergraphDB:
             ).fetchall()
 
         has_shot_block_duel = False
+        has_block_collapse_mismatch = False
         for n in nodes:
             nid_u = str(n["node_id"]).upper()
             lbl_u = str(n["label"]).upper()
+            if any(k in nid_u or k in lbl_u for k in ("BLOWOUT", "DEFENSIVE_COLLAPSE", "DEF_CRISIS", "3_CBS_OUT", "CRISIS_DEFENS", "GOLEADA")):
+                has_block_collapse_mismatch = True
             if any(neg in nid_u or neg in lbl_u for neg in ("SIN BLOQUE", "NO BLOCK", "NO SHOT BLOCK")):
                 continue
             if (
@@ -1153,7 +1418,8 @@ class PonyHypergraphDB:
                 or ("BLOQUE" in lbl_u and any(w in lbl_u for w in ("SHOT", "REMAT", "TIRO", "BAJO", "COMPACT")))
             ):
                 has_shot_block_duel = True
-                break
+        if has_block_collapse_mismatch:
+            has_shot_block_duel = False
 
         tactical_traps = _detect_tactical_traps(nodes, edges)
 
@@ -1467,7 +1733,7 @@ class PonyHypergraphDB:
         item_type: str,
         source_path: str,
         content_sha256: str,
-        version_label: str = "v3.4",
+        version_label: str = "v3.6",
         langfuse_synced: bool = True,
     ) -> None:
         now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -1564,6 +1830,20 @@ def resolve_market_graph_support(
         candidates.append(f"cat_{cid}")
         candidates.append(f"mkt_{cid}")
 
+    # Parent category level (e.g. cat 14 -> 11, cat 21 -> 18) before generic family lookup
+    spec_cur = CATALOG_BY_ID.get(cid)
+    parent_cid = str(spec_cur.parent_category_id).zfill(2) if (spec_cur and spec_cur.parent_category_id) else ""
+    if parent_cid:
+        if tgt and direc:
+            candidates.append(f"mkt_{parent_cid}_{tgt}_{direc}")
+            candidates.append(f"cat_{parent_cid}_{tgt}_{direc}")
+        if direc:
+            candidates.append(f"cat_{parent_cid}_{direc}")
+        if tgt:
+            candidates.append(f"cat_{parent_cid}_{tgt}")
+        candidates.append(f"cat_{parent_cid}")
+        candidates.append(f"mkt_{parent_cid}")
+
     # Family level
     if fam and direc:
         candidates.append(f"fam_{fam}_{direc}")
@@ -1600,6 +1880,7 @@ def resolve_market_graph_support(
         res["two_hop_flow"] = float(flow)
         res.setdefault("has_contradiction", bool(res.get("has_contradiction", False)))
         res.setdefault("n_edges", n_edges)
+        res.setdefault("support_source", "direct")
         return res
 
     def _norm(s: Any) -> str:
@@ -1633,7 +1914,79 @@ def resolve_market_graph_support(
         val_norm = norm_map.get(_norm(cand))
         res = _package_support(val_norm)
         if res is not None:
+            res.setdefault("support_source", "direct")
             return res
+
+    # Post-family sibling inheritance (*0.90 discount, marked 'family_inherited', strictly intra-domain)
+    FAMILY_SIBLINGS: Dict[str, List[str]] = {
+        "01": ["02", "03", "06"],
+        "02": ["01", "03", "06"],
+        "03": ["01", "02", "06"],
+        "04": ["05", "01"],
+        "05": ["04", "06", "01"],
+        "06": ["01", "02", "03", "05"],
+        "07": ["08"],
+        "08": ["07"],
+        "09": ["10"],
+        "10": ["09"],
+        "11": ["13", "14", "18"],
+        "12": ["13", "15", "19"],
+        "13": ["11", "12", "16", "20"],
+        "14": ["11", "13"],
+        "15": ["12", "13"],
+        "16": ["13", "11", "12"],
+        "17": ["24"],
+        "18": ["20", "21", "11"],
+        "19": ["20", "22", "12"],
+        "20": ["18", "19", "23", "13"],
+        "21": ["18", "11"],
+        "22": ["19", "12"],
+        "23": ["20", "13"],
+        "24": ["17"],
+        "25": ["18", "19", "20"],
+        "26": ["27", "28"],
+        "27": ["26", "28"],
+        "28": ["26", "27"],
+        "29": ["31", "30"],
+        "30": ["31", "29"],
+        "31": ["29", "30"],
+        "32": ["34", "33"],
+        "33": ["34", "32"],
+        "34": ["32", "33"],
+        "35": ["37", "36"],
+        "36": ["37", "35"],
+        "37": ["35", "36"],
+        "38": ["40", "39"],
+        "39": ["40", "38"],
+        "40": ["38", "39"],
+    }
+    sibling_cands: List[Tuple[str, str]] = []
+    for sib_cid in FAMILY_SIBLINGS.get(cid, []):
+        sib_spec = CATALOG_BY_ID.get(sib_cid)
+        sib_fam = str(sib_spec.family).strip().lower() if sib_spec else ""
+        if tgt and direc:
+            sibling_cands.append((sib_cid, f"mkt_{sib_cid}_{tgt}_{direc}"))
+            sibling_cands.append((sib_cid, f"cat_{sib_cid}_{tgt}_{direc}"))
+        if direc:
+            sibling_cands.append((sib_cid, f"cat_{sib_cid}_{direc}"))
+        if tgt:
+            sibling_cands.append((sib_cid, f"cat_{sib_cid}_{tgt}"))
+        sibling_cands.append((sib_cid, f"cat_{sib_cid}"))
+        sibling_cands.append((sib_cid, f"mkt_{sib_cid}"))
+        if sib_fam and direc:
+            sibling_cands.append((sib_cid, f"fam_{sib_fam}_{direc}"))
+        if sib_fam:
+            sibling_cands.append((sib_cid, f"fam_{sib_fam}"))
+
+    for sib_cid, s_cand in sibling_cands:
+        val = graph_map.get(s_cand) or graph_map.get(s_cand.replace(".", "_") if "." in s_cand else s_cand.replace("_", ".")) or norm_map.get(_norm(s_cand))
+        sib_res = _package_support(val)
+        if sib_res is not None:
+            sib_res["graph_support"] = round(float(sib_res["graph_support"]) * 0.90, 4)
+            sib_res["causal_support"] = round(float(sib_res["causal_support"]) * 0.90, 4)
+            sib_res["support_source"] = "family_inherited"
+            sib_res["inherited_from_category"] = sib_cid
+            return sib_res
 
     return None
 

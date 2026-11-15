@@ -1,9 +1,9 @@
 ---
 trigger: always_on
-description: "Restricciones inmutables de PONY-ULTRA 3.0: 40 mercados canónicos de Betano FT_90, prohibición de EV/stakes, cuotas solo identificativas y certificado de cobertura K2."
+description: "Restricciones inmutables de PONY-ULTRA 3.6: 40 mercados canónicos de Betano FT_90, prohibición de EV/stakes, cuotas solo identificativas y certificado de cobertura K2."
 ---
 
-# Reglas Inmutables PONY-ULTRA 3.0 y Catálogo 40 Mercados (FT_90)
+# Reglas Inmutables PONY-ULTRA 3.6 y Catálogo 40 Mercados (FT_90)
 
 1. **Periodo Único (`FT_90`):** Todos los análisis, modelos y mercados corresponden exclusivamente al tiempo reglamentario de 90 minutos más descuento conforme a las reglas de liquidación. Están **estrictamente prohibidos** los mercados de 1ª Mitad (1T), 2ª Mitad (2T) o Descanso/Final (HT/FT).
 2. **Catálogo Inmutable de 40 Categorías (`01`–`40`):**

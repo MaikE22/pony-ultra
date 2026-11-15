@@ -16,11 +16,12 @@ Exposes 12 deterministic tools connected directly to D:\\GOAL\\pony_engine:
 11. pony_langfuse_flush_outbox
 12. pony_langfuse_query_metrics_v2
 """
+import importlib
 import json
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 if str(BASE_DIR) not in sys.path:
@@ -46,6 +47,94 @@ from pony_engine.langfuse_bridge import (
     sync_run_to_langfuse,
     sync_skills_to_langfuse,
 )
+
+_ENGINE_RELOAD_ORDER = (
+    "pony_engine",
+    "pony_engine.catalog_40",
+    "pony_engine.team_aliases",
+    "pony_engine.hypergraph_db",
+    "pony_engine.langfuse_bridge",
+    "pony_engine.simulator_ft90",
+    "pony_engine.selector_k",
+    "pony_engine.instinct_dream",
+    "pony_engine.cli",
+    "scripts.hook_gate",
+)
+
+
+def _engine_max_mtime_ns() -> int:
+    max_mtime = 0
+    engine_dir = BASE_DIR / "pony_engine"
+    if engine_dir.is_dir():
+        for py_file in engine_dir.glob("*.py"):
+            try:
+                mt = py_file.stat().st_mtime_ns
+                if mt > max_mtime:
+                    max_mtime = mt
+            except OSError:
+                continue
+    hook_file = BASE_DIR / "scripts" / "hook_gate.py"
+    if hook_file.is_file():
+        try:
+            mt = hook_file.stat().st_mtime_ns
+            if mt > max_mtime:
+                max_mtime = mt
+        except OSError:
+            pass
+    return max_mtime
+
+
+_LAST_ENGINE_MTIME_NS: int = _engine_max_mtime_ns()
+
+
+def _ensure_fresh_engine_modules(force: bool = False) -> bool:
+    """Reload pony_engine submodules in topological order when disk mtimes advance."""
+    global _LAST_ENGINE_MTIME_NS
+    global __version__
+    global CATALOG_BY_ID, FORBIDDEN_MARKET_KEYWORDS, is_period_allowed
+    global PonyHypergraphDB, compute_temporal_context, record_post_mortem_and_dream
+    global ingest_post_mortem_scores, query_langfuse_metrics, run_langfuse_dataset_experiment
+    global sync_prompts_to_langfuse, sync_run_to_langfuse, sync_skills_to_langfuse
+
+    current_mtime = _engine_max_mtime_ns()
+    if not force and current_mtime <= _LAST_ENGINE_MTIME_NS:
+        return False
+
+    for mod_name in _ENGINE_RELOAD_ORDER:
+        mod = sys.modules.get(mod_name)
+        if mod is not None:
+            importlib.reload(mod)
+
+    pe_pkg = sys.modules.get("pony_engine")
+    if pe_pkg is not None:
+        __version__ = getattr(pe_pkg, "__version__", __version__)
+
+    cat_mod = sys.modules.get("pony_engine.catalog_40")
+    if cat_mod is not None:
+        CATALOG_BY_ID = cat_mod.CATALOG_BY_ID
+        FORBIDDEN_MARKET_KEYWORDS = cat_mod.FORBIDDEN_MARKET_KEYWORDS
+        is_period_allowed = cat_mod.is_period_allowed
+
+    hg_mod = sys.modules.get("pony_engine.hypergraph_db")
+    if hg_mod is not None:
+        PonyHypergraphDB = hg_mod.PonyHypergraphDB
+        compute_temporal_context = hg_mod.compute_temporal_context
+
+    id_mod = sys.modules.get("pony_engine.instinct_dream")
+    if id_mod is not None:
+        record_post_mortem_and_dream = id_mod.record_post_mortem_and_dream
+
+    lf_mod = sys.modules.get("pony_engine.langfuse_bridge")
+    if lf_mod is not None:
+        ingest_post_mortem_scores = lf_mod.ingest_post_mortem_scores
+        query_langfuse_metrics = lf_mod.query_langfuse_metrics
+        run_langfuse_dataset_experiment = lf_mod.run_langfuse_dataset_experiment
+        sync_prompts_to_langfuse = lf_mod.sync_prompts_to_langfuse
+        sync_run_to_langfuse = lf_mod.sync_run_to_langfuse
+        sync_skills_to_langfuse = lf_mod.sync_skills_to_langfuse
+
+    _LAST_ENGINE_MTIME_NS = current_mtime
+    return True
 
 
 TOOLS_SCHEMA: List[Dict[str, Any]] = [
@@ -143,7 +232,7 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
             "type": "object",
             "properties": {
                 "dataset_name": {"type": "string", "default": "pony-ultra-golden-fixtures"},
-                "experiment_name": {"type": "string", "default": "v3.4.0-otel-v4-verified"},
+                "experiment_name": {"type": "string", "default": f"v{__version__}-otel-v4-verified"},
             },
         },
     },
@@ -191,7 +280,7 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
 
 
 def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
-    from pony_engine.hypergraph_db import VALID_EPISTEMIC_STATUS
+    from pony_engine.hypergraph_db import VALID_EPISTEMIC_STATUS, resolve_market_graph_support
 
     errors: List[str] = []
     warnings: List[str] = []
@@ -204,6 +293,7 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
     edges = bundle.get("causal_edges", []) or []
     node_ids = {n.get("node_id") for n in nodes if isinstance(n, dict)}
     edge_targets = set()
+    edge_support_map: Dict[str, Dict[str, Any]] = {}
 
     for idx, n in enumerate(nodes):
         if not isinstance(n, dict):
@@ -223,12 +313,19 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
         if not tgt:
             errors.append(f"Edge #{idx} missing target")
         else:
-            edge_targets.add(str(tgt))
+            tgt_s = str(tgt)
+            edge_targets.add(tgt_s)
+            entry = edge_support_map.setdefault(tgt_s, {"n_edges": 0, "graph_support": 0.70})
+            entry["n_edges"] = int(entry["n_edges"]) + 1
 
     h_params = bundle.get("home_params") or {}
     a_params = bundle.get("away_params") or {}
     h_raw = h_params.get("player_profiles", [])
     a_raw = a_params.get("player_profiles", [])
+    from scripts.hook_gate import _resolve_player_target, _validate_player_profiles_list
+    prof_errors, prof_warnings = _validate_player_profiles_list(h_raw, a_raw)
+    errors.extend(prof_errors)
+    warnings.extend(prof_warnings)
     h_profiles = {p.get("player") for p in h_raw if isinstance(p, dict)} if isinstance(h_raw, list) else set((h_raw or {}).keys())
     a_profiles = {p.get("player") for p in a_raw if isinstance(p, dict)} if isinstance(a_raw, list) else set((a_raw or {}).keys())
     all_profiles = {p for p in (h_profiles | a_profiles) if p}
@@ -304,7 +401,15 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
             grp_key = (parent_cat, target.strip().lower(), direction)
             monotonic_groups.setdefault(grp_key, []).append((float(line_val), float(odds_val), sel_key))
 
-        if edge_targets and sel_key not in edge_targets:
+        if edge_support_map and resolve_market_graph_support(
+            sel_key=sel_key,
+            cat_id=cat_id,
+            target=target,
+            direction=direction,
+            family=spec.family if spec else "",
+            graph_map=edge_support_map,
+            line=line_val,
+        ) is None:
             orphan_offers.append(sel_key)
 
     for (p_cat, tgt, d_dir), items in monotonic_groups.items():
@@ -362,18 +467,60 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
     )
     h_sample_raw = h_params.get("sample_n")
     a_sample_raw = a_params.get("sample_n")
+    h_coach = h_params.get("coach") if "coach" in h_params else None
+    a_coach = a_params.get("coach") if "coach" in a_params else None
+    h_tenure = h_params.get("coach_tenure_matches")
+    a_tenure = a_params.get("coach_tenure_matches")
+    coach_names_ok = (
+        (h_coach is None or (bool(str(h_coach).strip()) and str(h_coach).strip().upper() != "DT_UNCONFIRMED"))
+        and (a_coach is None or (bool(str(a_coach).strip()) and str(a_coach).strip().upper() != "DT_UNCONFIRMED"))
+    )
+    coach_tenure_ok = (
+        (h_tenure is None or int(h_tenure) >= 4)
+        and (a_tenure is None or int(a_tenure) >= 4)
+    )
+    if not coach_names_ok:
+        warnings.append("Missing or unconfirmed 'coach' in home_params/away_params")
+    if not coach_tenure_ok:
+        warnings.append("coach_tenure_matches < 4: sample robustness degraded")
     coach_sample_ok = (
         h_sample_raw is not None
         and a_sample_raw is not None
         and int(h_sample_raw) >= 4
         and int(a_sample_raw) >= 4
+        and coach_names_ok
+        and coach_tenure_ok
     )
+    h_xg = h_params.get("expected_xg")
+    a_xg = a_params.get("expected_xg")
+    h_gl = h_params.get("expected_goals")
+    a_gl = a_params.get("expected_goals")
+    xg_divergence_warn = False
+    if h_xg is not None and h_gl is not None and abs(float(h_xg) - float(h_gl)) >= 0.65:
+        xg_divergence_warn = True
+        warnings.append(
+            f"Home xG divergence ({float(h_xg):.2f} xG vs {float(h_gl):.2f} G): inst_07 adaptive 75/25 blend active"
+        )
+    if a_xg is not None and a_gl is not None and abs(float(a_xg) - float(a_gl)) >= 0.65:
+        xg_divergence_warn = True
+        warnings.append(
+            f"Away xG divergence ({float(a_xg):.2f} xG vs {float(a_gl):.2f} G): inst_07 adaptive 75/25 blend active"
+        )
+    player_role_audit_ok = True
+    for prof_container in (h_raw, a_raw):
+        items = prof_container if isinstance(prof_container, list) else (list(prof_container.values()) if isinstance(prof_container, dict) else [])
+        for p_item in items:
+            if isinstance(p_item, dict) and not p_item.get("role"):
+                player_role_audit_ok = False
+                break
     deep_dive_5_pillars = {
         "coach_sample_ok": coach_sample_ok,
         "starters_ok": len(unconfirmed_starters) == 0,
         "rest_21d_ok": bool(has_rest_signal),
         "referee_ok": (not has_discipline_offers) or has_ref_node or ("referee_discipline_multiplier" in h_params),
-        "xg_block_ok": (h_params.get("expected_xg") is not None and a_params.get("expected_xg") is not None),
+        "xg_block_ok": (h_xg is not None and a_xg is not None),
+        "xg_divergence_warn": xg_divergence_warn,
+        "player_role_audit_ok": player_role_audit_ok,
     }
 
     return {
@@ -390,6 +537,7 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def handle_tool_call(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
+    _ensure_fresh_engine_modules()
     _db_instance: Optional[PonyHypergraphDB] = None
 
     def get_db() -> PonyHypergraphDB:
@@ -504,7 +652,7 @@ def handle_tool_call(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
     if name == "pony_langfuse_run_experiment":
         return run_langfuse_dataset_experiment(
             dataset_name=args.get("dataset_name", "pony-ultra-golden-fixtures"),
-            experiment_name=args.get("experiment_name", "v3.4.0-bugfix-verified"),
+            experiment_name=args.get("experiment_name", f"v{__version__}-bugfix-verified"),
         )
 
     if name == "pony_langfuse_query_metrics":

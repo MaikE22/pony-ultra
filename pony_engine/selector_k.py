@@ -1,5 +1,5 @@
 """
-Sistema K v3.3 — Elegibilidad Universal Conectada al Grafo Causal (Penalización a Huérfanos + Instinto Bloqueos),
+Sistema K v3.6 — Elegibilidad Universal Conectada al Grafo Causal (Penalización a Huérfanos + Instinto Bloqueos),
 Frontera de Pareto Multi-Objetivo Ortogonal 4D, Torneo Bradley-Terry MLE Calibrado (CR < 0.10),
 Filtro de Colinealidad por Correlación Pearson-Bernoulli Phi + Bitmask POPCNT O(1),
 Matriz de Dependencias Conjuntas P(A ^ B) y Certificado de Cobertura 100% K2.
@@ -216,7 +216,7 @@ def fit_bradley_terry_mle(
     crit_vectors = [
         (
             float(c["ci_95_low"]),
-            float(c["tactical_support_score"]) * (0.65 if c.get("graph_orphan") else 1.0),
+            float(c["tactical_support_score"]),
             float(c.get("tail_safety", 0.70)),
             float(c["stress_test_survival"]) - 1.5 * float(c["frustration_penalty"]),
         )
@@ -490,9 +490,11 @@ def evaluate_universal_eligibility(
 
         parent_cat = spec.parent_category_id if spec and spec.parent_category_id else cat_id
         norm_line = round(float(offer["line"]), 3) if offer.get("line") is not None else None
+        norm_player_slug = _norm_player_name(str(offer.get("player_name") or ""))
         dedup_sig = (
             parent_cat,
             str(offer.get("target", "")).strip().lower(),
+            norm_player_slug,
             str(offer.get("direction", "")).strip().lower(),
             norm_line,
         )
@@ -520,6 +522,9 @@ def evaluate_universal_eligibility(
             continue
 
         sim_res = evaluated_sim_map[sel_key]
+        if sim_res.get("status") == "NO_DISPONIBLE":
+            rejected.append({"selection_key": sel_key, "reason": "PLAYER_UNAVAILABLE_NO_DISPONIBLE"})
+            continue
         prob = float(sim_res["probability"])
         odds_dec = offer.get("odds_decimal")
         # Feature 6 (PONY-ULTRA 3.6): Odds are strictly identifying (Invariants I6).
@@ -538,9 +543,13 @@ def evaluate_universal_eligibility(
             rejected.append({"selection_key": sel_key, "reason": "TRIVIAL_LOW_INFORMATION_LINE"})
             continue
 
-        conflict = contradictions_by_node.get(sel_key) or contradictions_by_node.get(
-            f"cat_{cat_id}"
-        ) or contradictions_by_node.get(f"mkt_{cat_id}")
+        norm_ck_map = {str(k).strip().lower().replace(".", "_"): v for k, v in contradictions_by_node.items()}
+        conflict = (
+            contradictions_by_node.get(sel_key)
+            or norm_ck_map.get(str(sel_key).strip().lower().replace(".", "_"))
+            or contradictions_by_node.get(f"cat_{cat_id}")
+            or contradictions_by_node.get(f"mkt_{cat_id}")
+        )
         if isinstance(conflict, dict):
             frustration_penalty = float(conflict.get("frustration_score", 0.0))
         elif isinstance(conflict, (int, float)):
@@ -600,13 +609,20 @@ def evaluate_universal_eligibility(
             tactical_support = raw_tactical_support
             graph_orphan = False
 
-        # Apply inst_06_blocked_shots_split and tactical trap modulations when present in the graph
+        # Apply inst_06_blocked_shots_split, tactical traps, and player/poacher risk modulations
         direction = str(offer.get("direction", "OVER")).upper()
+        starter_confirmed = bool(sim_res.get("starter_confirmed", offer.get("starter_confirmed", True)))
+        poacher_isolation_risk = bool(sim_res.get("poacher_isolation_risk", offer.get("poacher_isolation_risk", False)))
         if has_shot_block_duel and direction == "OVER":
             if cat_id in {"07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17"}:
                 tactical_support = min(0.98, tactical_support + 0.025)
             elif cat_id in {"18", "19", "20", "21", "22", "23", "24"}:
                 tactical_support = max(0.05, tactical_support - 0.045)
+        if cat_id in {"17", "24"} and direction == "OVER":
+            if not starter_confirmed:
+                tactical_support = max(0.05, tactical_support - 0.12)
+            if poacher_isolation_risk:
+                tactical_support = max(0.05, tactical_support - 0.085)
         if "STERILE_POSSESSION_TRAP" in tactical_traps and direction == "OVER":
             if cat_id in {"05", "18", "19", "20", "21", "22", "23"}:
                 tactical_support = max(0.05, tactical_support - 0.025)
@@ -620,6 +636,10 @@ def evaluate_universal_eligibility(
             stress_robustness = comp_stress
 
         orphan_penalty = 0.14 if graph_orphan else 0.0
+        player_risk_penalty = (
+            (0.08 if (cat_id in {"17", "24"} and not starter_confirmed) else 0.0)
+            + (0.055 if (cat_id in {"17", "24"} and poacher_isolation_risk) else 0.0)
+        )
         universal_score = (
             0.42 * ci_low
             + 0.23 * prob
@@ -628,6 +648,7 @@ def evaluate_universal_eligibility(
             + 0.10 * tail_safety
             - 0.30 * frustration_penalty
             - orphan_penalty
+            - player_risk_penalty
         )
 
         seen_canonical_keys.add(dedup_sig)
@@ -638,12 +659,17 @@ def evaluate_universal_eligibility(
                 **sim_res,
                 "canonical_family": spec.family,
                 "settlement_rule": settlement_info.get("provider", "Opta/Betano FT_90"),
+                "starter_confirmed": starter_confirmed,
+                "poacher_isolation_risk": poacher_isolation_risk,
                 "frustration_penalty": round(frustration_penalty, 4),
                 "tactical_support_score": round(tactical_support, 4),
                 "graph_causal_support": round(graph_causal_support, 4),
                 "graph_two_hop_flow": round(two_hop_flow, 4),
                 "graph_three_hop_flow": round(three_hop_flow, 4),
+                "graph_support_source": str(g_info.get("support_source", "direct")) if g_info else "none",
                 "graph_orphan": graph_orphan,
+                "is_synthetic_benchmark": bool(offer.get("is_synthetic_benchmark", False)),
+                "is_not_offered_benchmark": bool(offer.get("is_not_offered_benchmark", False)),
                 "stress_test_survival": round(stress_robustness, 4),
                 "tail_safety": round(tail_safety, 4),
                 "universal_robustness_score": round(universal_score, 5),
@@ -727,11 +753,28 @@ def generate_comparisons_and_select_top3(
             return True
         return False
 
+    real_pool_candidates = [
+        c
+        for c in sorted_all
+        if not c.get("is_not_offered_benchmark")
+        and not c.get("is_synthetic_benchmark")
+        and c.get("status", "OK") != "NO_DISPONIBLE"
+    ]
+    exclude_synthetic_benchmarks = len(real_pool_candidates) >= 3
+    if exclude_synthetic_benchmarks:
+        pool_source = real_pool_candidates
+    else:
+        pool_source = [
+            c
+            for c in sorted_all
+            if not c.get("is_not_offered_benchmark") and c.get("status", "OK") != "NO_DISPONIBLE"
+        ] or sorted_all
+
     max_player_pool = 0 if max_player_props == 0 else max(2, min(4, max_player_props * 2 + 1))
     player_pool_count = 0
 
     # 1. Include non-dominated candidates: global Pareto optimal and collective Pareto optimal
-    for c in sorted_all:
+    for c in pool_source:
         if c.get("is_pareto_optimal") or c.get("is_collective_pareto_optimal"):
             is_p = is_individual_player_market(c)
             if is_p:
@@ -743,7 +786,7 @@ def generate_comparisons_and_select_top3(
 
     # 2. Include the best candidate from each distinct canonical family meeting robustness threshold
     family_candidates: Dict[str, List[Dict[str, Any]]] = {}
-    for c in sorted_all:
+    for c in pool_source:
         if c["universal_robustness_score"] >= min_robustness_threshold and c.get("frustration_penalty", 0.0) < 0.40:
             fam = c.get("canonical_family", "other")
             family_candidates.setdefault(fam, []).append(c)
@@ -767,7 +810,7 @@ def generate_comparisons_and_select_top3(
             _add_to_pool(best_in_family)
 
     # 3. Add top global scorers up to pool target (14)
-    for c in sorted_all:
+    for c in pool_source:
         if len(potential_top3) >= 14:
             break
         if c["universal_robustness_score"] < min_robustness_threshold or c.get("frustration_penalty", 0.0) >= 0.40:
@@ -779,9 +822,9 @@ def generate_comparisons_and_select_top3(
             if is_player:
                 player_pool_count += 1
 
-    # Ensure frontier contains at least min(8, len(sorted_all))
-    for c in sorted_all:
-        if len(potential_top3) >= min(8, len(sorted_all)):
+    # Ensure frontier contains at least min(8, len(pool_source))
+    for c in pool_source:
+        if len(potential_top3) >= min(8, len(pool_source)):
             break
         is_player = is_individual_player_market(c)
         if is_player and max_player_props == 0:
@@ -864,11 +907,11 @@ def generate_comparisons_and_select_top3(
     selected: List[Dict[str, Any]] = []
     rejected_frontier_reasons: List[str] = []
     coupled_volume_families = {"shots", "sot", "saves", "corners", "shots_player", "sot_player"}
-    non_orphan_eligible_count = sum(1 for c in eligible_candidates if not c.get("graph_orphan", False))
+    non_orphan_eligible_count = sum(1 for c in pool_source if not c.get("graph_orphan", False))
 
     robust_collective_candidates = [
         c
-        for c in eligible_candidates
+        for c in pool_source
         if is_collective_match_market(c)
         and c.get("universal_robustness_score", 0.0) >= min_robustness_threshold
         and c.get("frustration_penalty", 0.0) < 0.40
@@ -991,13 +1034,24 @@ def generate_comparisons_and_select_top3(
             )
             continue
 
+        is_p = is_individual_player_market(cand)
+        if is_p and not cand.get("starter_confirmed", True) and len(robust_collective_candidates) >= 2:
+            rejected_frontier_reasons.append(
+                f"{cand['selection_key']}: vetado del Top 3 por titularidad no confirmada (starter_confirmed=False)"
+            )
+            continue
+        if is_p and cand.get("poacher_isolation_risk", False) and len(robust_collective_candidates) >= 2:
+            rejected_frontier_reasons.append(
+                f"{cand['selection_key']}: vetado del Top 3 por riesgo de aislamiento de #9 (poacher_isolation_risk=True sin balón parado ante bloque/embudo exterior)"
+            )
+            continue
+
         is_conflicting, conflict_reason = _check_conflicts(cand, selected)
         if is_conflicting:
             if conflict_reason:
                 rejected_frontier_reasons.append(conflict_reason)
             continue
 
-        is_p = is_individual_player_market(cand)
         if is_p and player_selected_count >= effective_max_player:
             rejected_frontier_reasons.append(
                 f"{cand['selection_key']}: balance de portafolio Top 3 — cupo de props individuales agotado ({player_selected_count}/{effective_max_player}) para garantizar diversidad táctica y colectiva"
@@ -1010,14 +1064,16 @@ def generate_comparisons_and_select_top3(
         else:
             collective_selected_count += 1
 
-    # Second pass: if potential_top3 exhausted before reaching 3 picks, scan sorted_all
+    # Second pass: if potential_top3 exhausted before reaching 3 picks, scan pool_source
     if len(selected) < 3:
-        for cand in sorted_all:
+        for cand in pool_source:
             if len(selected) == 3:
                 break
             if any(cand["selection_key"] == s["selection_key"] for s in selected):
                 continue
             if cand in potential_top3:
+                continue
+            if cand.get("is_not_offered_benchmark") or (exclude_synthetic_benchmarks and cand.get("is_synthetic_benchmark")):
                 continue
             if cand.get("graph_orphan", False) and non_orphan_eligible_count >= 3:
                 continue
@@ -1027,6 +1083,8 @@ def generate_comparisons_and_select_top3(
                 continue
 
             is_p = is_individual_player_market(cand)
+            if is_p and (not cand.get("starter_confirmed", True) or cand.get("poacher_isolation_risk", False)) and len(robust_collective_candidates) >= 2:
+                continue
             if is_p and player_selected_count >= effective_max_player:
                 continue
 
@@ -1046,10 +1104,12 @@ def generate_comparisons_and_select_top3(
     # were sparse or mutually collinear, backfill remaining slots with non-conflicting robust player props
     # (provided max_player_props > 0) to prevent unnecessary portfolio starvation.
     if len(selected) < 3 and max_player_props > 0:
-        for cand in sorted_all:
+        for cand in pool_source:
             if len(selected) == 3:
                 break
             if any(cand["selection_key"] == s["selection_key"] for s in selected):
+                continue
+            if cand.get("is_not_offered_benchmark") or (exclude_synthetic_benchmarks and cand.get("is_synthetic_benchmark")):
                 continue
             if cand.get("graph_orphan", False) and non_orphan_eligible_count >= 3:
                 continue

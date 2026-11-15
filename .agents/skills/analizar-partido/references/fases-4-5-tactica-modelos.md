@@ -1,4 +1,4 @@
-# Referencia Hoja 2: Fases 4 y 5 (Grafo Táctico C–H y Simulación v3.1 I)
+# Referencia Hoja 2: Fases 4 y 5 (Grafo Táctico C–H y Simulación v3.6 I)
 
 ## Esquema de `D:\GOAL\runs\<run_id>\input_bundle.json`
 ```json
@@ -12,13 +12,17 @@
   "min_robustness_threshold": 0.52,
   "home_params": {
     "name": "Equipo Local",
+    "coach": "DT Local",
+    "coach_tenure_matches": 12,
     "expected_goals": 1.55,
     "expected_xg": 1.48,
+    "expected_xga": 1.10,
     "league_prior_goals": 1.45,
     "shrinkage_k": 5.0,
     "expected_shots": 14.2,
     "sot_accuracy_rate": 0.36,
     "opponent_block_rate": 0.25,
+    "wide_funnel_attack": false,
     "trailing_volume_boost": 0.14,
     "expected_corners": 5.8,
     "expected_fouls": 11.2,
@@ -36,8 +40,11 @@
   },
   "away_params": {
     "name": "Equipo Visitante",
+    "coach": "DT Visitante",
+    "coach_tenure_matches": 10,
     "expected_goals": 1.10,
     "expected_xg": 1.18,
+    "expected_xga": 1.42,
     "league_prior_goals": 1.25,
     "shrinkage_k": 5.0,
     "expected_shots": 10.8,
@@ -89,3 +96,8 @@
   ]
 }
 ```
+
+## Guardias Poacher Isolation & Validación Pre-Hook (`Cat 17/24`)
+- **`wide_funnel_attack` (`TeamParams`):** Se activa manualmente o automáticamente desde nodos `CORNER`/`WIDE_FUNNEL`/`EMBUDO` en `apply_causal_graph_to_params`.
+- **`poacher_isolation_risk`:** Si un delantero centro (`role` en `ST/CF/STRIKER/9/...`) sin balón parado (`penalty_taker=False`, `is_pk_taker=False`, `fk_taker=False`) enfrenta `opponent_block_rate >= 0.27` o `wide_funnel_attack=True`, el simulador aplica tope/atenuación de cuota (`0.22 * 0.78`), sobredispersión **`Gamma(5.5)`** (en lugar de `18.0`), expansión de `CI95` (`xi_mult=1.85`), atenuación de supervivencia (`* 0.88`) y veto preventivo en Selector K2 / Langfuse Round 1 cuando existan >=2 mercados colectivos robustos.
+- **Regla Pre-Hook (`hook_gate.py` / `pony_mcp_server.py`):** Exige `starter_confirmed` booleano, `share` en `[0.0, 0.60]` y **`share <= 0.30`** para delanteros centro sin balón parado (`penalty_taker=False`).

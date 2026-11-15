@@ -15,6 +15,7 @@ htmlcov/
 
 # Local SQLite transient files, backups & offline telemetry outbox
 memory/langfuse_outbox.jsonl
+memory/*.bak
 memory/*.backup*.sqlite
 memory/*.sqlite-wal
 memory/*.sqlite-shm

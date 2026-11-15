@@ -33,12 +33,16 @@ from typing import Any, Dict, List, Optional, Tuple
 try:
     from pony_engine import __version__ as ENGINE_VERSION
 except Exception:
-    ENGINE_VERSION = "3.6.1"
+    ENGINE_VERSION = "3.6.0"
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 ENV_PATH = BASE_DIR / ".env"
 OUTBOX_PATH = BASE_DIR / "memory" / "langfuse_outbox.jsonl"
 PONY_NAMESPACE = uuid.uuid5(uuid.NAMESPACE_DNS, "pony.ultra.goal.v34")
+
+
+def _langfuse_env() -> str:
+    return os.environ.get("LANGFUSE_ENVIRONMENT", "").strip() or "default"
 
 # Canonical 21 PONY-ULTRA Score Configs (15 pre-match + 6 post-mortem)
 PONY_SCORE_CONFIGS: Dict[str, Dict[str, Any]] = {
@@ -596,12 +600,15 @@ def _make_otel_span(
     output_tokens: Optional[int] = None,
     metadata_map: Optional[Dict[str, Any]] = None,
     is_root: bool = False,
+    level: str = "DEFAULT",
+    status_message: str = "",
 ) -> Dict[str, Any]:
     in_json = json.dumps(input_obj, ensure_ascii=False)
     out_json = json.dumps(output_obj, ensure_ascii=False)
+    obs_level = str(level or "DEFAULT").upper()
 
     attrs: List[Dict[str, Any]] = [
-        _otel_attr_str("langfuse.environment", "default"),
+        _otel_attr_str("langfuse.environment", _langfuse_env()),
         _otel_attr_str("langfuse.session.id", fixture_id),
         _otel_attr_str("session.id", fixture_id),
         _otel_attr_str("langfuse.user.id", user_id),
@@ -609,9 +616,12 @@ def _make_otel_span(
         _otel_attr_str("langfuse.version", version_tag),
         _otel_attr_str("langfuse.release", release_tag),
         _otel_attr_str("langfuse.observation.type", obs_type),
+        _otel_attr_str("langfuse.observation.level", obs_level),
         _otel_attr_str("langfuse.observation.input", in_json),
         _otel_attr_str("langfuse.observation.output", out_json),
     ]
+    if status_message:
+        attrs.append(_otel_attr_str("langfuse.observation.status_message", status_message))
     if is_root:
         attrs.extend(
             [
@@ -630,17 +640,34 @@ def _make_otel_span(
     if model_name:
         attrs.append(_otel_attr_str("langfuse.observation.model.name", model_name))
         attrs.append(_otel_attr_str("gen_ai.request.model", model_name))
+        attrs.append(_otel_attr_str("gen_ai.response.model", model_name))
 
     if input_tokens is not None and output_tokens is not None:
-        total_tok = int(input_tokens) + int(output_tokens)
-        attrs.append(_otel_attr_int("gen_ai.usage.input_tokens", int(input_tokens)))
-        attrs.append(_otel_attr_int("gen_ai.usage.output_tokens", int(output_tokens)))
+        in_tok = int(input_tokens)
+        out_tok = int(output_tokens)
+        total_tok = in_tok + out_tok
+        attrs.append(_otel_attr_int("gen_ai.usage.input_tokens", in_tok))
+        attrs.append(_otel_attr_int("gen_ai.usage.output_tokens", out_tok))
         attrs.append(
             _otel_attr_str(
                 "langfuse.observation.usage_details",
-                json.dumps({"input": int(input_tokens), "output": int(output_tokens), "total": total_tok}),
+                json.dumps({"input": in_tok, "output": out_tok, "total": total_tok}),
             )
         )
+    elif obs_type == "generation" or model_name:
+        est_in = max(1, (len(in_json) + 3) // 4)
+        est_out = max(1, (len(out_json) + 3) // 4)
+        total_tok = est_in + est_out
+        attrs.append(_otel_attr_int("gen_ai.usage.input_tokens", est_in))
+        attrs.append(_otel_attr_int("gen_ai.usage.output_tokens", est_out))
+        attrs.append(
+            _otel_attr_str(
+                "langfuse.observation.usage_details",
+                json.dumps({"input": est_in, "output": est_out, "total": total_tok}),
+            )
+        )
+        attrs.append(_otel_attr_str("langfuse.observation.metadata.usage_estimated", "true"))
+        attrs.append(_otel_attr_str("langfuse.observation.metadata.usage_estimation_method", "chars_div_4"))
 
     if metadata_map:
         for mk, mv in metadata_map.items():
@@ -807,8 +834,8 @@ def build_run_ingestion_batch(
             prompt_name="pony-agent-dir-orchestrator",
             prompt_version=1,
             model_name=f"pony-dir-orchestrator-{v_tag}",
-            input_tokens=1420,
-            output_tokens=680,
+            level="WARNING" if (not master_output.get("invariants_ok", True) or not cert.get("coverage_verified", True)) else "DEFAULT",
+            status_message=("INVARIANT_OR_COVERAGE_WARNING" if (not master_output.get("invariants_ok", True) or not cert.get("coverage_verified", True)) else ""),
             metadata_map={
                 "schema_version": master_output.get("schema_version", f"pony-{v_tag}"),
                 "run_id": run_id,
@@ -886,8 +913,6 @@ def build_run_ingestion_batch(
             prompt_name="pony-agent-mkt-scanner-40",
             prompt_version=1,
             model_name=f"pony-mkt-scanner-{v_tag}",
-            input_tokens=950 + len(offers_list) * 18,
-            output_tokens=420 + len(offers_list) * 24,
         )
     )
 
@@ -926,8 +951,6 @@ def build_run_ingestion_batch(
             prompt_name="pony-agent-scout-context",
             prompt_version=1,
             model_name=f"pony-scout-context-{v_tag}",
-            input_tokens=1680,
-            output_tokens=740,
         )
     )
 
@@ -954,8 +977,6 @@ def build_run_ingestion_batch(
             prompt_name="pony-agent-tac-22-graph",
             prompt_version=1,
             model_name=f"pony-tac-22-graph-{v_tag}",
-            input_tokens=1850 + len(nodes_list) * 20,
-            output_tokens=890 + len(edges_list) * 25,
         )
     )
 
@@ -1020,8 +1041,7 @@ def build_run_ingestion_batch(
             prompt_name="pony-agent-quant-mod",
             prompt_version=1,
             model_name=f"pony-dixon-coles-mc-{v_tag}",
-            input_tokens=1100,
-            output_tokens=540,
+            level="WARNING" if not master_output.get("invariants_ok", True) else "DEFAULT",
         )
     )
 
@@ -1111,6 +1131,7 @@ def build_run_ingestion_batch(
             (str(p.get("category_id", "")).zfill(2) not in ("01", "02", "03") or float(p.get("probability", 0.0)) <= 0.89)
             and float(p.get("probability", 0.0)) < 0.999
             and bool(p.get("starter_confirmed", True))
+            and not bool(p.get("poacher_isolation_risk", False))
             for p in selected_picks
         )
         else 0
@@ -1157,8 +1178,8 @@ def build_run_ingestion_batch(
             prompt_name="pony-agent-red-judge-grill",
             prompt_version=1,
             model_name=f"pony-red-judge-{v_tag}",
-            input_tokens=1320,
-            output_tokens=610,
+            level="WARNING" if (orphans_in_top3 > 0 or red_judge_verdict_score < 1.0) else "DEFAULT",
+            status_message=("RED_JUDGE_DEGRADED" if (orphans_in_top3 > 0 or red_judge_verdict_score < 1.0) else ""),
         )
     )
 
@@ -1217,7 +1238,7 @@ def build_run_ingestion_batch(
                 "id": sc_id,
                 "traceId": trace_id_hex,
                 "observationId": p_span_id_hex,
-                "environment": "default",
+                "environment": _langfuse_env(),
                 "name": metric_name,
                 "value": round(metric_val, 4),
                 "dataType": "NUMERIC",
@@ -1240,7 +1261,7 @@ def build_run_ingestion_batch(
         "id": rj_sc_id,
         "traceId": trace_id_hex,
         "observationId": red_judge_span_id_hex,
-        "environment": "default",
+        "environment": _langfuse_env(),
         "name": "red_judge_verdict_score",
         "value": red_judge_verdict_score,
         "dataType": "NUMERIC",
@@ -1277,7 +1298,7 @@ def build_run_ingestion_batch(
             "id": sc_id,
             "traceId": trace_id_hex,
             "observationId": root_span_id_hex,
-            "environment": "default",
+            "environment": _langfuse_env(),
             "name": s_name,
             "value": s_val,
             "dataType": s_type,
@@ -1300,7 +1321,7 @@ def build_run_ingestion_batch(
                 "resource": {
                     "attributes": [
                         _otel_attr_str("service.name", "pony-ultra-engine"),
-                        _otel_attr_str("langfuse.environment", "default"),
+                        _otel_attr_str("langfuse.environment", _langfuse_env()),
                         _otel_attr_str("langfuse.version", v_tag),
                         _otel_attr_str("langfuse.release", release_tag),
                     ]
@@ -1459,7 +1480,7 @@ def ingest_post_mortem_scores(
             "id": sc_id,
             "traceId": trace_id_hex,
             "observationId": root_span_id_hex,
-            "environment": "default",
+            "environment": _langfuse_env(),
             "name": s_name,
             "value": s_val,
             "dataType": "NUMERIC",
@@ -1499,7 +1520,7 @@ def ingest_post_mortem_scores(
                 "id": p_sc_id,
                 "traceId": trace_id_hex,
                 "observationId": p_span_id_hex,
-                "environment": "default",
+                "environment": _langfuse_env(),
                 "name": p_sc_name,
                 "value": p_sc_val,
                 "dataType": "NUMERIC",
