@@ -12,6 +12,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .catalog_40 import asian_handicap_5_state
 from .hypergraph_db import PonyHypergraphDB
+from .team_aliases import expand_team_alias_tokens
 
 
 def compute_brier_and_logloss(predictions: List[Dict[str, Any]]) -> Dict[str, float]:
@@ -152,37 +153,121 @@ def _resolve_player_stat(
     return None
 
 
+def _infer_team_side(
+    skey: str,
+    market_key: str,
+    direction: str = "",
+    home_tokens: Tuple[str, ...] = (),
+    away_tokens: Tuple[str, ...] = (),
+) -> Optional[str]:
+    """Resolves whether a settlement key/market targets 'home', 'away', or None."""
+    d = str(direction or "").strip().lower()
+    s_l = str(skey or "").lower()
+    comb = f"{s_l} {str(market_key or '').lower()}"
+    comb_u = f" {_normalize_token(comb).upper()} "
+
+    if d in ("1", "home", "local") or s_l.endswith("_home") or "_1x2_home" in s_l or "_dnb_home" in s_l:
+        return "home"
+    if d in ("2", "away", "visitante") or s_l.endswith("_away") or "_1x2_away" in s_l or "_dnb_away" in s_l:
+        return "away"
+
+    h_word = ("home" in comb) or ("local" in comb)
+    a_word = ("away" in comb) or ("visitante" in comb)
+    if h_word and not a_word:
+        return "home"
+    if a_word and not h_word:
+        return "away"
+
+    h_tok = bool(home_tokens) and any(re.search(rf"\b{re.escape(t)}\b", comb_u) for t in home_tokens)
+    a_tok = bool(away_tokens) and any(re.search(rf"\b{re.escape(t)}\b", comb_u) for t in away_tokens)
+    if h_tok and not a_tok:
+        return "home"
+    if a_tok and not h_tok:
+        return "away"
+    return None
+
+
 def _resolve_saves_stat(
     skey: str,
     market_key: str,
     actual_metrics: Dict[str, Any],
+    home_tokens: Tuple[str, ...] = (),
+    away_tokens: Tuple[str, ...] = (),
 ) -> Optional[float]:
     if skey in actual_metrics:
         try:
             return float(actual_metrics[skey])
         except (ValueError, TypeError):
             pass
-    combined = f"{skey.lower()} {market_key.lower()}"
-    is_home = "home" in combined or "local" in combined
-    is_away = "away" in combined or "visitante" in combined
 
-    if is_home and "saves_h" in actual_metrics:
-        return float(actual_metrics["saves_h"])
-    if is_away and "saves_a" in actual_metrics:
-        return float(actual_metrics["saves_a"])
-    if "saves_total" in actual_metrics:
-        return float(actual_metrics["saves_total"])
-    if "saves_h" in actual_metrics and "saves_a" in actual_metrics:
-        return float(actual_metrics["saves_h"]) + float(actual_metrics["saves_a"])
+    comb_lower = f"{str(skey or '').lower()} {str(market_key or '').lower()}"
+    skey_clean = _normalize_token(skey)
+    mk_clean = _normalize_token(market_key)
+    comb_clean = f"{skey_clean} {mk_clean}".strip()
+    noise_tokens = {
+        "mkt",
+        "cat",
+        "25",
+        "saves",
+        "atajadas",
+        "arquero",
+        "portero",
+        "goalkeeper",
+        "gk",
+        "over",
+        "under",
+        "mas",
+        "menos",
+        "de",
+    }
+    comb_tokens = [t for t in comb_clean.split() if t not in noise_tokens and not t.replace(".", "").isdigit()]
 
     player_stats = actual_metrics.get("player_stats")
-    if isinstance(player_stats, dict):
-        for _, p_data in player_stats.items():
-            if isinstance(p_data, dict) and p_data.get("position") in ("GK", "POR", "ARQ"):
-                if "saves" in p_data:
-                    return float(p_data["saves"])
-                if "atajadas" in p_data:
-                    return float(p_data["atajadas"])
+    if isinstance(player_stats, dict) and player_stats:
+        norm_players = {_normalize_token(p_name): p_data for p_name, p_data in player_stats.items()}
+        matched_data = None
+        for norm_name, p_data in norm_players.items():
+            name_tokens = norm_name.split()
+            if norm_name and norm_name in comb_clean:
+                matched_data = p_data
+                break
+            if name_tokens and len(name_tokens[-1]) >= 4 and name_tokens[-1] in comb_tokens:
+                matched_data = p_data
+                break
+            if any(t in name_tokens for t in comb_tokens if len(t) >= 4):
+                matched_data = p_data
+                break
+        if isinstance(matched_data, dict):
+            if "saves" in matched_data:
+                return float(matched_data["saves"])
+            if "atajadas" in matched_data:
+                return float(matched_data["atajadas"])
+
+    side = _infer_team_side(skey, market_key, "", home_tokens, away_tokens)
+    if side == "home" and "saves_h" in actual_metrics:
+        return float(actual_metrics["saves_h"])
+    if side == "away" and "saves_a" in actual_metrics:
+        return float(actual_metrics["saves_a"])
+
+    is_explicit_total = any(tok in comb_lower for tok in ("total", "match", "partido", "ambos", "both"))
+    no_named_player_hint = side is None and not comb_tokens
+    if is_explicit_total or no_named_player_hint:
+        if "saves_total" in actual_metrics:
+            return float(actual_metrics["saves_total"])
+        if "saves_h" in actual_metrics and "saves_a" in actual_metrics:
+            return float(actual_metrics["saves_h"]) + float(actual_metrics["saves_a"])
+        if isinstance(player_stats, dict):
+            gk_vals = []
+            for p_data in player_stats.values():
+                if isinstance(p_data, dict) and p_data.get("position") in ("GK", "POR", "ARQ"):
+                    if "saves" in p_data:
+                        gk_vals.append(float(p_data["saves"]))
+                    elif "atajadas" in p_data:
+                        gk_vals.append(float(p_data["atajadas"]))
+            if gk_vals and is_explicit_total:
+                return sum(gk_vals)
+            if len(gk_vals) == 1:
+                return gk_vals[0]
     return None
 
 
@@ -316,6 +401,19 @@ def _auto_settle_from_actual_metrics(
     ).fetchone()
     top3_keys: List[str] = json.loads(dec_row["selected_ids_json"]) if dec_row and dec_row["selected_ids_json"] else []
 
+    home_tokens: Tuple[str, ...] = ()
+    away_tokens: Tuple[str, ...] = ()
+    try:
+        team_row = conn.execute(
+            "SELECT f.home_team, f.away_team FROM runs r JOIN fixtures f ON r.fixture_id = f.fixture_id WHERE r.run_id = ?",
+            (run_id,),
+        ).fetchone()
+        if team_row:
+            home_tokens = tuple(expand_team_alias_tokens(team_row["home_team"]))
+            away_tokens = tuple(expand_team_alias_tokens(team_row["away_team"]))
+    except Exception:
+        pass
+
     cat_metric_map = CAT_METRIC_MAP
 
     settled: List[Dict[str, Any]] = []
@@ -357,14 +455,13 @@ def _auto_settle_from_actual_metrics(
             continue
 
         elif cat_id == "01":  # 1X2
-            is_home = direction in ("1", "home", "local") or skey.endswith("_home") or "_1x2_home" in skey
-            is_draw = direction in ("x", "draw", "empate") or skey.endswith("_draw") or "_1x2_draw" in skey
-            is_away = direction in ("2", "away", "visitante") or skey.endswith("_away") or "_1x2_away" in skey
-            if is_home:
-                outcome = 1.0 if diff > 0 else 0.0
-            elif is_draw:
+            is_draw = direction in ("x", "draw", "empate") or skey.endswith("_draw") or "_1x2_draw" in skey or skey.endswith("_x")
+            side = None if is_draw else _infer_team_side(skey, market_key, direction, home_tokens, away_tokens)
+            if is_draw:
                 outcome = 1.0 if diff == 0 else 0.0
-            elif is_away:
+            elif side == "home":
+                outcome = 1.0 if diff > 0 else 0.0
+            elif side == "away":
                 outcome = 1.0 if diff < 0 else 0.0
             else:
                 outcome = 0.0
@@ -389,11 +486,10 @@ def _auto_settle_from_actual_metrics(
                 outcome = 0.5
                 status = "PUSH"
             else:
-                is_home = direction in ("1", "home", "local") or skey.endswith("_home") or "_dnb_home" in skey
-                is_away = direction in ("2", "away", "visitante") or skey.endswith("_away") or "_dnb_away" in skey
-                if is_home:
+                side = _infer_team_side(skey, market_key, direction, home_tokens, away_tokens)
+                if side == "home":
                     outcome = 1.0 if diff > 0 else 0.0
-                elif is_away:
+                elif side == "away":
                     outcome = 1.0 if diff < 0 else 0.0
                 else:
                     outcome = 0.0
@@ -406,8 +502,8 @@ def _auto_settle_from_actual_metrics(
             status = "WIN" if outcome == 1.0 else "LOSS"
 
         elif cat_id == "06":  # Hándicap Asiático
-            combined = f"{skey.lower()} {market_key.lower()}"
-            is_home = "home" in combined or "local" in combined
+            ah_dir = direction if direction in ("home", "away", "local", "visitante", "1", "2") else ""
+            is_home = _infer_team_side(skey, market_key, ah_dir, home_tokens, away_tokens) == "home"
             target_diff = int(diff if is_home else -diff)
             lv = float(line or 0.0)
             state = asian_handicap_5_state(target_diff, lv)
@@ -439,7 +535,7 @@ def _auto_settle_from_actual_metrics(
                     status = "LOSS"
 
         elif cat_id == "25":  # Atajadas Arquero
-            stat_val = _resolve_saves_stat(skey, market_key, actual_metrics)
+            stat_val = _resolve_saves_stat(skey, market_key, actual_metrics, home_tokens=home_tokens, away_tokens=away_tokens)
             if stat_val is not None and line is not None:
                 sv = float(stat_val)
                 lv = float(line)
@@ -454,8 +550,7 @@ def _auto_settle_from_actual_metrics(
                     status = "LOSS"
 
         elif cat_id in ("08", "10"):  # Córners y Tarjetas Equipo
-            combined = f"{skey.lower()} {market_key.lower()}"
-            is_home = "home" in combined or "local" in combined
+            is_home = _infer_team_side(skey, market_key, "", home_tokens, away_tokens) == "home"
             if cat_id == "08":
                 stat_val = actual_metrics.get("corners_h" if is_home else "corners_a")
             else:

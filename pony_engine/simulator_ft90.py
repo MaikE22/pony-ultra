@@ -391,9 +391,12 @@ class TeamParams:
     league_prior_goals: float = 1.40
     shrinkage_k: float = 3.0
     referee_discipline_multiplier: float = 1.0
+    referee_foul_multiplier: Optional[float] = None
     # Optional tactical, coach & calendar context metrics (v3.6)
     coach: str = ""
     coach_tenure_matches: Optional[int] = None
+    formation: str = ""
+    possession_share: Optional[float] = None
     expected_xga: Optional[float] = None
     rest_days: Optional[float] = None
     matches_21d: Optional[int] = None
@@ -449,6 +452,14 @@ class TeamParams:
             self.coach_tenure_matches = max(0, int(self.coach_tenure_matches))
         if self.expected_xga is not None:
             self.expected_xga = max(0.05, min(6.0, float(self.expected_xga)))
+        self.formation = str(self.formation or "").strip()
+        if self.possession_share is not None:
+            ps = float(self.possession_share)
+            if ps > 1.0:
+                ps /= 100.0
+            self.possession_share = min(0.85, max(0.15, ps))
+        if self.referee_foul_multiplier is not None:
+            self.referee_foul_multiplier = min(1.35, max(0.70, float(self.referee_foul_multiplier)))
         self.wide_funnel_attack = bool(self.wide_funnel_attack)
 
 
@@ -611,7 +622,7 @@ def apply_causal_graph_to_params(
         _is_corner_funnel = ("CORNER" in nid or "WIDE_FUNNEL" in nid or "EMBUDO" in label_u) and (
             ntype in ("TACTICAL_MECHANISM", "TACTICAL", "TACTIC", "TACTICAL_SYSTEM") or "TACTIC" in ntype
         )
-        _is_wide_attack_only = _is_tactical_or_player_node and (
+        _is_wide_attack_only = _is_tactical_or_player_node and not matched_block_branch and (
             "WIDE_COUNTER" in nid or "POR BANDA" in label_u or "POR BANDAS" in label_u or "CARGA POR BANDA" in label_u
         )
         if _is_corner_funnel or _is_wide_attack_only:
@@ -1040,6 +1051,8 @@ def simulate_fixture_ft90(
     exp_fouls_total = max(2.0, home.expected_fouls + away.expected_fouls)
     exp_tackles_total = max(2.0, home.expected_tackles + away.expected_tackles)
     disc_mult = 0.5 * (home.referee_discipline_multiplier + away.referee_discipline_multiplier)
+    foul_mult_h = float(home.referee_foul_multiplier) if home.referee_foul_multiplier is not None else disc_mult
+    foul_mult_a = float(away.referee_foul_multiplier) if away.referee_foul_multiplier is not None else disc_mult
 
     alpha_1 = 0.46
     alpha_2 = 0.54
@@ -1167,8 +1180,8 @@ def simulate_fixture_ft90(
 
         # 6. Fouls & Cards (damped tempo + Gamma-Poisson referee/script card overdispersion, inst_09)
         foul_pace = (1.0 + 0.28 * (tempo - 1.0)) * (1.03 if abs(diff_1) <= 1 else 0.96)
-        fouls_h = _sample_neg_binomial(home.expected_fouls * foul_pace * disc_mult, 20.0, rng)
-        fouls_a = _sample_neg_binomial(away.expected_fouls * foul_pace * disc_mult, 20.0, rng)
+        fouls_h = _sample_neg_binomial(home.expected_fouls * foul_pace * foul_mult_h, 20.0, rng)
+        fouls_a = _sample_neg_binomial(away.expected_fouls * foul_pace * foul_mult_a, 20.0, rng)
         card_disp = rng.gammavariate(4.5, 1.0 / 4.5)
         if script_name == "BLOWOUT_MERCY_THROTTLE":
             card_state = 0.85
@@ -1415,6 +1428,104 @@ _METRIC_MAP = {
 }
 
 
+def _resolve_offer_side(offer: Dict[str, Any], home: TeamParams, away: TeamParams) -> str:
+    """
+    Resolves whether an offer targets 'home', 'away', or 'total' across explicit tags
+    ('home'/'away'/'local'/'visitante'/'1'/'2'), player profiles (e.g., Cat 25 GK saves
+    with target='player' and player_name='Caoimhín Kelleher'), or ES/EN team alias tokens.
+    """
+    target = str(offer.get("target", "") or "").strip().lower()
+    if target in ("home", "local", "1"):
+        return "home"
+    if target in ("away", "visitante", "2"):
+        return "away"
+    raw_player = str(offer.get("player_name") or "").strip()
+    if target in ("total", "match", "both", "ambos") and not raw_player:
+        return "total"
+
+    cand_player = raw_player or (
+        str(offer.get("target", "")).strip()
+        if target not in ("", "player", "total", "match", "both", "ambos")
+        else ""
+    )
+    if cand_player:
+        home_names = [
+            str(p.get("player") or p.get("player_name") or p.get("name") or "")
+            for p in (home.player_profiles or [])
+            if isinstance(p, dict)
+        ]
+        away_names = [
+            str(p.get("player") or p.get("player_name") or p.get("name") or "")
+            for p in (away.player_profiles or [])
+            if isinstance(p, dict)
+        ]
+        in_home = _resolve_simulated_player_key(cand_player, [n for n in home_names if n]) is not None
+        in_away = _resolve_simulated_player_key(cand_player, [n for n in away_names if n]) is not None
+        if in_home and not in_away:
+            return "home"
+        if in_away and not in_home:
+            return "away"
+
+    haystack = " ".join(
+        [
+            str(offer.get("target") or ""),
+            str(offer.get("selection_key") or ""),
+            str(offer.get("market_title") or offer.get("market_key") or ""),
+        ]
+    )
+    hay_norm = f" {_normalize_player_slug(haystack).upper()} "
+    h_tokens = expand_team_alias_tokens(home.name) if home.name else []
+    a_tokens = expand_team_alias_tokens(away.name) if away.name else []
+    h_hit = any(re.search(rf"\b{re.escape(t)}\b", hay_norm) for t in h_tokens)
+    a_hit = any(re.search(rf"\b{re.escape(t)}\b", hay_norm) for t in a_tokens)
+    if h_hit and not a_hit:
+        return "home"
+    if a_hit and not h_hit:
+        return "away"
+
+    skey_title = " ".join(
+        [
+            str(offer.get("selection_key") or ""),
+            str(offer.get("market_title") or offer.get("market_key") or ""),
+        ]
+    )
+    comb_u = f" {_normalize_player_slug(skey_title).upper()} "
+    h_word = any(re.search(rf"\b{re.escape(t)}\b", comb_u) for t in ("HOME", "LOCAL"))
+    a_word = any(re.search(rf"\b{re.escape(t)}\b", comb_u) for t in ("AWAY", "VISITANTE"))
+    if h_word and not a_word:
+        return "home"
+    if a_word and not h_word:
+        return "away"
+
+    h_prof_hit = False
+    a_prof_hit = False
+    for side_label, profs in (("home", home.player_profiles or []), ("away", away.player_profiles or [])):
+        for p in profs:
+            if not isinstance(p, dict):
+                continue
+            pname = str(p.get("player") or p.get("player_name") or p.get("name") or "")
+            pnorm = _normalize_player_slug(pname).upper()
+            if not pnorm:
+                continue
+            parts = pnorm.split()
+            surname = parts[-1] if parts and len(parts[-1]) >= 4 else ""
+            if (len(pnorm) >= 4 and re.search(rf"\b{re.escape(pnorm)}\b", comb_u)) or (
+                surname and re.search(rf"\b{re.escape(surname)}\b", comb_u)
+            ):
+                if side_label == "home":
+                    h_prof_hit = True
+                else:
+                    a_prof_hit = True
+    if h_prof_hit and not a_prof_hit:
+        return "home"
+    if a_prof_hit and not h_prof_hit:
+        return "away"
+
+    if any(k in comb_u for k in (" TOTAL ", " MATCH ", " BOTH ", " AMBOS ")):
+        return "total"
+    return target or "total"
+
+
 def evaluate_offer_on_simulations(
     offer: Dict[str, Any],
     sim_bundle: Dict[str, Any],
@@ -1436,6 +1547,7 @@ def evaluate_offer_on_simulations(
     direction = str(offer.get("direction", "")).lower()
     line = offer.get("line")
     target = str(offer.get("target", "")).lower()
+    resolved_side = _resolve_offer_side(offer, home, away)
     raw_p_name = offer.get("player_name") or offer.get("target") or ""
     if str(raw_p_name).strip().lower() in ("home", "away", "local", "visitante", "match"):
         raw_p_name = offer.get("player_name") or ""
@@ -1457,18 +1569,18 @@ def evaluate_offer_on_simulations(
     direct_key: Optional[str] = None
     if cat_id in ("08", "10", "25"):
         if cat_id == "08":
-            direct_key = "corners_h" if target in ("home", "local") else "corners_a"
+            direct_key = "corners_h" if resolved_side == "home" else "corners_a"
         elif cat_id == "10":
-            direct_key = "cards_h" if target in ("home", "local") else "cards_a"
+            direct_key = "cards_h" if resolved_side == "home" else "cards_a"
         else:
-            direct_key = "saves_h" if target in ("home", "local") else ("saves_a" if target in ("away", "visitante") else "saves_total")
+            direct_key = "saves_h" if resolved_side == "home" else ("saves_a" if resolved_side == "away" else "saves_total")
     elif cat_id in _METRIC_MAP:
         direct_key = _METRIC_MAP[cat_id]
 
     lv = float(line) if line is not None else 0.0
     player_idx = 0 if cat_id == "17" else 1
-    is_home_target = cat_id in ("11", "14", "18", "21", "27", "29", "32", "35", "38") or target in ("home", "local", "1")
-    is_away_target = cat_id in ("12", "15", "19", "22", "28", "30", "33", "36", "39") or target in ("away", "visitante", "2")
+    is_home_target = cat_id in ("11", "14", "18", "21", "27", "29", "32", "35", "38") or resolved_side == "home"
+    is_away_target = cat_id in ("12", "15", "19", "22", "28", "30", "33", "36", "39") or resolved_side == "away"
 
     for idx, r in enumerate(records):
         hit = 0
@@ -1538,7 +1650,7 @@ def evaluate_offer_on_simulations(
                 win_inc = 1.0
                 hit = 1
         elif cat_id == "06":
-            diff = r["goal_diff"] if target in ("home", "local", "1") else -r["goal_diff"]
+            diff = r["goal_diff"] if resolved_side == "home" else -r["goal_diff"]
             stat_values.append(float(diff))
             state = asian_handicap_5_state(diff, lv)
             if state == "FULL_WIN":

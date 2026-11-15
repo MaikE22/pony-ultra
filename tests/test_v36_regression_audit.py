@@ -1148,6 +1148,109 @@ class TestV36ForensicFixes(unittest.TestCase):
         self.assertFalse(mcp_omit_both["valid"])
         self.assertTrue(any("0.30" in e for e in mcp_omit_both["errors"]))
 
+    def test_gk_saves_and_team_alias_target_resolution_and_settlement(self) -> None:
+        from pony_engine.instinct_dream import _resolve_saves_stat
+        from pony_engine.simulator_ft90 import TeamParams, evaluate_offer_on_simulations, simulate_fixture_ft90
+
+        home = TeamParams(
+            name="Austria",
+            expected_goals=1.85,
+            expected_xg=1.80,
+            expected_shots=18.5,
+            sot_accuracy_rate=0.38,
+            opponent_block_rate=0.22,
+            expected_corners=6.8,
+            expected_fouls=11.0,
+            expected_cards=1.9,
+            player_profiles=[
+                {"player": "Alexander Schlager", "role": "GK", "share": 0.01, "starter_confirmed": True},
+                {"player": "Michael Gregoritsch", "role": "ST", "share": 0.21, "penalty_taker": True, "starter_confirmed": True},
+            ],
+        )
+        away = TeamParams(
+            name="Republic of Ireland",
+            expected_goals=0.80,
+            expected_xg=0.85,
+            expected_shots=9.2,
+            sot_accuracy_rate=0.33,
+            opponent_block_rate=0.24,
+            expected_corners=4.1,
+            expected_fouls=11.5,
+            expected_cards=2.2,
+            player_profiles=[
+                {"player": "Caoimhín Kelleher", "role": "GK", "share": 0.01, "starter_confirmed": True},
+                {"player": "Troy Parrott", "role": "ST", "share": 0.24, "penalty_taker": True, "starter_confirmed": True},
+            ],
+        )
+        sim = simulate_fixture_ft90(home, away, n_sims=600, seed=42)
+
+        off_kelleher_player = {
+            "selection_key": "mkt_25_saves_kelleher_over_3_5",
+            "category_id": "25",
+            "target": "player",
+            "player_name": "Caoimhín Kelleher",
+            "direction": "over",
+            "line": 3.5,
+            "odds_decimal": 1.85,
+        }
+        off_away_saves = {
+            "selection_key": "mkt_25_saves_ireland_over_3_5",
+            "category_id": "25",
+            "target": "Ireland",
+            "direction": "over",
+            "line": 3.5,
+            "odds_decimal": 1.85,
+        }
+        off_home_saves = {
+            "selection_key": "mkt_25_saves_austria_over_2_5",
+            "category_id": "25",
+            "target": "Austria",
+            "direction": "over",
+            "line": 2.5,
+            "odds_decimal": 1.85,
+        }
+        off_total_saves = {
+            "selection_key": "mkt_25_saves_total_over_5_5",
+            "category_id": "25",
+            "target": "total",
+            "direction": "over",
+            "line": 5.5,
+            "odds_decimal": 1.85,
+        }
+        res_k = evaluate_offer_on_simulations(off_kelleher_player, sim, home, away)
+        res_ire = evaluate_offer_on_simulations(off_away_saves, sim, home, away)
+        res_aut = evaluate_offer_on_simulations(off_home_saves, sim, home, away)
+        res_tot = evaluate_offer_on_simulations(off_total_saves, sim, home, away)
+
+        self.assertAlmostEqual(res_k["expected_stat"], res_ire["expected_stat"], places=3)
+        self.assertGreater(res_k["expected_stat"], res_aut["expected_stat"])
+        self.assertLess(res_k["expected_stat"], res_tot["expected_stat"])
+        self.assertAlmostEqual(res_aut["expected_stat"] + res_k["expected_stat"], res_tot["expected_stat"], places=2)
+
+        off_aut_corners = {
+            "selection_key": "mkt_08_corners_austria_over_5_5",
+            "category_id": "08",
+            "target": "Austria",
+            "direction": "over",
+            "line": 5.5,
+            "odds_decimal": 1.80,
+        }
+        res_cor_aut = evaluate_offer_on_simulations(off_aut_corners, sim, home, away)
+        self.assertGreater(res_cor_aut["expected_stat"], 5.5)
+
+        actuals = {
+            "saves_h": 7,
+            "saves_a": 7,
+            "player_stats": {
+                "Caoimhín Kelleher": {"position": "GK", "saves": 7},
+                "Alexander Schlager": {"position": "GK", "saves": 7},
+            },
+        }
+        self.assertEqual(
+            _resolve_saves_stat("mkt_25_saves_kelleher_over_3_5", "Atajadas Caoimhín Kelleher Over 3.5", actuals),
+            7.0,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

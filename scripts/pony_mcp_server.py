@@ -349,15 +349,32 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
     a_profiles = {p.get("player") for p in a_raw if isinstance(p, dict)} if isinstance(a_raw, list) else set((a_raw or {}).keys())
     all_profiles = {p for p in (h_profiles | a_profiles) if p}
     unconfirmed_starters = set()
+    targeted_unconfirmed_starters = set()
+    has_team_without_confirmed_starters = False
     for prof_container in (h_raw, a_raw):
-        if isinstance(prof_container, list):
+        if isinstance(prof_container, list) and prof_container:
+            has_confirmed_starter = False
             for p in prof_container:
-                if isinstance(p, dict) and p.get("starter_confirmed") is False and p.get("player"):
-                    unconfirmed_starters.add(p.get("player"))
-        elif isinstance(prof_container, dict):
+                if isinstance(p, dict):
+                    is_unconfirmed = (p.get("starter_confirmed") is False or p.get("starter_projected") is False)
+                    if is_unconfirmed:
+                        if p.get("player"):
+                            unconfirmed_starters.add(p.get("player"))
+                    else:
+                        has_confirmed_starter = True
+            if not has_confirmed_starter:
+                has_team_without_confirmed_starters = True
+        elif isinstance(prof_container, dict) and prof_container:
+            has_confirmed_starter = False
             for p_name, p_data in prof_container.items():
-                if isinstance(p_data, dict) and (p_data.get("starter_confirmed") is False or p_data.get("starter_projected") is False):
-                    unconfirmed_starters.add(p_name)
+                if isinstance(p_data, dict):
+                    is_unconfirmed = (p_data.get("starter_confirmed") is False or p_data.get("starter_projected") is False)
+                    if is_unconfirmed:
+                        unconfirmed_starters.add(p_name)
+                    else:
+                        has_confirmed_starter = True
+            if not has_confirmed_starter:
+                has_team_without_confirmed_starters = True
 
     orphan_offers: List[str] = []
     seen_sel_keys = set()
@@ -404,6 +421,7 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
                 if not ok_p:
                     errors.append(f"Player offer '{sel_key}' references player '{candidate_player}': {msg_p}")
                 elif canon_p and canon_p in unconfirmed_starters:
+                    targeted_unconfirmed_starters.add(canon_p)
                     warnings.append(f"Player offer '{sel_key}' targets unconfirmed starter '{canon_p}' (starter_confirmed=False)")
         if cat_id in ("17", "24", "25"):
             if offer.get("dnp_rule_verified") is False:
@@ -534,7 +552,7 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
                 break
     deep_dive_5_pillars = {
         "coach_sample_ok": coach_sample_ok,
-        "starters_ok": len(unconfirmed_starters) == 0,
+        "starters_ok": len(targeted_unconfirmed_starters) == 0 and not has_team_without_confirmed_starters,
         "rest_21d_ok": bool(has_rest_signal),
         "referee_ok": (not has_discipline_offers) or has_ref_node or ("referee_discipline_multiplier" in h_params),
         "xg_block_ok": (h_xg is not None and a_xg is not None),
