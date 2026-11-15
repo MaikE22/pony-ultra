@@ -75,6 +75,23 @@ def _resolve_simulated_player_key(raw_name: str, available_players: List[str]) -
 _CENTRAL_STRIKER_ROLES = {
     "ST", "CF", "STRIKER", "9", "FORWARD", "FW", "DELANTERO", "POACHER", "CENTRODELANTERO"
 }
+_PERIMETER_CREATOR_ROLES = {
+    "AM", "W", "WINGER", "LW", "RW", "CAM", "CM", "SS", "10", "MEDIAPUNTA", "EXTREMO", "INTERIOR"
+}
+_DEFENSIVE_OR_GK_ROLES = {
+    "GK", "CB", "FB", "DM", "LB", "RB", "WB", "LWB", "RWB", "PORTERO", "ARQUERO"
+}
+
+_CLAUSE_ROLE_PATTERNS: Tuple[Tuple[Tuple[str, ...], str], ...] = (
+    (("(ST)", "(CF)", "(FW)", "(9)", "#9", "9 FOCAL", "REFERENCIA #9", "REFERENCIA DE AREA", "DELANTERO", "CENTRODELANTERO", "STRIKER", "POACHER", "EN AREA RIVAL"), "ST"),
+    (("(AM)", "(CAM)", "CREADOR", "MEDIAPUNTA", "ENGANCHE"), "AM"),
+    (("(W)", "(LW)", "(RW)", "EXTREMO", "WINGER"), "W"),
+    (("(DM)", "PIVOTE", "CONTENCION"), "DM"),
+    (("(CM)", "INTERIOR", "MEDIOCENTRO"), "CM"),
+    (("(FB)", "(LB)", "(RB)", "(WB)", "LATERAL", "CARRILERO"), "FB"),
+    (("(CB)", "ZAGUERO", "DEFENSA CENTRAL"), "CB"),
+    (("(GK)", "PORTERO", "ARQUERO", "GOALKEEPER"), "GK"),
+)
 
 
 def _is_central_striker_role(role_val: Any) -> bool:
@@ -85,14 +102,268 @@ def _is_pk_or_fk_taker(prof: Dict[str, Any]) -> bool:
     return bool(prof.get("penalty_taker") or prof.get("is_pk_taker") or prof.get("fk_taker"))
 
 
+def _has_perimeter_creator_cannibalization(prof: Dict[str, Any], team: "TeamParams") -> bool:
+    """True when non-striker creators absorb >= 0.28 of team shot share, starving a pure #9."""
+    profs = getattr(team, "player_profiles", None)
+    if not isinstance(profs, list) or not profs:
+        return False
+    target_slug = _normalize_player_slug(str(prof.get("player") or prof.get("player_name") or ""))
+    many_profiles = len(profs) >= 4
+    perimeter_sum = 0.0
+    for tp in profs:
+        if not isinstance(tp, dict) or tp is prof:
+            continue
+        tp_slug = _normalize_player_slug(str(tp.get("player") or tp.get("player_name") or ""))
+        if target_slug and tp_slug == target_slug:
+            continue
+        tp_role = str(tp.get("role") or "").strip().upper()
+        tp_share = float(tp.get("share", 0.0) or 0.0)
+        if tp_role in _PERIMETER_CREATOR_ROLES or (
+            many_profiles
+            and tp_role not in _CENTRAL_STRIKER_ROLES
+            and tp_role not in _DEFENSIVE_OR_GK_ROLES
+            and tp_share >= 0.11
+        ):
+            perimeter_sum += tp_share
+    return perimeter_sum >= 0.28
+
+
 def _has_poacher_isolation_risk(prof: Dict[str, Any], team: "TeamParams") -> bool:
+    """Detects isolated central #9 without set-piece floor via 4 structural signals."""
     if not isinstance(prof, dict):
         return False
     if not _is_central_striker_role(prof.get("role")):
         return False
     if _is_pk_or_fk_taker(prof):
         return False
-    return bool(team.opponent_block_rate >= 0.27 or getattr(team, "wide_funnel_attack", False))
+    many_profiles = isinstance(team.player_profiles, list) and len(team.player_profiles) >= 4
+    high_corner_throw = many_profiles and float(team.expected_corners) >= 6.0 and float(team.expected_throw_ins) >= 18.0
+    return bool(
+        team.opponent_block_rate >= 0.27
+        or getattr(team, "wide_funnel_attack", False)
+        or _has_perimeter_creator_cannibalization(prof, team)
+        or high_corner_throw
+    )
+
+
+def _extract_player_clauses(
+    raw_text: str,
+    player_slug_u: str,
+    player_surname_u: str,
+    other_player_tokens_u: List[str],
+) -> List[str]:
+    """Extract bounded local uppercase ASCII clauses belonging strictly to the target player."""
+    text_u = _norm_ascii(raw_text)
+    if not text_u:
+        return []
+    clauses: List[str] = []
+    search_tokens = [player_slug_u] if player_slug_u else []
+    if player_surname_u and player_surname_u != player_slug_u:
+        search_tokens.append(player_surname_u)
+
+    for seg in re.split(r"[+;\n|]+", text_u):
+        seg = seg.strip()
+        if not seg:
+            continue
+        match_start = -1
+        for tok in search_tokens:
+            m = re.search(rf"\b{re.escape(tok)}\b", seg)
+            if m:
+                match_start = m.start()
+                break
+        if match_start < 0:
+            continue
+        next_pos = len(seg)
+        for other_tok in other_player_tokens_u:
+            m_oth = re.search(rf"\b{re.escape(other_tok)}\b", seg[match_start + 3 :])
+            if m_oth:
+                cand_pos = match_start + 3 + m_oth.start()
+                if cand_pos < next_pos:
+                    next_pos = cand_pos
+        clauses.append(seg[max(0, match_start - 12) : next_pos])
+    return clauses
+
+
+def reconcile_player_profiles_from_context(
+    home: "TeamParams",
+    away: "TeamParams",
+    nodes: Optional[List[Dict[str, Any]]] = None,
+    edges: Optional[List[Dict[str, Any]]] = None,
+    set_piece_info: Optional[Dict[str, Any]] = None,
+) -> List[str]:
+    """
+    Reconciles omitted `role`, `penalty_taker`, and `fk_taker` fields on `home`/`away`
+    `player_profiles` using structured `set_piece_gate`/`set_piece_audit`, Hypergraph
+    nodes/edges (bounded per-player clauses), teammate exclusion, and lineup fallback.
+    """
+    mods: List[str] = []
+    team_pairs = (("home", home), ("away", away))
+
+    # Pre-compute unique surnames across both rosters to avoid cross-player collisions
+    surname_counts: Dict[str, int] = {}
+    all_profiles_flat: List[Tuple[str, Dict[str, Any], str, str]] = []
+    for side, team_obj in team_pairs:
+        if not isinstance(team_obj.player_profiles, list):
+            continue
+        for p in team_obj.player_profiles:
+            if not isinstance(p, dict):
+                continue
+            raw_name = str(p.get("player") or p.get("player_name") or p.get("name") or "").strip()
+            if not raw_name:
+                continue
+            slug_u = _normalize_player_slug(raw_name).upper()
+            parts = slug_u.split()
+            surname_u = parts[-1] if parts and len(parts[-1]) >= 4 else ""
+            if surname_u:
+                surname_counts[surname_u] = surname_counts.get(surname_u, 0) + 1
+            all_profiles_flat.append((side, p, slug_u, surname_u))
+
+    # 1. Reconcile structured set_piece_info (set_piece_gate / set_piece_audit)
+    sp = set_piece_info if isinstance(set_piece_info, dict) else {}
+    for side, team_obj in team_pairs:
+        if not isinstance(team_obj.player_profiles, list) or not team_obj.player_profiles:
+            continue
+        names_list = [str(p.get("player") or "") for p in team_obj.player_profiles if isinstance(p, dict) and p.get("player")]
+        pen_entry = sp.get(f"{side}_pen_taker")
+        if isinstance(pen_entry, dict) and pen_entry.get("player"):
+            matched_k = _resolve_simulated_player_key(str(pen_entry["player"]), names_list)
+            unverified = (
+                pen_entry.get("verified_with_costarters") is False
+                or str(pen_entry.get("epistemic_tag", "")).strip().upper() == "AMBIGUOUS"
+            )
+            for p in team_obj.player_profiles:
+                if not isinstance(p, dict):
+                    continue
+                if matched_k and p.get("player") == matched_k:
+                    if unverified:
+                        p["pk_unverified"] = True
+                        if "penalty_taker" not in p and "is_pk_taker" not in p:
+                            p["penalty_taker"] = False
+                        mods.append(f"Set-piece audit ({side}): '{matched_k}' marked pk_unverified=True")
+                    else:
+                        if "penalty_taker" not in p and "is_pk_taker" not in p:
+                            p["penalty_taker"] = True
+                            mods.append(f"Set-piece audit ({side}): '{matched_k}' -> penalty_taker=True")
+                elif not unverified and "penalty_taker" not in p and "is_pk_taker" not in p:
+                    p["penalty_taker"] = False
+
+        fk_entry = sp.get(f"{side}_fk_taker")
+        if isinstance(fk_entry, dict) and fk_entry.get("player"):
+            matched_fk = _resolve_simulated_player_key(str(fk_entry["player"]), names_list)
+            fk_unverified = (
+                fk_entry.get("verified_with_costarters") is False
+                or str(fk_entry.get("epistemic_tag", "")).strip().upper() == "AMBIGUOUS"
+            )
+            if matched_fk and not fk_unverified:
+                for p in team_obj.player_profiles:
+                    if isinstance(p, dict) and p.get("player") == matched_fk and "fk_taker" not in p:
+                        p["fk_taker"] = True
+                        mods.append(f"Set-piece audit ({side}): '{matched_fk}' -> fk_taker=True")
+
+    # 2. Scan Hypergraph nodes & edges using bounded per-player clauses
+    node_texts = [
+        (
+            _norm_ascii(n.get("node_id", "")),
+            f"{n.get('label', '')} ; {n.get('description', '')}",
+        )
+        for n in (nodes or [])
+        if isinstance(n, dict)
+    ]
+    edge_texts = [str(e.get("why", "")) for e in (edges or []) if isinstance(e, dict) and e.get("why")]
+
+    all_toks_per_entry: List[Tuple[str, Dict[str, Any], str, str, List[str]]] = []
+    for side, p, slug_u, surname_u in all_profiles_flat:
+        uniq_sur = surname_u if (surname_u and surname_counts.get(surname_u, 0) == 1) else ""
+        toks = [t for t in (slug_u, uniq_sur) if t]
+        all_toks_per_entry.append((side, p, slug_u, uniq_sur, toks))
+
+    for idx, (side, p, slug_u, uniq_sur, self_toks) in enumerate(all_toks_per_entry):
+        other_toks = [
+            tok
+            for j, (_, _, _, _, otoks) in enumerate(all_toks_per_entry)
+            if j != idx
+            for tok in otoks
+        ]
+        matched_clauses: List[str] = []
+        matched_single_nids: List[str] = []
+        for nid_u, txt in node_texts:
+            cls_list = _extract_player_clauses(txt, slug_u, uniq_sur, other_toks)
+            if cls_list:
+                matched_clauses.extend(cls_list)
+                # Only use node_id suffix if no other profile appears in that node's text or node_id
+                if any(re.search(rf"\b{re.escape(t)}\b", nid_u.replace("_", " ")) for t in self_toks) and not any(
+                    re.search(rf"\b{re.escape(ot)}\b", nid_u.replace("_", " ")) for ot in other_toks
+                ):
+                    matched_single_nids.append(nid_u)
+        for etxt in edge_texts:
+            matched_clauses.extend(_extract_player_clauses(etxt, slug_u, uniq_sur, other_toks))
+
+        if not str(p.get("role") or "").strip():
+            inferred_role = ""
+            for clause in matched_clauses:
+                for kw_tuple, role_code in _CLAUSE_ROLE_PATTERNS:
+                    if any(kw in clause for kw in kw_tuple):
+                        inferred_role = role_code
+                        break
+                if inferred_role:
+                    break
+            if not inferred_role:
+                for nid_u in matched_single_nids:
+                    if nid_u.endswith("_9") or "_ST_" in nid_u or nid_u.endswith("_ST"):
+                        inferred_role = "ST"
+                        break
+                    if nid_u.endswith("_GK") or "_GK_" in nid_u:
+                        inferred_role = "GK"
+                        break
+            if inferred_role:
+                p["role"] = inferred_role
+                p["role_inferred_by"] = "graph_clause"
+                mods.append(f"Graph/clause reconciler ({side}): '{p.get('player')}' -> role={inferred_role}")
+
+        for clause in matched_clauses:
+            neg_pk = any(neg in clause for neg in ("NO PENAL", "SIN PENAL", "SIN BALON PARADO"))
+            if not neg_pk and not p.get("pk_unverified") and "penalty_taker" not in p and "is_pk_taker" not in p:
+                if any(k in clause for k in ("LANZADOR #1 DE PENAL", "COBRADOR #1", "1ER PENAL", "EJECUTANTE UNICO DE PENAL", "(PENAL", "PENAL/TL", "PENALTY_TAKER")):
+                    p["penalty_taker"] = True
+                    mods.append(f"Graph/clause reconciler ({side}): '{p.get('player')}' -> penalty_taker=True")
+            if not neg_pk and "fk_taker" not in p:
+                if any(k in clause for k in ("(TL)", "PENAL/TL", "FALTAS DIRECTAS", "TIROS LIBRES", "TIRO LIBRE")):
+                    p["fk_taker"] = True
+
+    # 3. Teammate PK exclusion, lineup-distribution #9 fallback & conservative penalty_taker default
+    for side, team_obj in team_pairs:
+        if not isinstance(team_obj.player_profiles, list) or not team_obj.player_profiles:
+            continue
+        profs = [p for p in team_obj.player_profiles if isinstance(p, dict)]
+        has_team_pk = any(bool(tp.get("penalty_taker") or tp.get("is_pk_taker")) for tp in profs)
+        if has_team_pk:
+            for p in profs:
+                if "penalty_taker" not in p and "is_pk_taker" not in p:
+                    p["penalty_taker"] = False
+
+        if len(profs) >= 4:
+            titled_count = sum(1 for tp in profs if str(tp.get("role") or "").strip())
+            has_striker = any(_is_central_striker_role(tp.get("role")) for tp in profs)
+            if titled_count >= 3 and not has_striker:
+                cands = [
+                    tp for tp in profs
+                    if not str(tp.get("role") or "").strip()
+                    and bool(tp.get("starter_confirmed", True))
+                    and float(tp.get("share", 0.0) or 0.0) >= 0.18
+                    and not _is_pk_or_fk_taker(tp)
+                ]
+                if cands:
+                    best = max(cands, key=lambda x: float(x.get("share", 0.0) or 0.0))
+                    best["role"] = "ST"
+                    best["role_inferred_by"] = "lineup_highest_share_fallback"
+                    mods.append(f"Lineup fallback ({side}): '{best.get('player')}' (share={best.get('share')}) -> role=ST")
+
+        for p in profs:
+            if _is_central_striker_role(p.get("role")) and "penalty_taker" not in p and "is_pk_taker" not in p:
+                p["penalty_taker"] = False
+                mods.append(f"Role default ({side}): '{p.get('player')}' -> penalty_taker=False")
+
+    return mods
 
 
 @dataclass
@@ -197,6 +468,7 @@ def apply_causal_graph_to_params(
     nodes: List[Dict[str, Any]],
     edges: List[Dict[str, Any]],
     active_instincts: Optional[List[Dict[str, Any]]] = None,
+    set_piece_info: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Pre-Simulation Graph -> Parameter Modulation Bridge (v3.5):
@@ -332,31 +604,69 @@ def apply_causal_graph_to_params(
                         )
 
         # 2. Wide funnel / high corner & touchline throw-in mechanism node (single-lock per match)
-        if not applied_corner_funnel and ("CORNER" in nid or "WIDE_FUNNEL" in nid or "EMBUDO" in label_u) and (
+        _is_tactical_or_player_node = (
+            ntype in ("TACTICAL_MECHANISM", "TACTICAL", "TACTIC", "TACTICAL_SYSTEM", "PLAYER", "PLAYER_ROLE")
+            or "TACTIC" in ntype
+        )
+        _is_corner_funnel = ("CORNER" in nid or "WIDE_FUNNEL" in nid or "EMBUDO" in label_u) and (
             ntype in ("TACTICAL_MECHANISM", "TACTICAL", "TACTIC", "TACTICAL_SYSTEM") or "TACTIC" in ntype
-        ):
-            old_ch, old_ca = home.expected_corners, away.expected_corners
-            home.expected_corners = round(home.expected_corners * 1.03, 3)
-            away.expected_corners = round(away.expected_corners * 1.03, 3)
-            home.expected_throw_ins = round(home.expected_throw_ins * 1.025, 3)
-            away.expected_throw_ins = round(away.expected_throw_ins * 1.025, 3)
+        )
+        _is_wide_attack_only = _is_tactical_or_player_node and (
+            "WIDE_COUNTER" in nid or "POR BANDA" in label_u or "POR BANDAS" in label_u or "CARGA POR BANDA" in label_u
+        )
+        if _is_corner_funnel or _is_wide_attack_only:
             _w_owner = _first_team_mention(nid.replace("_", " ")) or _first_team_mention(label_u)
             if not _w_owner:
-                if ("HOME" in nid or "LOCAL" in label_u) and ("AWAY" not in nid and "VISITANT" not in label_u):
+                h_pm = sum(
+                    1
+                    for p in (home.player_profiles if isinstance(home.player_profiles, list) else [])
+                    if isinstance(p, dict)
+                    and p.get("player")
+                    and _norm_ascii(str(p["player"]).split()[-1]) in label_u
+                    and len(str(p["player"]).split()[-1]) >= 4
+                )
+                a_pm = sum(
+                    1
+                    for p in (away.player_profiles if isinstance(away.player_profiles, list) else [])
+                    if isinstance(p, dict)
+                    and p.get("player")
+                    and _norm_ascii(str(p["player"]).split()[-1]) in label_u
+                    and len(str(p["player"]).split()[-1]) >= 4
+                )
+                if h_pm > a_pm:
+                    _w_owner = "home"
+                elif a_pm > h_pm:
+                    _w_owner = "away"
+            if not _w_owner:
+                if ("HOME" in nid or ("LOCAL" in label_u and _is_corner_funnel)) and ("AWAY" not in nid and "VISITANT" not in label_u):
                     _w_owner = "home"
                 elif ("AWAY" in nid or "VISITANT" in label_u) and ("HOME" not in nid and "LOCAL" not in label_u):
                     _w_owner = "away"
-            if _w_owner == "home":
-                home.wide_funnel_attack = True
-            elif _w_owner == "away":
-                away.wide_funnel_attack = True
-            else:
-                home.wide_funnel_attack = True
-                away.wide_funnel_attack = True
-            applied_corner_funnel = True
-            modulations.append(
-                f"Graph node '{n.get('node_id')}' -> corners boost ({old_ch},{old_ca}) -> ({home.expected_corners},{away.expected_corners}) [wide_funnel={_w_owner or 'both'}]"
-            )
+
+            if not applied_corner_funnel and _is_corner_funnel:
+                old_ch, old_ca = home.expected_corners, away.expected_corners
+                home.expected_corners = round(home.expected_corners * 1.03, 3)
+                away.expected_corners = round(away.expected_corners * 1.03, 3)
+                home.expected_throw_ins = round(home.expected_throw_ins * 1.025, 3)
+                away.expected_throw_ins = round(away.expected_throw_ins * 1.025, 3)
+                if _w_owner == "home":
+                    home.wide_funnel_attack = True
+                elif _w_owner == "away":
+                    away.wide_funnel_attack = True
+                else:
+                    home.wide_funnel_attack = True
+                    away.wide_funnel_attack = True
+                applied_corner_funnel = True
+                modulations.append(
+                    f"Graph node '{n.get('node_id')}' -> corners boost ({old_ch},{old_ca}) -> ({home.expected_corners},{away.expected_corners}) [wide_funnel={_w_owner or 'both'}]"
+                )
+            elif _is_wide_attack_only and _w_owner:
+                if _w_owner == "home" and not home.wide_funnel_attack:
+                    home.wide_funnel_attack = True
+                    modulations.append(f"Graph node '{n.get('node_id')}' -> home.wide_funnel_attack=True")
+                elif _w_owner == "away" and not away.wide_funnel_attack:
+                    away.wide_funnel_attack = True
+                    modulations.append(f"Graph node '{n.get('node_id')}' -> away.wide_funnel_attack=True")
 
         desc_u = _norm_ascii(str(n.get("description", "")))
         comb_u = f"{nid} {label_u} {desc_u}"
@@ -584,6 +894,15 @@ def apply_causal_graph_to_params(
                 f"TeamParams 'away.calendar_21d' -> away.expected_goals {old_ga} -> {away.expected_goals}"
             )
 
+    modulations.extend(
+        reconcile_player_profiles_from_context(
+            home,
+            away,
+            nodes=nodes,
+            edges=edges,
+            set_piece_info=set_piece_info,
+        )
+    )
     return {"applied_count": len(modulations), "modulations": modulations, "nodes_inspected": len(node_by_id)}
 
 

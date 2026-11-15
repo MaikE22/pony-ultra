@@ -322,8 +322,27 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
     a_params = bundle.get("away_params") or {}
     h_raw = h_params.get("player_profiles", [])
     a_raw = a_params.get("player_profiles", [])
+    explicit_roles_present = True
+    for prof_container in (h_raw, a_raw):
+        items = prof_container if isinstance(prof_container, list) else (list(prof_container.values()) if isinstance(prof_container, dict) else [])
+        for p_item in items:
+            if isinstance(p_item, dict) and not str(p_item.get("role") or "").strip():
+                explicit_roles_present = False
+                break
+        if not explicit_roles_present:
+            break
+    if not explicit_roles_present:
+        warnings.append("One or more player_profiles omitted explicit 'role'; reconciled from graph/lineup where possible")
     from scripts.hook_gate import _resolve_player_target, _validate_player_profiles_list
-    prof_errors, prof_warnings = _validate_player_profiles_list(h_raw, a_raw)
+    prof_errors, prof_warnings = _validate_player_profiles_list(
+        h_raw,
+        a_raw,
+        nodes=nodes,
+        edges=edges,
+        set_piece_info=bundle.get("set_piece_gate") or bundle.get("set_piece_audit"),
+        home_name=str(h_params.get("name") or "Home"),
+        away_name=str(a_params.get("name") or "Away"),
+    )
     errors.extend(prof_errors)
     warnings.extend(prof_warnings)
     h_profiles = {p.get("player") for p in h_raw if isinstance(p, dict)} if isinstance(h_raw, list) else set((h_raw or {}).keys())

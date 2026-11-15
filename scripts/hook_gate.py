@@ -221,38 +221,96 @@ def handle_session_start() -> None:
         print(json.dumps(fallback))
 
 
+_STRIKER_ROLES_LOWER = {
+    "st", "cf", "striker", "9", "forward", "fw", "delantero", "poacher", "centrodelantero"
+}
+
+
+def _extract_profile_list_for_reconcile(raw_profs: Any, team_name: str) -> List[Dict[str, Any]]:
+    from pony_engine.simulator_ft90 import TeamParams
+
+    t = TeamParams(name=team_name, player_profiles=raw_profs if isinstance(raw_profs, (list, dict)) else [])
+    sanitized: List[Dict[str, Any]] = []
+    for p in (t.player_profiles if isinstance(t.player_profiles, list) else []):
+        if not isinstance(p, dict):
+            continue
+        copy_p = dict(p)
+        if "share" in copy_p:
+            try:
+                copy_p["share"] = float(copy_p["share"])
+            except (TypeError, ValueError):
+                copy_p["share"] = 0.0
+        sanitized.append(copy_p)
+    return sanitized
+
+
 def _validate_player_profiles_list(
     h_raw: Any,
     a_raw: Any,
+    nodes: Optional[List[Dict[str, Any]]] = None,
+    edges: Optional[List[Dict[str, Any]]] = None,
+    set_piece_info: Optional[Dict[str, Any]] = None,
+    home_name: str = "Home",
+    away_name: str = "Away",
 ) -> Tuple[List[str], List[str]]:
     """
     Validates starter_confirmed type and physical shot share bounds across home/away player_profiles.
-    Returns (errors, poacher_warnings).
+    Reconciles omitted role / penalty_taker from graph nodes, causal edges, set_piece_info, and lineup
+    fallback before enforcing central striker caps. Returns (errors, warnings).
     """
     errors: List[str] = []
     warnings: List[str] = []
-    for side_key, raw_profs in (("home_params", h_raw), ("away_params", a_raw)):
-        prof_entries: List[Tuple[str, Dict[str, Any]]] = []
+
+    raw_by_side = (("home_params", home_name, h_raw), ("away_params", away_name, a_raw))
+    reconciled_by_side: Dict[str, List[Dict[str, Any]]] = {}
+
+    if nodes is not None or edges is not None or set_piece_info is not None or (
+        isinstance(h_raw, list) and len(h_raw) >= 4
+    ) or (isinstance(a_raw, list) and len(a_raw) >= 4):
+        from pony_engine.simulator_ft90 import TeamParams, reconcile_player_profiles_from_context
+
+        h_temp = TeamParams(name=home_name, player_profiles=_extract_profile_list_for_reconcile(h_raw, home_name))
+        a_temp = TeamParams(name=away_name, player_profiles=_extract_profile_list_for_reconcile(a_raw, away_name))
+        reconcile_player_profiles_from_context(
+            h_temp,
+            a_temp,
+            nodes=nodes,
+            edges=edges,
+            set_piece_info=set_piece_info,
+        )
+        reconciled_by_side["home_params"] = h_temp.player_profiles
+        reconciled_by_side["away_params"] = a_temp.player_profiles
+
+    for side_key, _, raw_profs in raw_by_side:
+        orig_entries: List[Tuple[str, Dict[str, Any]]] = []
         if isinstance(raw_profs, list):
             for p in raw_profs:
                 if isinstance(p, dict):
-                    prof_entries.append((str(p.get("player") or p.get("player_name") or p.get("name") or "?"), p))
+                    orig_entries.append((str(p.get("player") or p.get("player_name") or p.get("name") or "?"), p))
         elif isinstance(raw_profs, dict):
             for p_k, p_v in raw_profs.items():
                 if isinstance(p_v, dict):
-                    prof_entries.append((str(p_v.get("player") or p_k), p_v))
+                    orig_entries.append((str(p_v.get("player") or p_k), p_v))
 
-        for p_name, p_dict in prof_entries:
-            if "starter_confirmed" in p_dict and not isinstance(p_dict.get("starter_confirmed"), bool):
+        rec_list = reconciled_by_side.get(side_key)
+        for idx, (p_name, orig_dict) in enumerate(orig_entries):
+            p_dict = dict(orig_dict)
+            if rec_list and idx < len(rec_list):
+                rec_entry = rec_list[idx]
+                for rk in ("role", "role_inferred_by", "penalty_taker", "fk_taker", "pk_unverified"):
+                    if rk not in p_dict and rk in rec_entry:
+                        p_dict[rk] = rec_entry[rk]
+
+            if "starter_confirmed" in orig_dict and not isinstance(orig_dict.get("starter_confirmed"), bool):
                 errors.append(
                     f"Perfil de jugador '{p_name}' en {side_key} tiene starter_confirmed inválido (debe ser booleano true/false)."
                 )
-            if "share" in p_dict and p_dict.get("share") is not None:
+            if "share" in orig_dict and orig_dict.get("share") is not None:
                 try:
-                    sh_val = float(p_dict["share"])
+                    sh_val = float(orig_dict["share"])
                 except (TypeError, ValueError):
                     errors.append(
-                        f"Perfil de jugador '{p_name}' en {side_key} tiene share no numérico: {p_dict.get('share')!r}."
+                        f"Perfil de jugador '{p_name}' en {side_key} tiene share no numérico: {orig_dict.get('share')!r}."
                     )
                     continue
                 if sh_val < 0.0 or sh_val > 0.60:
@@ -260,14 +318,25 @@ def _validate_player_profiles_list(
                         f"Perfil de jugador '{p_name}' en {side_key} tiene share fuera de rango [0.0, 0.60]: {sh_val}."
                     )
                     continue
+
+                if not str(orig_dict.get("role") or "").strip():
+                    if str(p_dict.get("role") or "").strip():
+                        warnings.append(
+                            f"Perfil '{p_name}' en {side_key} omitió 'role' explícito; reconciliado a '{p_dict['role']}' desde {p_dict.get('role_inferred_by', 'context')}."
+                        )
+                    elif sh_val > 0.22:
+                        warnings.append(
+                            f"Perfil '{p_name}' en {side_key} con share={sh_val} omitió 'role' explícito y no pudo reconciliarse."
+                        )
+
                 role_l = str(p_dict.get("role") or "").strip().lower()
-                has_explicit_no_pk = ("penalty_taker" in p_dict or "is_pk_taker" in p_dict) and not bool(
+                is_pk_or_fk = bool(
                     p_dict.get("penalty_taker") or p_dict.get("is_pk_taker") or p_dict.get("fk_taker")
-                )
-                if role_l in {"st", "cf", "striker", "9", "forward", "fw", "delantero", "poacher", "centrodelantero"} and has_explicit_no_pk:
+                ) and not bool(p_dict.get("pk_unverified"))
+                if role_l in _STRIKER_ROLES_LOWER and not is_pk_or_fk:
                     if sh_val > 0.30:
                         errors.append(
-                            f"Perfil de delantero '{p_name}' ({p_dict.get('role')}) sin balón parado (penalty_taker=False) excede el tope físico de share ({sh_val} > 0.30)."
+                            f"Perfil de delantero '{p_name}' ({p_dict.get('role')}) sin balón parado verificado (penalty_taker=False) excede el tope físico de share ({sh_val} > 0.30)."
                         )
                     elif sh_val > 0.22:
                         warnings.append(
@@ -288,9 +357,19 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
         if req_key not in bundle:
             return False, f"input_bundle.json omite la clave obligatoria '{req_key}'."
 
-    h_raw = (bundle.get("home_params") or {}).get("player_profiles", [])
-    a_raw = (bundle.get("away_params") or {}).get("player_profiles", [])
-    prof_errors, _ = _validate_player_profiles_list(h_raw, a_raw)
+    h_params = bundle.get("home_params") or {}
+    a_params = bundle.get("away_params") or {}
+    h_raw = h_params.get("player_profiles", [])
+    a_raw = a_params.get("player_profiles", [])
+    prof_errors, _ = _validate_player_profiles_list(
+        h_raw,
+        a_raw,
+        nodes=bundle.get("nodes"),
+        edges=bundle.get("causal_edges"),
+        set_piece_info=bundle.get("set_piece_gate") or bundle.get("set_piece_audit"),
+        home_name=str(h_params.get("name") or "Home"),
+        away_name=str(a_params.get("name") or "Away"),
+    )
     if prof_errors:
         return False, prof_errors[0]
     h_profiles = {p.get("player") for p in h_raw if isinstance(p, dict)} if isinstance(h_raw, list) else set(h_raw.keys())

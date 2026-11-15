@@ -1037,6 +1037,117 @@ class TestV36ForensicFixes(unittest.TestCase):
         self.assertTrue(mcp_warn["valid"])
         self.assertTrue(any("Poacher isolation risk" in w for w in mcp_warn["warnings"]))
 
+        # Loophole fix (a): Degraded Run 2B (omit Ramos role & penalty_taker, remove n_tac_por_wide_funnel_corners)
+        # still reconciles role="ST", penalty_taker=False and triggers poacher_isolation_risk + Top-3 exclusion.
+        import copy
+
+        degraded_bundle = copy.deepcopy(bundle)
+        for p in degraded_bundle["home_params"]["player_profiles"]:
+            if "ramos" in str(p.get("player", "")).lower():
+                p.pop("role", None)
+                p.pop("penalty_taker", None)
+                p.pop("is_pk_taker", None)
+                p.pop("fk_taker", None)
+        degraded_nodes = [n for n in degraded_bundle.get("nodes", []) if n.get("node_id") != "n_tac_por_wide_funnel_corners"]
+        degraded_edges = [
+            e
+            for e in degraded_bundle.get("causal_edges", [])
+            if e.get("source_node_id") != "n_tac_por_wide_funnel_corners"
+            and e.get("target_node_id") != "n_tac_por_wide_funnel_corners"
+        ]
+        degraded_bundle["nodes"] = degraded_nodes
+        degraded_bundle["causal_edges"] = degraded_edges
+
+        with tempfile.TemporaryDirectory() as td_deg:
+            db_deg = PonyHypergraphDB(Path(td_deg) / "ramos_deg_test.sqlite")
+            init_deg = db_deg.init_fixture_and_run(
+                home_team=degraded_bundle["home_params"]["name"],
+                away_team=degraded_bundle["away_params"]["name"],
+                competition="UEFA Nations League",
+                kickoff_utc=degraded_bundle["kickoff_utc"],
+                as_of_utc=degraded_bundle["as_of_utc"],
+            )
+            db_deg.load_graph_bundle(
+                fixture_id=init_deg["fixture_id"],
+                run_id=init_deg["run_id"],
+                nodes=degraded_nodes,
+                edges=degraded_edges,
+                sources=degraded_bundle.get("sources", []) or [],
+                observations=degraded_bundle.get("observations", []) or [],
+            )
+            contradictions_deg = {
+                c["target_node_id"]: c
+                for c in db_deg.detect_sheaf_contradictions(init_deg["fixture_id"], init_deg["run_id"])
+            }
+            graph_support_deg = db_deg.compute_market_graph_support(init_deg["fixture_id"], init_deg["run_id"])
+            instincts_deg = db_deg.get_active_instincts()
+
+        home_deg, _ = team_params_from_config(degraded_bundle["home_params"])
+        away_deg, _ = team_params_from_config(degraded_bundle["away_params"])
+        apply_causal_graph_to_params(
+            home_deg,
+            away_deg,
+            nodes=degraded_nodes,
+            edges=degraded_edges,
+            active_instincts=instincts_deg,
+            set_piece_info=degraded_bundle.get("set_piece_gate") or degraded_bundle.get("set_piece_audit"),
+        )
+        ramos_prof_deg = next(
+            p for p in home_deg.player_profiles if "ramos" in str(p.get("player", "")).lower()
+        )
+        self.assertEqual(ramos_prof_deg.get("role"), "ST")
+        self.assertFalse(bool(ramos_prof_deg.get("penalty_taker", False)))
+
+        sim_deg = simulate_fixture_ft90(home_deg, away_deg, n_sims=2000, seed=42, dixon_coles_rho=-0.09)
+        offers_deg = [
+            o for o in degraded_bundle["offers"] if str(o.get("offer_status", "AVAILABLE")).upper() != "NOT_OFFERED_VERIFIED"
+        ]
+        sim_map_deg = {o["selection_key"]: evaluate_offer_on_simulations(o, sim_deg, home_deg, away_deg) for o in offers_deg}
+        ramos_eval_deg = sim_map_deg["mkt_24_player_sot_ramos_over_0_5"]
+        self.assertTrue(ramos_eval_deg["poacher_isolation_risk"])
+        self.assertLess(ramos_eval_deg["probability"], 0.68)
+        self.assertLess(ramos_eval_deg["ci_95_low"], 0.52)
+
+        eligible_deg, _ = evaluate_universal_eligibility(offers_deg, sim_map_deg, contradictions_deg, graph_support_deg)
+        res_deg = generate_comparisons_and_select_top3(eligible_deg, min_robustness_threshold=0.52)
+        self.assertNotIn("mkt_24_player_sot_ramos_over_0_5", {p["selection_key"] for p in res_deg["selected_picks"]})
+
+        # Loophole fix (b): Pre-hook and MCP reject Pure Poacher (share=0.34, starter_confirmed=True)
+        # both when penalty_taker is omitted (role="striker") and when both role and penalty_taker are omitted with PLAYER_ROLE node.
+        omit_pk_bundle = copy.deepcopy(cap_bad_bundle)
+        omit_pk_bundle["home_params"]["player_profiles"][0] = {
+            "player": "Pure Poacher",
+            "role": "striker",
+            "share": 0.34,
+            "starter_confirmed": True,
+        }
+        ok_omit_pk, msg_omit_pk = hook_gate._validate_input_bundle_content(json.dumps(omit_pk_bundle))
+        self.assertFalse(ok_omit_pk)
+        self.assertIn("0.30", msg_omit_pk)
+        mcp_omit_pk = validate_bundle_dict(omit_pk_bundle)
+        self.assertFalse(mcp_omit_pk["valid"])
+        self.assertTrue(any("0.30" in e for e in mcp_omit_pk["errors"]))
+
+        omit_both_bundle = copy.deepcopy(omit_pk_bundle)
+        omit_both_bundle["home_params"]["player_profiles"][0] = {
+            "player": "Pure Poacher",
+            "share": 0.34,
+            "starter_confirmed": True,
+        }
+        omit_both_bundle["nodes"] = [
+            {
+                "node_id": "n_player_poacher_9",
+                "node_type": "PLAYER_ROLE",
+                "label": "Pure Poacher (ST): referencia #9 central",
+            }
+        ]
+        ok_omit_both, msg_omit_both = hook_gate._validate_input_bundle_content(json.dumps(omit_both_bundle))
+        self.assertFalse(ok_omit_both)
+        self.assertIn("0.30", msg_omit_both)
+        mcp_omit_both = validate_bundle_dict(omit_both_bundle)
+        self.assertFalse(mcp_omit_both["valid"])
+        self.assertTrue(any("0.30" in e for e in mcp_omit_both["errors"]))
+
 
 if __name__ == "__main__":
     unittest.main()

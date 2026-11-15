@@ -278,6 +278,7 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
         nodes=nodes_list,
         edges=edges_list,
         active_instincts=active_instincts,
+        set_piece_info=bundle.get("set_piece_gate") or bundle.get("set_piece_audit"),
     )
 
     sim_bundle = simulate_fixture_ft90(home_params, away_params, n_sims=n_sims, seed=seed, dixon_coles_rho=dc_rho)
