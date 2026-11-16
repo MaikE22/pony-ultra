@@ -743,6 +743,15 @@ def main() -> None:
     if hasattr(sys.stdin, "reconfigure"):
         sys.stdin.reconfigure(encoding="utf-8", errors="replace")
 
+    from pony_engine.sentry_telemetry import (
+        capture_sentry_exception,
+        flush_sentry,
+        init_sentry,
+        start_sentry_transaction,
+    )
+
+    init_sentry(component="mcp_server")
+
     for raw_line in sys.stdin:
         line = raw_line.strip()
         if not line:
@@ -780,7 +789,8 @@ def main() -> None:
                 t_name = params.get("name", "")
                 t_args = params.get("arguments", {}) or {}
                 try:
-                    res_obj = handle_tool_call(t_name, t_args)
+                    with start_sentry_transaction(op="mcp.tool", name=f"mcp.{t_name}"):
+                        res_obj = handle_tool_call(t_name, t_args)
                     text_out = res_obj["rtk_compact_digest"] if isinstance(res_obj, dict) and "rtk_compact_digest" in res_obj else json.dumps(res_obj, indent=2, ensure_ascii=False)
                     resp = {
                         "jsonrpc": "2.0",
@@ -791,6 +801,7 @@ def main() -> None:
                         },
                     }
                 except Exception as exc:
+                    capture_sentry_exception(exc, component="mcp_server", tags={"mcp.tool": str(t_name)})
                     resp = {
                         "jsonrpc": "2.0",
                         "id": req_id,
@@ -808,6 +819,7 @@ def main() -> None:
                     "error": {"code": -32601, "message": f"Method not found: {method}"},
                 }
         except Exception as exc:
+            capture_sentry_exception(exc, component="mcp_server", tags={"mcp.method": str(method)})
             resp = {
                 "jsonrpc": "2.0",
                 "id": req_id,
@@ -816,6 +828,8 @@ def main() -> None:
 
         sys.stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
         sys.stdout.flush()
+
+    flush_sentry(timeout=1.5)
 
 
 if __name__ == "__main__":

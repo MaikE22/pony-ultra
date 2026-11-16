@@ -551,7 +551,19 @@ def handle_pre_tool() -> None:
                         pass
 
         print(json.dumps({"decision": "allow"}))
-    except Exception:
+    except Exception as exc:
+        try:
+            from pony_engine.sentry_telemetry import capture_sentry_exception, flush_sentry
+
+            capture_sentry_exception(
+                exc,
+                component="hook_gate",
+                tags={"hook.mode": "pre_tool"},
+                lazy_init=True,
+            )
+            flush_sentry(timeout=1.0)
+        except Exception:
+            pass
         print(json.dumps({"decision": "allow"}))
 
 

@@ -45,6 +45,12 @@ from pony_engine.langfuse_bridge import (
     sync_skills_to_langfuse,
 )
 from pony_engine.selector_k import evaluate_universal_eligibility, generate_comparisons_and_select_top3
+from pony_engine.sentry_telemetry import (
+    capture_sentry_exception,
+    flush_sentry,
+    init_sentry,
+    start_sentry_transaction,
+)
 from pony_engine.simulator_ft90 import (
     TeamParams,
     apply_causal_graph_to_params,
@@ -622,7 +628,16 @@ def main() -> None:
     p_qg.set_defaults(func=cmd_query_graph)
 
     args = parser.parse_args()
-    args.func(args)
+    init_sentry(component="cli")
+    try:
+        with start_sentry_transaction(op="cli.command", name=f"pony.{args.cmd}"):
+            args.func(args)
+    except Exception as exc:
+        capture_sentry_exception(exc, component="cli", tags={"cli.cmd": str(args.cmd)})
+        flush_sentry(timeout=2.0)
+        raise
+    finally:
+        flush_sentry(timeout=0.4)
 
 
 if __name__ == "__main__":
