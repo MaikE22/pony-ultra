@@ -1,0 +1,1500 @@
+{
+  "fixture_id": "fix_portugal_vs_dinamarca_2026-11-14",
+  "run_id": "run_20261114_50cac0015e",
+  "kickoff_utc": "2026-11-14T19:45:00Z",
+  "as_of_utc": "2026-11-14T15:21:36Z",
+  "seed": 42,
+  "n_sims": 5000,
+  "dixon_coles_rho": -0.09,
+  "min_robustness_threshold": 0.52,
+  "home_params": {
+    "name": "Portugal",
+    "coach": "Jorge Jesus",
+    "sample_n": 4,
+    "rest_days": 6.0,
+    "matches_21d": 5,
+    "expected_goals": 2.20,
+    "expected_xg": 2.12,
+    "expected_xga": 0.92,
+    "league_prior_goals": 1.55,
+    "shrinkage_k": 4.0,
+    "expected_shots": 17.2,
+    "sot_accuracy_rate": 0.39,
+    "opponent_block_rate": 0.24,
+    "trailing_volume_boost": 0.18,
+    "expected_corners": 6.6,
+    "expected_fouls": 11.4,
+    "expected_cards": 1.9,
+    "expected_goal_kicks": 6.2,
+    "expected_throw_ins": 18.5,
+    "expected_tackles": 15.8,
+    "expected_passes": 565.0,
+    "overdispersion_k": 8.0,
+    "xi_uncertainty": 0.06,
+    "player_profiles": [
+      {
+        "player": "Gonçalo Ramos",
+        "role": "striker",
+        "share": 0.27,
+        "sot_rate": 0.44,
+        "starter_confirmed": true,
+        "penalty_taker": false,
+        "fk_taker": false
+      },
+      {
+        "player": "Bruno Fernandes",
+        "role": "am",
+        "share": 0.23,
+        "sot_rate": 0.41,
+        "starter_confirmed": true,
+        "penalty_taker": true,
+        "fk_taker": true
+      },
+      {
+        "player": "João Félix",
+        "role": "am",
+        "share": 0.19,
+        "sot_rate": 0.39,
+        "starter_confirmed": true,
+        "penalty_taker": false,
+        "fk_taker": false
+      },
+      {
+        "player": "Pedro Neto",
+        "role": "winger",
+        "share": 0.14,
+        "sot_rate": 0.35,
+        "starter_confirmed": true,
+        "penalty_taker": false,
+        "fk_taker": false
+      },
+      {
+        "player": "Vitinha",
+        "role": "dm",
+        "share": 0.08,
+        "sot_rate": 0.34,
+        "starter_confirmed": true,
+        "penalty_taker": false,
+        "fk_taker": false
+      },
+      {
+        "player": "Rúben Dias",
+        "role": "cb",
+        "share": 0.05,
+        "sot_rate": 0.30,
+        "starter_confirmed": true,
+        "penalty_taker": false,
+        "fk_taker": false
+      },
+      {
+        "player": "Diogo Costa",
+        "role": "gk",
+        "share": 0.00,
+        "sot_rate": 0.00,
+        "starter_confirmed": true,
+        "penalty_taker": false,
+        "fk_taker": false
+      }
+    ]
+  },
+  "away_params": {
+    "name": "Dinamarca",
+    "coach": "Brian Riemer",
+    "sample_n": 6,
+    "rest_days": 6.0,
+    "matches_21d": 5,
+    "expected_goals": 1.12,
+    "expected_xg": 1.05,
+    "expected_xga": 1.88,
+    "league_prior_goals": 1.20,
+    "shrinkage_k": 4.0,
+    "expected_shots": 10.2,
+    "sot_accuracy_rate": 0.33,
+    "opponent_block_rate": 0.26,
+    "trailing_volume_boost": 0.16,
+    "expected_corners": 3.8,
+    "expected_fouls": 12.8,
+    "expected_cards": 2.5,
+    "expected_goal_kicks": 9.4,
+    "expected_throw_ins": 17.2,
+    "expected_tackles": 17.4,
+    "expected_passes": 415.0,
+    "overdispersion_k": 8.0,
+    "xi_uncertainty": 0.06,
+    "player_profiles": [
+      {
+        "player": "Rasmus Højlund",
+        "role": "striker",
+        "share": 0.29,
+        "sot_rate": 0.40,
+        "starter_confirmed": true,
+        "penalty_taker": true,
+        "fk_taker": false
+      },
+      {
+        "player": "Gustav Isaksen",
+        "role": "winger",
+        "share": 0.20,
+        "sot_rate": 0.35,
+        "starter_confirmed": true,
+        "penalty_taker": false,
+        "fk_taker": false
+      },
+      {
+        "player": "Mikkel Damsgaard",
+        "role": "am",
+        "share": 0.16,
+        "sot_rate": 0.36,
+        "starter_confirmed": true,
+        "penalty_taker": false,
+        "fk_taker": true
+      },
+      {
+        "player": "Pierre-Emile Højbjerg",
+        "role": "dm",
+        "share": 0.10,
+        "sot_rate": 0.30,
+        "starter_confirmed": true,
+        "penalty_taker": false,
+        "fk_taker": false
+      },
+      {
+        "player": "Mads Hermansen",
+        "role": "gk",
+        "share": 0.00,
+        "sot_rate": 0.00,
+        "starter_confirmed": true,
+        "penalty_taker": false,
+        "fk_taker": false
+      }
+    ]
+  },
+  "set_piece_audit": {
+    "home_pen_taker": {
+      "player": "Bruno Fernandes",
+      "verified_with_costarters": true,
+      "epistemic_tag": "EXTRACTED"
+    },
+    "away_pen_taker": {
+      "player": "Rasmus Højlund",
+      "verified_with_costarters": false,
+      "epistemic_tag": "AMBIGUOUS"
+    }
+  },
+  "nodes": [
+    {
+      "node_id": "n_ctx_braga_weather",
+      "node_type": "ENVIRONMENTAL",
+      "label": "Lluvia intermitente y césped húmedo en Braga (9-16°C, brisa moderada) acelera bote y remates rasos",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "n_ctx_referee_obrenovic",
+      "node_type": "CONTEXT_REFEREE",
+      "label": "Árbitro Rade Obrenovič (UEFA Elite, ~4.45 amarillas/p, ~22.5 faltas/p) con dispersión UNL",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "n_ctx_rest_21d_mirror",
+      "node_type": "CONTEXT_RISK",
+      "label": "Calendario 21d equivalente para Portugal y Dinamarca (rest_days=6.0, matches_21d=5)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "n_ctx_portugal_fullbacks_out",
+      "node_type": "CONTEXT_RISK",
+      "label": "Bajas en Portugal de Rafael Leão, Nuno Mendes, João Cancelo y Francisco Conceição; laterales Dalot y Nazinho",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "n_ctx_denmark_christensen_out",
+      "node_type": "CONTEXT_RISK",
+      "label": "Bajas en Dinamarca de Andreas Christensen (muslo) y Patrick Dorgu; zaga Andersen-Provstgaard",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "n_ctx_portugal_post_cr7",
+      "node_type": "TACTICAL_SYSTEM",
+      "label": "Portugal de Jorge Jesus (12/12 pts Grupo A4) en primer duelo local tras retiro de Cristiano Ronaldo",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "n_tac_jj_high_press_vertical",
+      "node_type": "TACTICAL_MECHANISM",
+      "label": "Presión alta y verticalidad 4-3-3 de Jorge Jesus genera volumen alto de remates y SOT (19 tiros / 10 SOT vs DIN)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "n_tac_por_wide_funnel_corners",
+      "node_type": "TACTICAL_MECHANISM",
+      "label": "Embudo exterior (Pedro Neto, Dalot, Nazinho) hacia área de Ramos fuerza desvíos y córners locales",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "n_tac_den_midblock_transitions",
+      "node_type": "TACTICAL_MECHANISM",
+      "label": "Dinamarca de Brian Riemer (Hjulmand-Højbjerg) ataca espalda de laterales rotados con Isaksen y Højlund",
+      "epistemic_tag": "INFERRED"
+    },
+    {
+      "node_id": "n_tac_den_def_patch_concede",
+      "node_type": "TACTICAL_MECHANISM",
+      "label": "Zaga danesa parcheada sin Christensen concede remates claros dentro del área (2.25 xGA vs POR)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "n_player_bruno_hub",
+      "node_type": "PLAYER_ROLE",
+      "label": "Bruno Fernandes (AM): lanzador #1 de penales/faltas post-CR7 y eje creador de remates",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "n_player_ramos_9",
+      "node_type": "PLAYER_ROLE",
+      "label": "Gonçalo Ramos (ST): referencia #9 central, 44% precisión SOT en sistema de Jorge Jesus",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "n_player_hojlund_counter",
+      "node_type": "PLAYER_ROLE",
+      "label": "Rasmus Højlund (ST): foco de transiciones directas danesas (0.29 cuota de tiros)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "n_player_hermansen_gk",
+      "node_type": "PLAYER_ROLE",
+      "label": "Mads Hermansen (GK): portero titular proyectado danés (6 atajadas vs Portugal en Parken)",
+      "epistemic_tag": "EXTRACTED"
+    }
+  ],
+  "causal_edges": [
+    {
+      "source": "n_ctx_portugal_post_cr7",
+      "target": "n_tac_jj_high_press_vertical",
+      "relation": "caused",
+      "why": "Sin Cristiano Ronaldo, Jorge Jesus libera movilidad interior con Bruno Fernandes, João Félix y Gonçalo Ramos en presión alta",
+      "weight": 0.90,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Si Portugal baja el ritmo al tener 12 pts, reduce presión en 2T",
+      "sample_n": 4
+    },
+    {
+      "source": "n_ctx_portugal_post_cr7",
+      "target": "n_player_bruno_hub",
+      "relation": "enabled",
+      "why": "Retiro de CR7 consolida a Bruno Fernandes como ejecutante único de penales y faltas directas",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Vitinha o Félix pueden turnarse algún tiro libre corto",
+      "sample_n": 4
+    },
+    {
+      "source": "n_ctx_portugal_post_cr7",
+      "target": "n_player_ramos_9",
+      "relation": "enabled",
+      "why": "Gonçalo Ramos asume el rol exclusivo de #9 rematador en área rival",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Sustitución temprana pasada la hora de juego si Portugal lidera cómodo",
+      "sample_n": 4
+    },
+    {
+      "source": "n_ctx_braga_weather",
+      "target": "n_tac_jj_high_press_vertical",
+      "relation": "enabled",
+      "why": "Césped húmedo en Braga acelera circulación y rebote de remates desde frontal y media distancia",
+      "weight": 0.80,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Lluvia intensa excesiva puede frenar conducción en zonas anegadas",
+      "sample_n": 6
+    },
+    {
+      "source": "n_ctx_braga_weather",
+      "target": "n_tac_por_wide_funnel_corners",
+      "relation": "enabled",
+      "why": "Balón rápido por banda dificulta controles defensivos y aumenta despejes a córner",
+      "weight": 0.78,
+      "epistemic_tag": "INFERRED",
+      "counter_hypothesis": "Centros pasados por viento lateral reducen duelos en área chica",
+      "sample_n": 6
+    },
+    {
+      "source": "n_ctx_denmark_christensen_out",
+      "target": "n_tac_den_def_patch_concede",
+      "relation": "caused",
+      "why": "Ausencia de Andreas Christensen obliga a alinear a Oliver Provstgaard junto a Andersen, reduciendo cobertura en área",
+      "weight": 0.90,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Doble pivote Hjulmand-Højbjerg protege el carril central con bloque compacto",
+      "sample_n": 6
+    },
+    {
+      "source": "n_ctx_denmark_christensen_out",
+      "target": "n_player_hermansen_gk",
+      "relation": "enabled",
+      "why": "Mayor concesión de tiros claros en área incrementa la exposición y atajadas de Hermansen",
+      "weight": 0.85,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Remates de Portugal desviados fuera o bloqueados antes de llegar al arco",
+      "sample_n": 4
+    },
+    {
+      "source": "n_ctx_portugal_fullbacks_out",
+      "target": "n_tac_den_midblock_transitions",
+      "relation": "enabled",
+      "why": "Bajas de Cancelo y Nuno Mendes dejan banda izquierda con Nazinho expuesta a transiciones de Isaksen y Højlund",
+      "weight": 0.84,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Portugal mantiene posesión dominante y ahoga salidas danesas",
+      "sample_n": 4
+    },
+    {
+      "source": "n_ctx_portugal_fullbacks_out",
+      "target": "n_tac_por_wide_funnel_corners",
+      "relation": "supports",
+      "why": "Pedro Neto y laterales proyectados buscan amplitud directa sin Leão en 1v1 interior",
+      "weight": 0.80,
+      "epistemic_tag": "INFERRED",
+      "counter_hypothesis": "Menor desborde sin Leão reduce línea de fondo por izquierda",
+      "sample_n": 4
+    },
+    {
+      "source": "n_ctx_rest_21d_mirror",
+      "target": "n_tac_jj_high_press_vertical",
+      "relation": "supports",
+      "why": "Descanso simétrico (6 días, 5 partidos en 21d) sostiene intensidad inicial sin asimetría física",
+      "weight": 0.76,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Rotación en segundo tiempo si hay desgaste acumulado de clubes",
+      "sample_n": 6
+    },
+    {
+      "source": "n_tac_den_midblock_transitions",
+      "target": "n_player_hojlund_counter",
+      "relation": "enabled",
+      "why": "Dinamarca descarga al espacio sobre Rasmus Højlund en salidas rápidas tras recuperación",
+      "weight": 0.84,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Aislamiento de Højlund si Rúben Dias anticipa balones largos",
+      "sample_n": 6
+    },
+    {
+      "source": "n_ctx_referee_obrenovic",
+      "target": "cat_09",
+      "relation": "enabled",
+      "why": "Rade Obrenovič promedia ~4.45 amarillas/p en competiciones UEFA",
+      "weight": 0.82,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Partido limpio si Portugal resuelve rápido sin fricción competitiva",
+      "sample_n": 17
+    },
+    {
+      "source": "n_ctx_referee_obrenovic",
+      "target": "mkt_09_cards_total_over_3_5",
+      "relation": "enabled",
+      "why": "Umbral arbitral de Obrenovič (~4.5 tarjetas en UNL) más duelos de transición danesa",
+      "weight": 0.80,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Dispersión negativa temprana en duelo de grupo con ventaja amplia de Portugal",
+      "sample_n": 17
+    },
+    {
+      "source": "n_ctx_referee_obrenovic",
+      "target": "cat_10",
+      "relation": "enabled",
+      "why": "Faltas tácticas de contención danesa frente a extremos e interiores lusos",
+      "weight": 0.80,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Dinamarca evita amonestaciones por riesgo de suspensión en jornada final",
+      "sample_n": 17
+    },
+    {
+      "source": "n_ctx_referee_obrenovic",
+      "target": "mkt_10_cards_away_over_1_5",
+      "relation": "enabled",
+      "why": "Dinamarca promedia 2.5 tarjetas en duelos exigidos ante presión alta",
+      "weight": 0.79,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Criterio permisivo de Obrenovič en primeras faltas tácticas",
+      "sample_n": 17
+    },
+    {
+      "source": "n_ctx_referee_obrenovic",
+      "target": "cat_26",
+      "relation": "enabled",
+      "why": "Media arbitral de ~22.5 faltas/p alineada con presión tras pérdida de Portugal",
+      "weight": 0.81,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Ritmo fluido con pocas interrupciones si Portugal domina posesión estéril",
+      "sample_n": 17
+    },
+    {
+      "source": "n_ctx_referee_obrenovic",
+      "target": "mkt_26_fouls_total_over_21_5",
+      "relation": "enabled",
+      "why": "Fricción en carril central entre Vitinha/Fernandes y Hjulmand/Højbjerg",
+      "weight": 0.78,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Precedente en Parken registró solo 18 faltas totales",
+      "sample_n": 17
+    },
+    {
+      "source": "n_tac_jj_high_press_vertical",
+      "target": "cat_01",
+      "relation": "caused",
+      "why": "Superioridad estructural de Portugal (12/12 pts, 2.25 xG en Parken) impulsa victoria local en Braga",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Empate basta a Portugal para asegurar liderato si gestiona ventaja física",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_jj_high_press_vertical",
+      "target": "mkt_01_1x2_home_1",
+      "relation": "caused",
+      "why": "Diferencial de creación (2.12 xG vs 1.05 xG) y factor campo en Braga",
+      "weight": 0.87,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Transiciones danesas penalizan laterales suplentes de Portugal",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_jj_high_press_vertical",
+      "target": "cat_03",
+      "relation": "caused",
+      "why": "Dominio territorial portugués protege DNB Local ante posible empate de trámite",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Gol temprano visitante seguido de repliegue danés",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_jj_high_press_vertical",
+      "target": "mkt_03_dnb_home_1",
+      "relation": "caused",
+      "why": "Alta producción ofensiva local con red de seguridad en empate",
+      "weight": 0.86,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Contraataque letal de Dinamarca con bloque efectivo",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_jj_high_press_vertical",
+      "target": "cat_06",
+      "relation": "enabled",
+      "why": "Ritmo goleador (9 goles en 4 PJ) favorece triunfo portugués por margen",
+      "weight": 0.82,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Portugal administra ventaja mínima 1-0 o 2-1 sin buscar goleada",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_jj_high_press_vertical",
+      "target": "mkt_06_ah_home_minus_0_75",
+      "relation": "enabled",
+      "why": "Precedente 4-2 y fragilidad danesa fuera de casa sustentan hándicap asiático local -0.75",
+      "weight": 0.81,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Victoria ajustada por 1 gol deja solo mitad ganada",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_den_def_patch_concede",
+      "target": "cat_05",
+      "relation": "caused",
+      "why": "Zaga danesa sin Christensen ante ataque vertical portugués abre partido de goles",
+      "weight": 0.85,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Bloque bajo danés aguanta 0-0 hasta la segunda mitad",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_den_def_patch_concede",
+      "target": "mkt_05_goals_over_2_5",
+      "relation": "caused",
+      "why": "Ambos precedentes y 3 de últimos 4 partidos de Portugal superaron 2.5 goles",
+      "weight": 0.84,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Dinamarca firma empate táctico cerrado buscando asegurar segundo puesto",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_den_midblock_transitions",
+      "target": "cat_04",
+      "relation": "enabled",
+      "why": "Portugal encajó en 3 de sus últimos 4 partidos y rota ambos laterales titulares",
+      "weight": 0.83,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Diogo Costa y Rúben Dias contienen transiciones danesas de bajo xG",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_den_midblock_transitions",
+      "target": "mkt_04_btts_yes",
+      "relation": "enabled",
+      "why": "Isaksen y Højlund explotan espacios tras pérdida de Portugal con Nazinho y Dalot adelantados",
+      "weight": 0.82,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Dinamarca genera menos de 0.80 xG en Braga",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_por_wide_funnel_corners",
+      "target": "cat_07",
+      "relation": "caused",
+      "why": "Volumen exterior portugués (7 córners en Parken) más transiciones danesas eleva córners totales",
+      "weight": 0.84,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Si Portugal lidera +2 temprano, cae intensidad por bandas en el 2T",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_por_wide_funnel_corners",
+      "target": "mkt_07_corners_total_over_9_5",
+      "relation": "caused",
+      "why": "Embudo exterior de Neto/Dalot/Nazinho ante zaga danesa replegada genera desvíos a córner",
+      "weight": 0.83,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Remates limpios al arco de Ramos/Félix reducen rebotes a córner",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_por_wide_funnel_corners",
+      "target": "cat_08",
+      "relation": "caused",
+      "why": "Portugal promedia >6.5 córners cuando ejerce dominio territorial en casa",
+      "weight": 0.86,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Ventaja >=2 goles antes del minuto 55 frena el volumen de ataque por banda",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_por_wide_funnel_corners",
+      "target": "mkt_08_corners_home_over_5_5",
+      "relation": "caused",
+      "why": "Portugal registró 7 córners frente a Dinamarca como visitante; en Braga se proyecta >=6",
+      "weight": 0.85,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Juego interior de Félix y Bruno concentra remates por el centro",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_jj_high_press_vertical",
+      "target": "cat_11",
+      "relation": "caused",
+      "why": "Portugal disparó 19 veces ante Dinamarca en Parken bajo Jorge Jesus",
+      "weight": 0.91,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Dinamarca bloquea progresión en mediocampo manteniendo a Portugal bajo 14 remates",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_jj_high_press_vertical",
+      "target": "mkt_11_shots_home_over_14_5",
+      "relation": "caused",
+      "why": "Media de 17.2 remates totales (incluye bloqueados y postes por Nutmeg) ante defensa parcheada",
+      "weight": 0.90,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Ventaja amplia temprana en 1T frena volumen de tiros en 2T",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_den_def_patch_concede",
+      "target": "mkt_11_shots_home_over_14_5",
+      "relation": "enabled",
+      "why": "Baja de Christensen debilita anticipación y permite mayor volumen de disparo desde frontal",
+      "weight": 0.86,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Línea de 4 más junta reduce espacios interiores",
+      "sample_n": 6
+    },
+    {
+      "source": "n_tac_jj_high_press_vertical",
+      "target": "cat_14",
+      "relation": "caused",
+      "why": "Alternativa de remates locales alineada con alto ritmo de finalización portugués",
+      "weight": 0.86,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Control pasivo del balón en 2T tras asegurar marcador",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_jj_high_press_vertical",
+      "target": "mkt_14_shots_alt_home_over_15_5",
+      "relation": "caused",
+      "why": "Proyección base 17.2 remates locales respalda línea alternativa 15.5",
+      "weight": 0.85,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Menor precisión territorial sin Rafael Leão",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_den_midblock_transitions",
+      "target": "cat_12",
+      "relation": "enabled",
+      "why": "Dinamarca registró 9-12 tiros ante Portugal en Copenhague atacando en transición",
+      "weight": 0.81,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Presión tras pérdida de Vitinha y João Neves corta salidas danesas",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_den_midblock_transitions",
+      "target": "mkt_12_shots_away_over_8_5",
+      "relation": "enabled",
+      "why": "Desgaste de laterales portugueses concede ~10.2 remates visitantes en Braga",
+      "weight": 0.80,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Posesión lusa >62% priva a Dinamarca de volumen de finalización",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_jj_high_press_vertical",
+      "target": "cat_13",
+      "relation": "caused",
+      "why": "Suma conjunta de ritmo alto portugués y contragolpe danés (28-31 tiros en Parken)",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Guion conservador si ambos priorizan cerrar clasificación sin riesgo",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_jj_high_press_vertical",
+      "target": "mkt_13_shots_total_over_25_5",
+      "relation": "caused",
+      "why": "Esperanza combinada ~27.4 remates totales FT_90 (incluyendo bloqueados)",
+      "weight": 0.87,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Césped muy pesado por lluvia reduce remates de media distancia",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_jj_high_press_vertical",
+      "target": "cat_16",
+      "relation": "enabled",
+      "why": "Línea alternativa de remates totales sostenida por verticalidad de Jorge Jesus",
+      "weight": 0.83,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Menos volumen si el duelo queda resuelto rápido",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_jj_high_press_vertical",
+      "target": "mkt_16_shots_alt_total_over_26_5",
+      "relation": "enabled",
+      "why": "Proyección combinada 27.4 tiros frente a precedente de 28 en Copenhague",
+      "weight": 0.82,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Dinamarca opta por bloque ultrabajo de menor ritmo",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_jj_high_press_vertical",
+      "target": "cat_18",
+      "relation": "caused",
+      "why": "Portugal registró 10 SOT en Parken con tasa SOT del 39% sobre remates totales",
+      "weight": 0.89,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Bloque danés desvía disparos impidiendo llegada limpia al arco",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_jj_high_press_vertical",
+      "target": "mkt_18_sot_home_over_5_5",
+      "relation": "caused",
+      "why": "17.2 remates x 0.39 precisión proyectan ~6.7 SOT para Portugal (excluyendo bloqueados)",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Falta de puntería sin Leão reduce conversión a puerta",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_den_def_patch_concede",
+      "target": "mkt_18_sot_home_over_5_5",
+      "relation": "enabled",
+      "why": "Zaga sin Christensen concede tiros interiores limpios sin oposición de último bloqueo",
+      "weight": 0.85,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Andersen lidera despejes frontales en área",
+      "sample_n": 6
+    },
+    {
+      "source": "n_tac_jj_high_press_vertical",
+      "target": "cat_21",
+      "relation": "enabled",
+      "why": "Alternativa SOT local alineada con calidad de remate dentro del área",
+      "weight": 0.82,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Desvíos defensivos absorben 30%+ de disparos locales",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_jj_high_press_vertical",
+      "target": "mkt_21_sot_alt_home_over_6_5",
+      "relation": "enabled",
+      "why": "Precedente de 10 SOT frente al mismo rival sustenta techo de 7+ SOT",
+      "weight": 0.80,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Mayor prudencia ofensiva de Portugal en casa",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_den_midblock_transitions",
+      "target": "cat_19",
+      "relation": "enabled",
+      "why": "Dinamarca sumó 3 SOT ante Portugal y busca transiciones directas con Højlund",
+      "weight": 0.80,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Dominio territorial luso limita llegadas limpias danesas",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_den_midblock_transitions",
+      "target": "mkt_19_sot_away_over_2_5",
+      "relation": "enabled",
+      "why": "10.2 remates x 0.33 tasa SOT proyectan ~3.36 SOT visitantes",
+      "weight": 0.79,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Tiros daneses desde fuera del área sin dirección a puerta",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_jj_high_press_vertical",
+      "target": "cat_20",
+      "relation": "caused",
+      "why": "Precedente en Copenhague sumó 13 SOT totales (10 POR + 3 DIN)",
+      "weight": 0.87,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Aumento de bloqueos frontales reduce tiros limpios al arco",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_jj_high_press_vertical",
+      "target": "mkt_20_sot_total_over_8_5",
+      "relation": "caused",
+      "why": "Suma proyectada de ~10.0 SOT totales FT_90 supera línea 8.5",
+      "weight": 0.86,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Partido táctico trabado en medio campo",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_jj_high_press_vertical",
+      "target": "cat_23",
+      "relation": "enabled",
+      "why": "Línea alternativa 9.5 SOT total respaldada por volumen combinado",
+      "weight": 0.81,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Puntería inferior al 35% por lluvia",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_jj_high_press_vertical",
+      "target": "mkt_23_sot_alt_total_over_9_5",
+      "relation": "enabled",
+      "why": "Proyección media de 10.0 SOT totales al borde de línea alternativa 9.5",
+      "weight": 0.80,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Desaceleración tras gol temprano",
+      "sample_n": 4
+    },
+    {
+      "source": "n_player_ramos_9",
+      "target": "cat_17",
+      "relation": "caused",
+      "why": "Gonçalo Ramos concentra 27% de remates de Portugal como punta único post-CR7",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Sustitución alrededor del minuto 65-70 limita volumen de intentos",
+      "sample_n": 4
+    },
+    {
+      "source": "n_player_ramos_9",
+      "target": "mkt_17_player_shots_ramos_over_2_5",
+      "relation": "caused",
+      "why": "Cuota 0.27 sobre ~17.2 tiros locales proyecta ~4.6 remates totales (incl. bloqueados)",
+      "weight": 0.87,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Marcaje estrecho de Andersen y rotación temprana",
+      "sample_n": 4
+    },
+    {
+      "source": "n_player_ramos_9",
+      "target": "cat_24",
+      "relation": "caused",
+      "why": "Alta tasa de conversión a puerta (44% SOT) dentro del área chica",
+      "weight": 0.87,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Remates de cabeza desviados o bloqueados por Provstgaard",
+      "sample_n": 4
+    },
+    {
+      "source": "n_player_ramos_9",
+      "target": "mkt_24_player_sot_ramos_over_0_5",
+      "relation": "caused",
+      "why": "Proyección ~2.0 SOT para Ramos supera holgadamente la línea de 0.5",
+      "weight": 0.87,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Rotación o sustitución anticipada",
+      "sample_n": 4
+    },
+    {
+      "source": "n_player_bruno_hub",
+      "target": "mkt_17_player_shots_bruno_over_2_5",
+      "relation": "enabled",
+      "why": "Bruno Fernandes (23% cuota + tiros libres directos y penales) promedia ~3.9 remates",
+      "weight": 0.86,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Rol más retrasado en salida con Vitinha y João Neves",
+      "sample_n": 4
+    },
+    {
+      "source": "n_player_bruno_hub",
+      "target": "mkt_17_player_shots_felix_over_1_5",
+      "relation": "enabled",
+      "why": "Asociación interior con João Félix (19% cuota) genera ~3.2 remates totales",
+      "weight": 0.82,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Félix parte muy abierto y prioriza último pase",
+      "sample_n": 4
+    },
+    {
+      "source": "n_player_bruno_hub",
+      "target": "mkt_24_player_sot_bruno_over_0_5",
+      "relation": "caused",
+      "why": "Lanzador #1 de balón parado + llegadas desde segunda línea proyectan ~1.6 SOT",
+      "weight": 0.86,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Disparos lejanos bloqueados por doble pivote danés",
+      "sample_n": 4
+    },
+    {
+      "source": "n_player_hojlund_counter",
+      "target": "mkt_17_player_shots_hojlund_over_1_5",
+      "relation": "enabled",
+      "why": "Højlund concentra 29% de tiros daneses (~2.95 remates) atacando espalda defensiva",
+      "weight": 0.81,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Aislamiento posicional si Dinamarca queda encerrada en campo propio",
+      "sample_n": 6
+    },
+    {
+      "source": "n_player_hojlund_counter",
+      "target": "mkt_24_player_sot_hojlund_over_0_5",
+      "relation": "enabled",
+      "why": "Principal finalizador danés en transición (40% tasa SOT) proyecta ~1.18 SOT",
+      "weight": 0.80,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Rúben Dias bloquea o fuerza remates forzados fuera de los tres palos",
+      "sample_n": 6
+    },
+    {
+      "source": "n_player_hermansen_gk",
+      "target": "cat_25",
+      "relation": "caused",
+      "why": "Atajadas de Hermansen dependen directamente de ~6.7 SOT proyectados de Portugal",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Alta eficacia goleadora local convierte SOT en gol sin atajada",
+      "sample_n": 4
+    },
+    {
+      "source": "n_player_hermansen_gk",
+      "target": "mkt_25_saves_hermansen_over_3_5",
+      "relation": "caused",
+      "why": "Hermansen realizó 6 atajadas vs Portugal en Parken; ante zaga sin Christensen vuelve a ser exigido",
+      "weight": 0.87,
+      "epistemic_tag": "EXTRACTED",
+      "counter_hypothesis": "Portugal convierte en sus primeros remates al arco sin dar opción de rebote",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_den_midblock_transitions",
+      "target": "mkt_25_saves_diogo_costa_over_1_5",
+      "relation": "enabled",
+      "why": "Transiciones danesas proyectan ~3.3 SOT visitantes sobre arco de Diogo Costa",
+      "weight": 0.78,
+      "epistemic_tag": "INFERRED",
+      "counter_hypothesis": "Dinamarca registra <=1 SOT como visitante",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_den_def_patch_concede",
+      "target": "cat_31",
+      "relation": "enabled",
+      "why": "Alto volumen de remates desviados y llegadas hasta línea de fondo incrementa saques de meta",
+      "weight": 0.79,
+      "epistemic_tag": "INFERRED",
+      "counter_hypothesis": "Puntería alta y despejes laterales reducen saques de fondo",
+      "sample_n": 4
+    },
+    {
+      "source": "n_tac_den_def_patch_concede",
+      "target": "mkt_31_gkicks_total_over_13_5",
+      "relation": "enabled",
+      "why": "Proyección de ~15.6 saques de meta totales acoplados a tiros no bloqueados fuera",
+      "weight": 0.78,
+      "epistemic_tag": "INFERRED",
+      "counter_hypothesis": "Remates van mayoritariamente entre los tres palos o a córner",
+      "sample_n": 4
+    },
+    {
+      "source": "n_ctx_portugal_post_cr7",
+      "target": "cat_38",
+      "relation": "enabled",
+      "why": "Control asociativo con Vitinha, Bruno Fernandes y João Neves en Braga eleva pases locales",
+      "weight": 0.81,
+      "epistemic_tag": "INFERRED",
+      "counter_hypothesis": "Verticalidad extrema de Jorge Jesus acelera ataques con posesiones cortas",
+      "sample_n": 4
+    },
+    {
+      "source": "n_ctx_portugal_post_cr7",
+      "target": "mkt_38_passes_home_over_520_5",
+      "relation": "enabled",
+      "why": "Portugal proyecta ~565 pases en casa frente a bloque medio danés",
+      "weight": 0.80,
+      "epistemic_tag": "INFERRED",
+      "counter_hypothesis": "En Parken Portugal tuvo solo 46% de posesión por ventaja temprana 0-2",
+      "sample_n": 4
+    }
+  ],
+  "offers": [
+    {
+      "selection_key": "mkt_01_1x2_home_1",
+      "category_id": "01",
+      "market_title": "Resultado Final Portugal (1)",
+      "direction": "1",
+      "line": 0.0,
+      "target": "home",
+      "odds_decimal": 1.52,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.84,
+      "stress_test_survival": 0.76
+    },
+    {
+      "selection_key": "mkt_03_dnb_home_1",
+      "category_id": "03",
+      "market_title": "Empate No Válido Portugal (DNB 1)",
+      "direction": "1",
+      "line": 0.0,
+      "target": "home",
+      "odds_decimal": 1.20,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.84,
+      "stress_test_survival": 0.82
+    },
+    {
+      "selection_key": "mkt_04_btts_yes",
+      "category_id": "04",
+      "market_title": "Ambos Equipos Marcan: Sí",
+      "direction": "yes",
+      "line": 0.0,
+      "target": "match",
+      "odds_decimal": 1.68,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.80,
+      "stress_test_survival": 0.72
+    },
+    {
+      "selection_key": "mkt_05_goals_over_2_5",
+      "category_id": "05",
+      "market_title": "Total de Goles Más de 2.5",
+      "direction": "over",
+      "line": 2.5,
+      "target": "match",
+      "odds_decimal": 1.75,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.83,
+      "stress_test_survival": 0.74
+    },
+    {
+      "selection_key": "mkt_06_ah_home_minus_0_75",
+      "category_id": "06",
+      "market_title": "Hándicap Asiático Portugal -0.75",
+      "direction": "home_ah",
+      "line": -0.75,
+      "target": "home",
+      "odds_decimal": 1.66,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.81,
+      "stress_test_survival": 0.71
+    },
+    {
+      "selection_key": "mkt_07_corners_total_over_9_5",
+      "category_id": "07",
+      "market_title": "Córners Totales Más de 9.5",
+      "direction": "over",
+      "line": 9.5,
+      "target": "match",
+      "odds_decimal": 1.85,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.82,
+      "stress_test_survival": 0.75
+    },
+    {
+      "selection_key": "mkt_08_corners_home_over_5_5",
+      "category_id": "08",
+      "market_title": "Córners Portugal Más de 5.5",
+      "direction": "over",
+      "line": 5.5,
+      "target": "home",
+      "odds_decimal": 1.83,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.83,
+      "stress_test_survival": 0.76
+    },
+    {
+      "selection_key": "mkt_09_cards_total_over_3_5",
+      "category_id": "09",
+      "market_title": "Tarjetas Totales Más de 3.5",
+      "direction": "over",
+      "line": 3.5,
+      "target": "match",
+      "odds_decimal": 1.72,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.77,
+      "stress_test_survival": 0.70
+    },
+    {
+      "selection_key": "mkt_10_cards_away_over_1_5",
+      "category_id": "10",
+      "market_title": "Tarjetas Dinamarca Más de 1.5",
+      "direction": "over",
+      "line": 1.5,
+      "target": "away",
+      "odds_decimal": 1.58,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.77,
+      "stress_test_survival": 0.72
+    },
+    {
+      "selection_key": "mkt_11_shots_home_over_14_5",
+      "category_id": "11",
+      "market_title": "Remates Portugal Más de 14.5",
+      "direction": "over",
+      "line": 14.5,
+      "target": "home",
+      "odds_decimal": 1.72,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.89,
+      "stress_test_survival": 0.80
+    },
+    {
+      "selection_key": "mkt_12_shots_away_over_8_5",
+      "category_id": "12",
+      "market_title": "Remates Dinamarca Más de 8.5",
+      "direction": "over",
+      "line": 8.5,
+      "target": "away",
+      "odds_decimal": 1.70,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.79,
+      "stress_test_survival": 0.73
+    },
+    {
+      "selection_key": "mkt_13_shots_total_over_25_5",
+      "category_id": "13",
+      "market_title": "Remates Totales Más de 25.5",
+      "direction": "over",
+      "line": 25.5,
+      "target": "match",
+      "odds_decimal": 1.82,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.85,
+      "stress_test_survival": 0.76
+    },
+    {
+      "selection_key": "mkt_14_shots_alt_home_over_15_5",
+      "category_id": "14",
+      "market_title": "Remates Alternativos Portugal Más de 15.5",
+      "direction": "over",
+      "line": 15.5,
+      "target": "home",
+      "odds_decimal": 1.95,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.84,
+      "stress_test_survival": 0.75
+    },
+    {
+      "selection_key": "mkt_16_shots_alt_total_over_26_5",
+      "category_id": "16",
+      "market_title": "Remates Alternativos Totales Más de 26.5",
+      "direction": "over",
+      "line": 26.5,
+      "target": "match",
+      "odds_decimal": 2.02,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.81,
+      "stress_test_survival": 0.72
+    },
+    {
+      "selection_key": "mkt_17_player_shots_ramos_over_2_5",
+      "category_id": "17",
+      "market_title": "Gonçalo Ramos Remates Totales Más de 2.5",
+      "direction": "over",
+      "line": 2.5,
+      "target": "home",
+      "player_name": "Gonçalo Ramos",
+      "dnp_rule_verified": true,
+      "odds_decimal": 1.65,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.85,
+      "stress_test_survival": 0.76
+    },
+    {
+      "selection_key": "mkt_17_player_shots_bruno_over_2_5",
+      "category_id": "17",
+      "market_title": "Bruno Fernandes Remates Totales Más de 2.5",
+      "direction": "over",
+      "line": 2.5,
+      "target": "home",
+      "player_name": "Bruno Fernandes",
+      "dnp_rule_verified": true,
+      "odds_decimal": 1.80,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.84,
+      "stress_test_survival": 0.75
+    },
+    {
+      "selection_key": "mkt_17_player_shots_felix_over_1_5",
+      "category_id": "17",
+      "market_title": "João Félix Remates Totales Más de 1.5",
+      "direction": "over",
+      "line": 1.5,
+      "target": "home",
+      "player_name": "João Félix",
+      "dnp_rule_verified": true,
+      "odds_decimal": 1.55,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.80,
+      "stress_test_survival": 0.74
+    },
+    {
+      "selection_key": "mkt_17_player_shots_hojlund_over_1_5",
+      "category_id": "17",
+      "market_title": "Rasmus Højlund Remates Totales Más de 1.5",
+      "direction": "over",
+      "line": 1.5,
+      "target": "away",
+      "player_name": "Rasmus Højlund",
+      "dnp_rule_verified": true,
+      "odds_decimal": 1.68,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.79,
+      "stress_test_survival": 0.72
+    },
+    {
+      "selection_key": "mkt_18_sot_home_over_5_5",
+      "category_id": "18",
+      "market_title": "Tiros al Arco Portugal Más de 5.5",
+      "direction": "over",
+      "line": 5.5,
+      "target": "home",
+      "odds_decimal": 1.74,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.88,
+      "stress_test_survival": 0.78
+    },
+    {
+      "selection_key": "mkt_19_sot_away_over_2_5",
+      "category_id": "19",
+      "market_title": "Tiros al Arco Dinamarca Más de 2.5",
+      "direction": "over",
+      "line": 2.5,
+      "target": "away",
+      "odds_decimal": 1.65,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.78,
+      "stress_test_survival": 0.71
+    },
+    {
+      "selection_key": "mkt_20_sot_total_over_8_5",
+      "category_id": "20",
+      "market_title": "Tiros al Arco Totales Más de 8.5",
+      "direction": "over",
+      "line": 8.5,
+      "target": "match",
+      "odds_decimal": 1.78,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.85,
+      "stress_test_survival": 0.75
+    },
+    {
+      "selection_key": "mkt_21_sot_alt_home_over_6_5",
+      "category_id": "21",
+      "market_title": "Tiros al Arco Alternativos Portugal Más de 6.5",
+      "direction": "over",
+      "line": 6.5,
+      "target": "home",
+      "odds_decimal": 2.15,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.80,
+      "stress_test_survival": 0.70
+    },
+    {
+      "selection_key": "mkt_23_sot_alt_total_over_9_5",
+      "category_id": "23",
+      "market_title": "Tiros al Arco Alternativos Totales Más de 9.5",
+      "direction": "over",
+      "line": 9.5,
+      "target": "match",
+      "odds_decimal": 2.18,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.79,
+      "stress_test_survival": 0.70
+    },
+    {
+      "selection_key": "mkt_24_player_sot_ramos_over_0_5",
+      "category_id": "24",
+      "market_title": "Gonçalo Ramos Tiros al Arco Más de 0.5",
+      "direction": "over",
+      "line": 0.5,
+      "target": "home",
+      "player_name": "Gonçalo Ramos",
+      "dnp_rule_verified": true,
+      "odds_decimal": 1.42,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.85,
+      "stress_test_survival": 0.78
+    },
+    {
+      "selection_key": "mkt_24_player_sot_bruno_over_0_5",
+      "category_id": "24",
+      "market_title": "Bruno Fernandes Tiros al Arco Más de 0.5",
+      "direction": "over",
+      "line": 0.5,
+      "target": "home",
+      "player_name": "Bruno Fernandes",
+      "dnp_rule_verified": true,
+      "odds_decimal": 1.52,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.84,
+      "stress_test_survival": 0.76
+    },
+    {
+      "selection_key": "mkt_24_player_sot_hojlund_over_0_5",
+      "category_id": "24",
+      "market_title": "Rasmus Højlund Tiros al Arco Más de 0.5",
+      "direction": "over",
+      "line": 0.5,
+      "target": "away",
+      "player_name": "Rasmus Højlund",
+      "dnp_rule_verified": true,
+      "odds_decimal": 1.62,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.79,
+      "stress_test_survival": 0.72
+    },
+    {
+      "selection_key": "mkt_25_saves_hermansen_over_3_5",
+      "category_id": "25",
+      "market_title": "Mads Hermansen Atajadas Más de 3.5",
+      "direction": "over",
+      "line": 3.5,
+      "target": "away",
+      "player_name": "Mads Hermansen",
+      "dnp_rule_verified": true,
+      "odds_decimal": 1.72,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.86,
+      "stress_test_survival": 0.77
+    },
+    {
+      "selection_key": "mkt_25_saves_diogo_costa_over_1_5",
+      "category_id": "25",
+      "market_title": "Diogo Costa Atajadas Más de 1.5",
+      "direction": "over",
+      "line": 1.5,
+      "target": "home",
+      "player_name": "Diogo Costa",
+      "dnp_rule_verified": true,
+      "odds_decimal": 1.60,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.76,
+      "stress_test_survival": 0.71
+    },
+    {
+      "selection_key": "mkt_26_fouls_total_over_21_5",
+      "category_id": "26",
+      "market_title": "Faltas Totales Más de 21.5",
+      "direction": "over",
+      "line": 21.5,
+      "target": "match",
+      "odds_decimal": 1.80,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.76,
+      "stress_test_survival": 0.71
+    },
+    {
+      "selection_key": "mkt_31_gkicks_total_over_13_5",
+      "category_id": "31",
+      "market_title": "Saques de Meta Totales Más de 13.5",
+      "direction": "over",
+      "line": 13.5,
+      "target": "match",
+      "odds_decimal": 1.78,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.75,
+      "stress_test_survival": 0.70
+    },
+    {
+      "selection_key": "mkt_38_passes_home_over_520_5",
+      "category_id": "38",
+      "market_title": "Pases Portugal Más de 520.5",
+      "direction": "over",
+      "line": 520.5,
+      "target": "home",
+      "odds_decimal": 1.85,
+      "settlement_period": "FT_90",
+      "offer_status": "AVAILABLE",
+      "tactical_support_score": 0.78,
+      "stress_test_survival": 0.73
+    }
+  ],
+  "not_offered_verified_categories": [
+    "02", "15", "22", "27", "28", "29", "30", "32", "33", "34", "35", "36", "37", "39", "40"
+  ],
+  "sources": [
+    {
+      "url": "https://www.uefa.com/uefanationsleague/",
+      "provider": "uefa.com",
+      "published_at_utc": "2026-11-14T10:00:00Z",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "url": "https://www.goal.com/",
+      "provider": "goal.com",
+      "published_at_utc": "2026-11-14T11:30:00Z",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "url": "https://www.101greatgoals.com/",
+      "provider": "101greatgoals.com",
+      "published_at_utc": "2026-11-14T11:00:00Z",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "url": "https://www.sofascore.com/",
+      "provider": "sofascore.com",
+      "published_at_utc": "2026-11-14T09:00:00Z",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "url": "https://www.oddsscanner.com/",
+      "provider": "oddsscanner.com",
+      "published_at_utc": "2026-11-14T12:00:00Z",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "url": "https://www.theportugalnews.com/",
+      "provider": "theportugalnews.com",
+      "published_at_utc": "2026-11-14T10:30:00Z",
+      "epistemic_tag": "EXTRACTED"
+    }
+  ],
+  "observations": [
+    {
+      "subject_id": "home",
+      "metric": "expected_goals",
+      "value": 2.20,
+      "period": "FT_90",
+      "provider": "uefa.com",
+      "published_at_utc": "2026-11-14T10:00:00Z",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "subject_id": "home",
+      "metric": "expected_xg",
+      "value": 2.12,
+      "period": "FT_90",
+      "provider": "sofascore.com",
+      "published_at_utc": "2026-11-14T09:00:00Z",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "subject_id": "home",
+      "metric": "expected_shots",
+      "value": 17.2,
+      "period": "FT_90",
+      "provider": "sofascore.com",
+      "published_at_utc": "2026-11-14T09:00:00Z",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "subject_id": "home",
+      "metric": "expected_corners",
+      "value": 6.6,
+      "period": "FT_90",
+      "provider": "sofascore.com",
+      "published_at_utc": "2026-11-14T09:00:00Z",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "subject_id": "away",
+      "metric": "expected_goals",
+      "value": 1.12,
+      "period": "FT_90",
+      "provider": "uefa.com",
+      "published_at_utc": "2026-11-14T10:00:00Z",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "subject_id": "away",
+      "metric": "expected_xg",
+      "value": 1.05,
+      "period": "FT_90",
+      "provider": "sofascore.com",
+      "published_at_utc": "2026-11-14T09:00:00Z",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "subject_id": "away",
+      "metric": "expected_shots",
+      "value": 10.2,
+      "period": "FT_90",
+      "provider": "sofascore.com",
+      "published_at_utc": "2026-11-14T09:00:00Z",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "subject_id": "away",
+      "metric": "expected_cards",
+      "value": 2.5,
+      "period": "FT_90",
+      "provider": "sofascore.com",
+      "published_at_utc": "2026-11-14T09:00:00Z",
+      "epistemic_tag": "EXTRACTED"
+    }
+  ]
+}

@@ -255,7 +255,10 @@ def _resolve_saves_stat(
         if "saves_total" in actual_metrics and actual_metrics["saves_total"] is not None:
             return _safe_float(actual_metrics["saves_total"])
         if actual_metrics.get("saves_h") is not None and actual_metrics.get("saves_a") is not None:
-            return _safe_float(actual_metrics["saves_h"]) + _safe_float(actual_metrics["saves_a"])
+            sh = _safe_float(actual_metrics["saves_h"])
+            sa = _safe_float(actual_metrics["saves_a"])
+            if sh is not None and sa is not None:
+                return sh + sa
         if isinstance(player_stats, dict):
             gk_vals = []
             for p_data in player_stats.values():
@@ -531,32 +534,34 @@ def _auto_settle_from_actual_metrics(
         elif cat_id in ("17", "24"):  # Remates y SOT de Jugador
             stat_val = _resolve_player_stat(skey, market_key, cat_id, actual_metrics)
             if stat_val is not None and line is not None:
-                sv = float(stat_val)
-                lv = float(line)
-                if abs(sv - lv) < 1e-9:
-                    outcome = 0.5
-                    status = "PUSH"
-                elif (direction == "over" and sv > lv) or (direction == "under" and sv < lv):
-                    outcome = 1.0
-                    status = "WIN"
-                else:
-                    outcome = 0.0
-                    status = "LOSS"
+                sv = _safe_float(stat_val)
+                lv = _safe_float(line)
+                if sv is not None and lv is not None:
+                    if abs(sv - lv) < 1e-9:
+                        outcome = 0.5
+                        status = "PUSH"
+                    elif (direction == "over" and sv > lv) or (direction == "under" and sv < lv):
+                        outcome = 1.0
+                        status = "WIN"
+                    else:
+                        outcome = 0.0
+                        status = "LOSS"
 
         elif cat_id == "25":  # Atajadas Arquero
             stat_val = _resolve_saves_stat(skey, market_key, actual_metrics, home_tokens=home_tokens, away_tokens=away_tokens)
             if stat_val is not None and line is not None:
-                sv = float(stat_val)
-                lv = float(line)
-                if abs(sv - lv) < 1e-9:
-                    outcome = 0.5
-                    status = "PUSH"
-                elif (direction == "over" and sv > lv) or (direction == "under" and sv < lv):
-                    outcome = 1.0
-                    status = "WIN"
-                else:
-                    outcome = 0.0
-                    status = "LOSS"
+                sv = _safe_float(stat_val)
+                lv = _safe_float(line)
+                if sv is not None and lv is not None:
+                    if abs(sv - lv) < 1e-9:
+                        outcome = 0.5
+                        status = "PUSH"
+                    elif (direction == "over" and sv > lv) or (direction == "under" and sv < lv):
+                        outcome = 1.0
+                        status = "WIN"
+                    else:
+                        outcome = 0.0
+                        status = "LOSS"
 
         elif cat_id in ("08", "10"):  # Córners y Tarjetas Equipo
             side = _infer_team_side(skey, market_key, "", home_tokens, away_tokens)
@@ -604,17 +609,18 @@ def _auto_settle_from_actual_metrics(
                 stat_val = actual_metrics.get("passes_completed_a", actual_metrics.get("passes_attempted_a"))
 
             if stat_val is not None and line is not None:
-                sv = float(stat_val)
-                lv = float(line)
-                if abs(sv - lv) < 1e-9:
-                    outcome = 0.5
-                    status = "PUSH"
-                elif (direction == "over" and sv > lv) or (direction == "under" and sv < lv):
-                    outcome = 1.0
-                    status = "WIN"
-                else:
-                    outcome = 0.0
-                    status = "LOSS"
+                sv = _safe_float(stat_val)
+                lv = _safe_float(line)
+                if sv is not None and lv is not None:
+                    if abs(sv - lv) < 1e-9:
+                        outcome = 0.5
+                        status = "PUSH"
+                    elif (direction == "over" and sv > lv) or (direction == "under" and sv < lv):
+                        outcome = 1.0
+                        status = "WIN"
+                    else:
+                        outcome = 0.0
+                        status = "LOSS"
 
         if outcome is None:
             continue

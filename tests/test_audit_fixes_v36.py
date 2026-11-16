@@ -722,6 +722,48 @@ class TestAuditFixesV36(unittest.TestCase):
                 else:
                     os.environ["PONY_DB_PATH"] = old_db_env
 
+    def test_non_numeric_actuals_and_unkeyed_offer_edge_guards(self) -> None:
+        from pony_engine.instinct_dream import _resolve_saves_stat
+
+        # Non-numeric actual_metrics in saves and standard categories must not raise TypeError or ValueError
+        self.assertIsNone(
+            _resolve_saves_stat("mkt_25_saves_total", "saves", {"saves_h": "N/A", "saves_a": 3}, set(), set())
+        )
+        with tempfile.TemporaryDirectory() as td:
+            tdb = PonyHypergraphDB(db_path=Path(td) / "edge_settle.sqlite")
+            init_meta = tdb.init_fixture_and_run("HomeFC", "AwayFC", "Test Cup", "2026/27")
+            rid = init_meta["run_id"]
+            with tdb._connect() as c:
+                c.execute(
+                    "INSERT INTO predictions (run_id, market_key, category_id, selection_key, line, direction, probability_mass, push_mass, expected_stat, mc_std_error, ci_low, ci_high, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (rid, "corners_totales", "07", "mkt_07_corners_over_8_5", 8.5, "over", 0.65, 0.0, 9.2, 0.01, 0.55, 0.75, "MODEL_READY"),
+                )
+                c.execute(
+                    "INSERT INTO predictions (run_id, market_key, category_id, selection_key, line, direction, probability_mass, push_mass, expected_stat, mc_std_error, ci_low, ci_high, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (rid, "goles_mas_menos", "05", "mkt_05_goals_over_2_5", 2.5, "over", 0.60, 0.0, 2.8, 0.01, 0.50, 0.70, "MODEL_READY"),
+                )
+                settled = _auto_settle_from_actual_metrics(
+                    c,
+                    rid,
+                    {"corners_total": "N/A", "goals_h": 2, "goals_a": 1, "goals_total": 3},
+                )
+        self.assertEqual(len(settled), 1)
+        self.assertEqual(settled[0]["selection_key"], "mkt_05_goals_over_2_5")
+        self.assertEqual(settled[0]["actual_outcome"], 1.0)
+
+        # Unkeyed offer dict must not raise KeyError in evaluate_offer_on_simulations
+        home = TeamParams(name="HomeFC", expected_goals=1.4, expected_shots=12.0)
+        away = TeamParams(name="AwayFC", expected_goals=1.1, expected_shots=10.0)
+        sim = simulate_fixture_ft90(home, away, n_sims=200, seed=11)
+        eval_res = evaluate_offer_on_simulations(
+            {"category_id": "05", "target": "total", "direction": "over", "line": 2.5},
+            sim,
+            home,
+            away,
+        )
+        self.assertEqual(eval_res["selection_key"], "")
+        self.assertGreaterEqual(eval_res["probability"], 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()

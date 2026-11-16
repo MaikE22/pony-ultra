@@ -39,8 +39,10 @@ from pony_engine.simulator_ft90 import (
     team_params_from_config,
 )
 
-RUN_BUNDLE_PATH = Path(r"D:\GOAL\runs\run_20261112_80253e0331\input_bundle.json")
-AUDIT_PATH = Path(r"D:\GOAL\runs\run_20261112_80253e0331\4_hypergraph_audit.json")
+_LOCAL_BUNDLE = BASE_DIR / "runs" / "run_20261112_80253e0331" / "input_bundle.json"
+_CI_BUNDLE = BASE_DIR / "tests" / "fixtures" / "run_20261112_80253e0331_bundle.json"
+RUN_BUNDLE_PATH = _LOCAL_BUNDLE if _LOCAL_BUNDLE.exists() else _CI_BUNDLE
+AUDIT_PATH = BASE_DIR / "runs" / "run_20261112_80253e0331" / "4_hypergraph_audit.json"
 
 
 class TestAdversarial40MarketDistributions(unittest.TestCase):

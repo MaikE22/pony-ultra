@@ -13,6 +13,7 @@ Integrates:
 import json
 import os
 import re
+import shutil
 import sqlite3
 import sys
 import threading
@@ -145,8 +146,9 @@ def read_stdin_json(timeout_sec: float = 0.5) -> dict:
 
 def get_instincts_summary() -> str:
     now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    rtk_ok = Path(r"C:\Users\Jazmin\.local\bin\rtk.exe").exists()
-    graphify_ok = Path(r"C:\Users\Jazmin\.local\bin\graphify.exe").exists()
+    local_bin = Path.home() / ".local" / "bin"
+    rtk_ok = bool(shutil.which("rtk")) or (local_bin / "rtk.exe").exists() or (local_bin / "rtk").exists()
+    graphify_ok = bool(shutil.which("graphify")) or (local_bin / "graphify.exe").exists() or (local_bin / "graphify").exists()
     lf_ok = (BASE_DIR / ".env").exists()
     tools_tag = (
         f"RTK={'ON' if rtk_ok else 'OFF'} | Graphify={'ON' if graphify_ok else 'OFF'} | "

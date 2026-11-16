@@ -2090,10 +2090,11 @@ def evaluate_offer_on_simulations(
         raw_team_expected_shots = round(float(away.expected_shots), 4)
         effective_team_shots = sim_bundle.get("effective_shots_away")
 
+    offer_key = str(offer.get("selection_key") or "")
     return {
-        "selection_key": offer["selection_key"],
+        "selection_key": offer_key,
         "category_id": cat_id,
-        "market_title": offer.get("market_title", offer["selection_key"]),
+        "market_title": offer.get("market_title", offer_key),
         "direction": direction,
         "line": line,
         "target": offer.get("target", ""),

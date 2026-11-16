@@ -19,6 +19,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python 3.13
         uses: actions/setup-python@v5
@@ -61,7 +63,7 @@ jobs:
           if [ -n "$SENTRY_AUTH_TOKEN" ]; then echo "sentry=true" >> "$GITHUB_OUTPUT"; else echo "sentry=false" >> "$GITHUB_OUTPUT"; fi
 
       - name: Upload coverage to Codecov (if configured)
-        if: ${{ matrix.os == 'ubuntu-latest' && steps.tokens.outputs.codecov == 'true' }}
+        if: matrix.os == 'ubuntu-latest' && steps.tokens.outputs.codecov == 'true'
         uses: codecov/codecov-action@v5
         with:
           files: ./coverage.xml
@@ -69,7 +71,7 @@ jobs:
           fail_ci_if_error: false
 
       - name: Create Sentry Release & Associate Commits (if configured)
-        if: ${{ github.event_name == 'push' && matrix.os == 'ubuntu-latest' && steps.tokens.outputs.sentry == 'true' }}
+        if: github.event_name == 'push' && matrix.os == 'ubuntu-latest' && steps.tokens.outputs.sentry == 'true'
         uses: getsentry/action-release@v3
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}

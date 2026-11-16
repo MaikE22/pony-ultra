@@ -922,7 +922,9 @@ class TestV36ForensicFixes(unittest.TestCase):
             team_params_from_config,
         )
 
-        bundle_path = BASE_DIR / "runs" / "run_20261114_50cac0015e" / "input_bundle.json"
+        local_bundle = BASE_DIR / "runs" / "run_20261114_50cac0015e" / "input_bundle.json"
+        ci_bundle = BASE_DIR / "tests" / "fixtures" / "run_20261114_50cac0015e_bundle.json"
+        bundle_path = local_bundle if local_bundle.exists() else ci_bundle
         bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
 
         with tempfile.TemporaryDirectory() as td:

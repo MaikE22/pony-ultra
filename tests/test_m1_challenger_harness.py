@@ -13,7 +13,9 @@ import unittest
 from pathlib import Path
 from typing import Any, Dict, List
 
-sys.path.insert(0, r"D:\GOAL")
+BASE_DIR = Path(__file__).resolve().parent.parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
 
 from pony_engine.catalog_40 import (
     CANONICAL_40_MARKETS,

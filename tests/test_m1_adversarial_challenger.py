@@ -10,7 +10,9 @@ import statistics
 import sys
 from pathlib import Path
 
-sys.path.insert(0, r"D:\GOAL")
+BASE_DIR = Path(__file__).resolve().parent.parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
 
 import pytest
 from pony_engine.catalog_40 import generate_canonical_benchmark_offers, _safe_finite_float

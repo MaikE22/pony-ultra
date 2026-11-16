@@ -1,0 +1,3063 @@
+{
+  "fixture_id": "fix_inglaterra_vs_croacia_2026-11-12",
+  "run_id": "run_20261112_80253e0331",
+  "kickoff_utc": "2026-11-12T19:45:00Z",
+  "as_of_utc": "2026-11-12T19:22:10Z",
+  "seed": 42,
+  "n_sims": 5000,
+  "dixon_coles_rho": -0.09,
+  "min_robustness_threshold": 0.52,
+  "max_correlation_lift": 1.35,
+  "home_params": {
+    "name": "Inglaterra",
+    "expected_goals": 2.5,
+    "expected_xg": 2.65,
+    "league_prior_goals": 2.05,
+    "shrinkage_k": 3.0,
+    "expected_shots": 16.5,
+    "sot_accuracy_rate": 0.375,
+    "opponent_block_rate": 0.2,
+    "trailing_volume_boost": 1.2,
+    "expected_corners": 5.85,
+    "expected_fouls": 9.7,
+    "expected_cards": 1.25,
+    "expected_goal_kicks": 4.25,
+    "expected_throw_ins": 14.0,
+    "expected_tackles": 11.25,
+    "expected_passes": 616.0,
+    "overdispersion_k": 8.0,
+    "sample_n": 26,
+    "xi_uncertainty": 0.015,
+    "referee_discipline_multiplier": 0.98,
+    "rest_days": 4.95,
+    "matches_21d": 4,
+    "ppda": 7.8,
+    "field_tilt": 0.66,
+    "set_piece_xg_share": 0.058,
+    "gk_save_rate": 0.72,
+    "player_profiles": [
+      {
+        "player": "Harry Kane",
+        "share": 0.24,
+        "sot_rate": 0.54,
+        "starter_confirmed": true,
+        "expected_minutes": 84
+      },
+      {
+        "player": "Anthony Gordon",
+        "share": 0.18,
+        "sot_rate": 0.55,
+        "starter_confirmed": true,
+        "expected_minutes": 78
+      },
+      {
+        "player": "Jude Bellingham",
+        "share": 0.17,
+        "sot_rate": 0.52,
+        "starter_confirmed": true,
+        "expected_minutes": 86
+      },
+      {
+        "player": "Morgan Rogers",
+        "share": 0.12,
+        "sot_rate": 0.25,
+        "starter_confirmed": true,
+        "expected_minutes": 75
+      },
+      {
+        "player": "Elliot Anderson",
+        "share": 0.08,
+        "sot_rate": 0.16,
+        "starter_confirmed": true,
+        "expected_minutes": 82
+      },
+      {
+        "player": "Declan Rice",
+        "share": 0.07,
+        "sot_rate": 0.38,
+        "starter_confirmed": true,
+        "expected_minutes": 88
+      },
+      {
+        "player": "Trent Alexander-Arnold",
+        "share": 0.06,
+        "sot_rate": 0.22,
+        "starter_confirmed": true,
+        "expected_minutes": 85
+      },
+      {
+        "player": "Jarell Quansah",
+        "share": 0.03,
+        "sot_rate": 0.2,
+        "starter_confirmed": true,
+        "expected_minutes": 90
+      },
+      {
+        "player": "Lewis Hall",
+        "share": 0.03,
+        "sot_rate": 0.2,
+        "starter_confirmed": true,
+        "expected_minutes": 86
+      },
+      {
+        "player": "Dan Burn",
+        "share": 0.02,
+        "sot_rate": 0.24,
+        "starter_confirmed": true,
+        "expected_minutes": 90
+      },
+      {
+        "player": "Jordan Pickford",
+        "share": 0.0,
+        "sot_rate": 0.0,
+        "starter_confirmed": true,
+        "expected_minutes": 90
+      }
+    ]
+  },
+  "away_params": {
+    "name": "Croacia",
+    "expected_goals": 0.95,
+    "expected_xg": 1.1,
+    "league_prior_goals": 0.95,
+    "shrinkage_k": 3.0,
+    "expected_shots": 10.5,
+    "sot_accuracy_rate": 0.34,
+    "opponent_block_rate": 0.25,
+    "trailing_volume_boost": 1.28,
+    "expected_corners": 4.5,
+    "expected_fouls": 10.25,
+    "expected_cards": 2.05,
+    "expected_goal_kicks": 6.25,
+    "expected_throw_ins": 12.5,
+    "expected_tackles": 13.5,
+    "expected_passes": 407.75,
+    "overdispersion_k": 8.0,
+    "sample_n": 4,
+    "xi_uncertainty": 0.015,
+    "referee_discipline_multiplier": 0.98,
+    "rest_days": 4.51,
+    "matches_21d": 5,
+    "ppda": 16.5,
+    "field_tilt": 0.32,
+    "set_piece_xg_share": 0.07,
+    "gk_save_rate": 0.62,
+    "player_profiles": [
+      {
+        "player": "Igor Matanovic",
+        "share": 0.28,
+        "sot_rate": 0.3,
+        "starter_confirmed": true,
+        "expected_minutes": 72
+      },
+      {
+        "player": "Nikola Vlasic",
+        "share": 0.14,
+        "sot_rate": 0.27,
+        "starter_confirmed": true,
+        "expected_minutes": 76
+      },
+      {
+        "player": "Martin Baturina",
+        "share": 0.13,
+        "sot_rate": 0.3,
+        "starter_confirmed": true,
+        "expected_minutes": 78
+      },
+      {
+        "player": "Petar Sucic",
+        "share": 0.11,
+        "sot_rate": 0.44,
+        "starter_confirmed": true,
+        "expected_minutes": 84
+      },
+      {
+        "player": "Mateo Kovacic",
+        "share": 0.11,
+        "sot_rate": 0.22,
+        "starter_confirmed": true,
+        "expected_minutes": 86
+      },
+      {
+        "player": "Josko Gvardiol",
+        "share": 0.07,
+        "sot_rate": 0.25,
+        "starter_confirmed": true,
+        "expected_minutes": 90
+      },
+      {
+        "player": "Luka Vuskovic",
+        "share": 0.06,
+        "sot_rate": 0.28,
+        "starter_confirmed": true,
+        "expected_minutes": 90
+      },
+      {
+        "player": "Josip Stanisic",
+        "share": 0.04,
+        "sot_rate": 0.3,
+        "starter_confirmed": true,
+        "expected_minutes": 90
+      },
+      {
+        "player": "Ivan Smolcic",
+        "share": 0.03,
+        "sot_rate": 0.2,
+        "starter_confirmed": true,
+        "expected_minutes": 80
+      },
+      {
+        "player": "Josip Misic",
+        "share": 0.03,
+        "sot_rate": 0.18,
+        "starter_confirmed": true,
+        "expected_minutes": 82
+      },
+      {
+        "player": "Dominik Livakovic",
+        "share": 0.0,
+        "sot_rate": 0.0,
+        "starter_confirmed": true,
+        "expected_minutes": 90
+      }
+    ]
+  },
+  "not_offered_verified_categories": [
+    "10",
+    "13",
+    "14",
+    "15",
+    "16",
+    "18",
+    "19",
+    "20",
+    "21",
+    "22",
+    "23",
+    "26",
+    "27",
+    "28",
+    "29",
+    "30",
+    "31",
+    "32",
+    "33",
+    "34",
+    "35",
+    "36",
+    "37",
+    "38",
+    "39",
+    "40"
+  ],
+  "nodes": [
+    {
+      "node_id": "CONTEXT_REFEREE_MORTEN_KROGH",
+      "node_type": "context",
+      "label": "Arbitro Morten Krogh (Dinamarca): 3.60 amarillas/p y 25.2 faltas/p (perfil permisivo en tarjetas: -22% amarillas/falta)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "N_CTX_UNL_WEMBLEY",
+      "node_type": "context",
+      "label": "Wembley UNL A3 J5 (5C, viento 5mph): Inglaterra (9 pts) busca sellar pase a Final Four; Croacia (3 pts) en transicion con Bilic",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "N_COACH_TUCHEL_ENG",
+      "node_type": "coach",
+      "label": "Thomas Tuchel (Inglaterra, ciclo desde 2025-03): 4-2-3-1 fluido, posesion dominante, presion alta e incorporacion agresiva de laterales Hall y Trent",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "N_COACH_BILIC_CRO",
+      "node_type": "coach",
+      "label": "Slaven Bilic (Croacia, ciclo desde 2026-07): 4-2-3-1 activo con extremos Vlasic y Baturina atacando la espalda de carrileros y reaccion en trailing",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "node_type": "tactical",
+      "label": "Inglaterra presion alta (PPDA 7.8, field tilt 0.66) y triangulos exteriores Gordon-Hall y Trent-Rogers generando volumen de ataque",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "N_TACTIC_INGLATERRA_WIDE_FUNNEL_CORNERS",
+      "node_type": "tactical",
+      "label": "Embudo exterior ingles en Wembley (6.0 corners/p UNL) forzando centros al area y desvios de centrales a corner",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "N_TACTIC_CROACIA_4231_ACTIVE_WING_ATTACK",
+      "node_type": "tactical",
+      "label": "Croacia 4-2-3-1 activo de Slaven Bilic: progresion vertical buscando las espaldas desprotegidas de Trent y Hall mediante Baturina y Vlasic",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "N_TACTIC_CROACIA_TRAILING_CORNER_PUSH",
+      "node_type": "tactical",
+      "label": "Dinamica trailing de Croacia tras encajar: adelantamiento de lineas y centros reiterados hacia Matanovic que disparan los corners visitantes",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "N_TACTIC_ENG_MAKESHIFT_CB_CONCESSIONS",
+      "node_type": "tactical",
+      "label": "Zaga central inedita Burn-Quansah: falta de sincronizacion y desajustes de marca que conceden disparos a puerta (SOT) croatas y activan atajadas de Pickford",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "N_TACTIC_ENG_SET_PIECES",
+      "node_type": "tactical",
+      "label": "Pelota quieta de Tuchel (5.8% xG balon parado) potenciando remates aereos de Kane, Burn y Quansah",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "N_CALENDAR_CRO_21D_LOAD",
+      "node_type": "context",
+      "label": "Carga de clubes de 21d (Croacia 5.0 partidos, 4.51d descanso; Inglaterra 4.0 partidos, 4.95d descanso)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "N_PLAYER_KANE",
+      "node_type": "player",
+      "label": "Harry Kane (Inglaterra, ST): cap record #126, 3.30-3.70 sh/90 y 54% SOT",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "N_PLAYER_GORDON",
+      "node_type": "player",
+      "label": "Anthony Gordon (Inglaterra, LW): 2.60-2.85 sh/90 y 55% SOT en 1v1 contra lateral",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "N_PLAYER_BELLINGHAM",
+      "node_type": "player",
+      "label": "Jude Bellingham (Inglaterra, AM): 2.75-2.83 sh/90 y 52% SOT atacando el area",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "N_PLAYER_ROGERS",
+      "node_type": "player",
+      "label": "Morgan Rogers (Inglaterra, RW): 2.21 sh/90 pero menor precision al arco (25% SOT)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "N_PLAYER_RICE",
+      "node_type": "player",
+      "label": "Declan Rice (Inglaterra, DM): 1.13 sh/90 llegando en segunda linea",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "N_PLAYER_MATANOVIC",
+      "node_type": "player",
+      "label": "Igor Matanovic (Croacia, ST): referencia aerea 1.96m (28% cuota croata) recibiendo centros",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "N_PLAYER_BATURINA",
+      "node_type": "player",
+      "label": "Martin Baturina (Croacia, LW): 1.05-1.35 sh/90 atacando carriles interiores",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "N_PLAYER_VLASIC",
+      "node_type": "player",
+      "label": "Nikola Vlasic (Croacia, RW): desborde por banda derecha y centros al area",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "N_PLAYER_PICKFORD_SAVES",
+      "node_type": "player",
+      "label": "Jordan Pickford (Inglaterra, GK): 72% Save% ante SOT concedidos por la zaga inedita Burn-Quansah",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "N_PLAYER_LIVAKOVIC",
+      "node_type": "player",
+      "label": "Dominik Livakovic (Croacia, GK): arquero titular con experiencia internacional",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_01",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 01 (1x2)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_02",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 02 (doble_oportunidad)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_03",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 03 (dnb)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_04",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 04 (ambos_marcan)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_05",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 05 (goles_mas_menos)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_06",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 06 (handicap)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_07",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 07 (corners_totales)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_08",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 08 (corners_equipo)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_09",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 09 (tarjetas_totales)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_10",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 10 (tarjetas_equipo)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_11",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 11 (remates_local)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_12",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 12 (remates_visitante)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_13",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 13 (remates_total)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_14",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 14 (remates_alternativas_local)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_15",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 15 (remates_alternativas_visitante)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_16",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 16 (remates_alternativas_total)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_17",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 17 (remates_jugador)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_18",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 18 (tiros_arco_local)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_19",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 19 (tiros_arco_visitante)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_20",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 20 (tiros_arco_total)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_21",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 21 (tiros_arco_alternativas_local)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_22",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 22 (tiros_arco_alternativas_visitante)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_23",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 23 (tiros_arco_alternativas_total)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_24",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 24 (tiros_arco_jugador)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_25",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 25 (atajadas_arquero)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_26",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 26 (faltas_total)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_27",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 27 (faltas_local)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_28",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 28 (faltas_visitante)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_29",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 29 (saques_meta_local)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_30",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 30 (saques_meta_visitante)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_31",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 31 (saques_meta_total)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_32",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 32 (saques_banda_local)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_33",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 33 (saques_banda_visitante)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_34",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 34 (saques_banda_total)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_35",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 35 (entradas_local)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_36",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 36 (entradas_visitante)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_37",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 37 (entradas_total)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_38",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 38 (pases_local)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_39",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 39 (pases_visitante)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "cat_40",
+      "node_type": "canonical_market",
+      "label": "Mercado Canónico FT_90 Cat 40 (pases_total)",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "fam_cards",
+      "node_type": "market_family",
+      "label": "Familia de Mercado FT_90: cards",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "fam_corners",
+      "node_type": "market_family",
+      "label": "Familia de Mercado FT_90: corners",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "fam_fouls",
+      "node_type": "market_family",
+      "label": "Familia de Mercado FT_90: fouls",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "fam_goal_kicks",
+      "node_type": "market_family",
+      "label": "Familia de Mercado FT_90: goal_kicks",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "fam_goals_btts",
+      "node_type": "market_family",
+      "label": "Familia de Mercado FT_90: goals_btts",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "fam_goals_handicap",
+      "node_type": "market_family",
+      "label": "Familia de Mercado FT_90: goals_handicap",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "fam_goals_result",
+      "node_type": "market_family",
+      "label": "Familia de Mercado FT_90: goals_result",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "fam_goals_total",
+      "node_type": "market_family",
+      "label": "Familia de Mercado FT_90: goals_total",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "fam_passes",
+      "node_type": "market_family",
+      "label": "Familia de Mercado FT_90: passes",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "fam_saves",
+      "node_type": "market_family",
+      "label": "Familia de Mercado FT_90: saves",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "fam_shots",
+      "node_type": "market_family",
+      "label": "Familia de Mercado FT_90: shots",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "fam_shots_player",
+      "node_type": "market_family",
+      "label": "Familia de Mercado FT_90: shots_player",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "fam_sot",
+      "node_type": "market_family",
+      "label": "Familia de Mercado FT_90: sot",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "fam_sot_player",
+      "node_type": "market_family",
+      "label": "Familia de Mercado FT_90: sot_player",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "fam_tackles",
+      "node_type": "market_family",
+      "label": "Familia de Mercado FT_90: tackles",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "node_id": "fam_throw_ins",
+      "node_type": "market_family",
+      "label": "Familia de Mercado FT_90: throw_ins",
+      "epistemic_tag": "EXTRACTED"
+    }
+  ],
+  "causal_edges": [
+    {
+      "source": "N_CTX_UNL_WEMBLEY",
+      "target": "N_COACH_TUCHEL_ENG",
+      "relation": "enabled",
+      "weight": 0.9,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Wembley y liderato A3 impulsan plan dominante de Tuchel",
+      "counter_hypothesis": "Conformismo en 2T si lidera",
+      "sample_n": 12
+    },
+    {
+      "source": "N_CTX_UNL_WEMBLEY",
+      "target": "N_COACH_BILIC_CRO",
+      "relation": "enabled",
+      "weight": 0.9,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Croacia busca competir tras transicion con Bilic",
+      "counter_hypothesis": "Desgaste de jugadores veteranos",
+      "sample_n": 8
+    },
+    {
+      "source": "N_CALENDAR_CRO_21D_LOAD",
+      "target": "N_COACH_BILIC_CRO",
+      "relation": "enabled",
+      "weight": 0.85,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Carga de 5 partidos en 21d condiciona rotaciones de Bilic",
+      "counter_hypothesis": "Minutos gestionados por Modric y Kovacic",
+      "sample_n": 10
+    },
+    {
+      "source": "N_COACH_TUCHEL_ENG",
+      "target": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "relation": "caused",
+      "weight": 0.92,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Tuchel estructura presion alta y juego posicional de bandas",
+      "counter_hypothesis": "Repliegue en ventaja amplia",
+      "sample_n": 14
+    },
+    {
+      "source": "N_COACH_TUCHEL_ENG",
+      "target": "N_TACTIC_INGLATERRA_WIDE_FUNNEL_CORNERS",
+      "relation": "caused",
+      "weight": 0.9,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Laterales altos Hall y Trent fuerzan desbordes exteriores y corners",
+      "counter_hypothesis": "Juego interior por Bellingham",
+      "sample_n": 14
+    },
+    {
+      "source": "N_COACH_TUCHEL_ENG",
+      "target": "N_TACTIC_ENG_SET_PIECES",
+      "relation": "caused",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Diseno de pelota parada ofensiva potenciando rematadores",
+      "counter_hypothesis": "Defensa en zona rival",
+      "sample_n": 12
+    },
+    {
+      "source": "N_COACH_TUCHEL_ENG",
+      "target": "N_TACTIC_ENG_MAKESHIFT_CB_CONCESSIONS",
+      "relation": "caused",
+      "weight": 0.85,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Bajas obligan a alinear a Burn y Quansah juntos por primera vez",
+      "counter_hypothesis": "Sincronizacion rapida",
+      "sample_n": 6
+    },
+    {
+      "source": "N_COACH_BILIC_CRO",
+      "target": "N_TACTIC_CROACIA_4231_ACTIVE_WING_ATTACK",
+      "relation": "caused",
+      "weight": 0.92,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Bilic dispone 4-2-3-1 ofensivo con Vlasic y Baturina en las bandas",
+      "counter_hypothesis": "Cautela defensiva excesiva",
+      "sample_n": 8
+    },
+    {
+      "source": "N_COACH_BILIC_CRO",
+      "target": "N_TACTIC_CROACIA_TRAILING_CORNER_PUSH",
+      "relation": "caused",
+      "weight": 0.9,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Bilic ordena adelantar bloque y buscar centros ante marcador adverso",
+      "counter_hypothesis": "Incapacidad de progresar",
+      "sample_n": 8
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "N_TACTIC_CROACIA_TRAILING_CORNER_PUSH",
+      "relation": "caused",
+      "weight": 0.85,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Dominio ingles y gol abren el partido forzando reaccion croata",
+      "counter_hypothesis": "Bloque croata superado sin respuesta",
+      "sample_n": 10
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "1x2_home_england",
+      "relation": "enabled",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Presion alta y calidad individual favorecen triunfo ingles en Wembley",
+      "counter_hypothesis": "Eficacia croata a la contra",
+      "sample_n": 14
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "1x2_draw",
+      "relation": "prevented",
+      "weight": 0.82,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Volumen ofensivo ingles rompe cerrojos",
+      "counter_hypothesis": "Empate tardio a balon parado",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "1x2_away_croatia",
+      "relation": "prevented",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Superioridad posicional inglesa frena victoria visitante",
+      "counter_hypothesis": "Sorpresa visitante con Matanovic",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "dc_x2_draw_croatia",
+      "relation": "prevented",
+      "weight": 0.85,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Inglaterra muy solida de local en UNL",
+      "counter_hypothesis": "Desajuste defensivo ingles",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "dnb_away_croatia",
+      "relation": "prevented",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Poco probable derrota inglesa sin empate",
+      "counter_hypothesis": "Contraataque croata letal",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "goals_over_2_5",
+      "relation": "enabled",
+      "weight": 0.84,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Inglaterra promedia 2.50 goles y ataca constantemente",
+      "counter_hypothesis": "Inexactitud en definicion",
+      "sample_n": 14
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "goals_over_3_5",
+      "relation": "enabled",
+      "weight": 0.7,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Potencia Kane-Gordon-Bellingham ante defensa que concede ocasiones",
+      "counter_hypothesis": "Bilic frena ritmo",
+      "sample_n": 10
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "ah_home_m1_5",
+      "relation": "enabled",
+      "weight": 0.82,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Inglaterra genera suficiente volumen para ganar por 2 goles",
+      "counter_hypothesis": "Croacia compite y pierde por 1",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "goals_under_2_5",
+      "relation": "contradicts",
+      "weight": 0.78,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Produccion esperada de goles choca con Under 2.5",
+      "counter_hypothesis": "Partido trabado",
+      "sample_n": 10
+    },
+    {
+      "source": "N_TACTIC_ENG_MAKESHIFT_CB_CONCESSIONS",
+      "target": "btts_yes",
+      "relation": "enabled",
+      "weight": 0.78,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Desajustes de Burn-Quansah y centros hacia Matanovic permiten gol croata",
+      "counter_hypothesis": "Pickford ataja todos los remates",
+      "sample_n": 8
+    },
+    {
+      "source": "N_TACTIC_CROACIA_4231_ACTIVE_WING_ATTACK",
+      "target": "btts_yes",
+      "relation": "enabled",
+      "weight": 0.75,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Llegadas por bandas de Baturina y Vlasic generan ocasiones de gol",
+      "counter_hypothesis": "Falta de punteria croata",
+      "sample_n": 8
+    },
+    {
+      "source": "N_TACTIC_INGLATERRA_WIDE_FUNNEL_CORNERS",
+      "target": "corners_over_7_5",
+      "relation": "caused",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Embudo exterior ingles genera 5-6 corners propios forzando despejes",
+      "counter_hypothesis": "Defensa croata rechaza hacia adentro",
+      "sample_n": 14
+    },
+    {
+      "source": "N_TACTIC_INGLATERRA_WIDE_FUNNEL_CORNERS",
+      "target": "corners_home_over_4_5",
+      "relation": "caused",
+      "weight": 0.9,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Centros reiterados de Hall y Gordon forzados a linea de fondo",
+      "counter_hypothesis": "Bloqueos interceptados antes",
+      "sample_n": 14
+    },
+    {
+      "source": "N_TACTIC_INGLATERRA_WIDE_FUNNEL_CORNERS",
+      "target": "corners_home_over_5_5",
+      "relation": "caused",
+      "weight": 0.82,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Volumen de centros ingles produce corners acumulados",
+      "counter_hypothesis": "Menos centros con ventaja amplia",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_CROACIA_TRAILING_CORNER_PUSH",
+      "target": "corners_away_over_1_5",
+      "relation": "caused",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Croacia en desventaja empuja por bandas y fuerza tiros de esquina",
+      "counter_hypothesis": "Contencion de laterales ingleses",
+      "sample_n": 10
+    },
+    {
+      "source": "N_TACTIC_CROACIA_TRAILING_CORNER_PUSH",
+      "target": "corners_away_over_2_5",
+      "relation": "caused",
+      "weight": 0.84,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Centros cruzados hacia Matanovic desviados por Burn y Quansah a corner",
+      "counter_hypothesis": "Despejes hacia mediocampo",
+      "sample_n": 10
+    },
+    {
+      "source": "N_TACTIC_CROACIA_TRAILING_CORNER_PUSH",
+      "target": "corners_away_over_3_5",
+      "relation": "enabled",
+      "weight": 0.78,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Reaccion croata sostenida en 2T genera volumen de corners visitantes",
+      "counter_hypothesis": "Inglaterra enfria el balon",
+      "sample_n": 8
+    },
+    {
+      "source": "N_TACTIC_CROACIA_TRAILING_CORNER_PUSH",
+      "target": "corners_over_8_5",
+      "relation": "enabled",
+      "weight": 0.8,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Suma combinada de corners ingleses y croatas supera linea media",
+      "counter_hypothesis": "Partido lento sin llegadas",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_CROACIA_TRAILING_CORNER_PUSH",
+      "target": "corners_over_9_5",
+      "relation": "enabled",
+      "weight": 0.75,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Doble empuje ofensivo por bandas genera mas de 9 corners",
+      "counter_hypothesis": "Despejes limpios",
+      "sample_n": 10
+    },
+    {
+      "source": "N_TACTIC_CROACIA_4231_ACTIVE_WING_ATTACK",
+      "target": "corners_away_over_1_5",
+      "relation": "caused",
+      "weight": 0.82,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Ataque con extremos Vlasic y Baturina busca desbordes y corners",
+      "counter_hypothesis": "Cobertura de pivotes ingleses",
+      "sample_n": 8
+    },
+    {
+      "source": "N_TACTIC_CROACIA_TRAILING_CORNER_PUSH",
+      "target": "corners_away_under_2_5",
+      "relation": "prevented",
+      "weight": 0.75,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Empuje trailing croata hace improbable quedarse bajo 3 corners",
+      "counter_hypothesis": "Croacia no sale de su campo",
+      "sample_n": 8
+    },
+    {
+      "source": "N_TACTIC_ENG_MAKESHIFT_CB_CONCESSIONS",
+      "target": "saves_home_pickford_over_0_5",
+      "relation": "caused",
+      "weight": 0.85,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Desajustes posicionales de Burn-Quansah conceden SOT directos que activan atajadas de Pickford",
+      "counter_hypothesis": "Tiros desviados fuera de porteria",
+      "sample_n": 10
+    },
+    {
+      "source": "N_PLAYER_PICKFORD_SAVES",
+      "target": "saves_home_pickford_over_0_5",
+      "relation": "enabled",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Pickford promedia 72% de atajadas y asegura responder ante tiros rivales",
+      "counter_hypothesis": "Sin disparos a puerta recibidos",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_CROACIA_4231_ACTIVE_WING_ATTACK",
+      "target": "saves_home_pickford_over_0_5",
+      "relation": "enabled",
+      "weight": 0.8,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Llegadas al area croatas de Matanovic, Baturina y Sucic terminan en tiros entre los 3 palos",
+      "counter_hypothesis": "Bloqueos interceptan todo",
+      "sample_n": 10
+    },
+    {
+      "source": "N_COACH_BILIC_CRO",
+      "target": "cards_over_1_5",
+      "relation": "enabled",
+      "weight": 0.8,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Disputa fisica en mediocampo de Misic y Kovacic genera faltas tacticas",
+      "counter_hypothesis": "Arbitro no sanciona",
+      "sample_n": 10
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "cards_over_1_5",
+      "relation": "enabled",
+      "weight": 0.72,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Presion alta inglesa fuerza faltas croatas para frenar transiciones",
+      "counter_hypothesis": "Partido muy limpio",
+      "sample_n": 10
+    },
+    {
+      "source": "CONTEXT_REFEREE_MORTEN_KROGH",
+      "target": "cards_over_3_5",
+      "relation": "prevented",
+      "weight": 0.78,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Morten Krogh tiene perfil permisivo (3.60 amarillas/p, -22% ratio)",
+      "counter_hypothesis": "Confrontacion masiva",
+      "sample_n": 12
+    },
+    {
+      "source": "CONTEXT_REFEREE_MORTEN_KROGH",
+      "target": "cards_over_4_5",
+      "relation": "prevented",
+      "weight": 0.86,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Krogh no suele superar 4 tarjetas en Nations League",
+      "counter_hypothesis": "Partido violento imprevisto",
+      "sample_n": 12
+    },
+    {
+      "source": "N_PLAYER_KANE",
+      "target": "shots_kane_over_1_5",
+      "relation": "caused",
+      "weight": 0.94,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Kane lidera el ataque ingles con 3.50 tiros/90 en UNL",
+      "counter_hypothesis": "Sustitucion temprana",
+      "sample_n": 16
+    },
+    {
+      "source": "N_PLAYER_KANE",
+      "target": "shots_kane_over_3_5",
+      "relation": "caused",
+      "weight": 0.8,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Kane remata penal, faltas y jugadas abiertas",
+      "counter_hypothesis": "Bajo volumen de ocasiones",
+      "sample_n": 14
+    },
+    {
+      "source": "N_PLAYER_KANE",
+      "target": "sot_kane_over_1_5",
+      "relation": "caused",
+      "weight": 0.85,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Kane promedia 54% de tiros al arco",
+      "counter_hypothesis": "Bloqueos defensivos croatas",
+      "sample_n": 14
+    },
+    {
+      "source": "N_PLAYER_KANE",
+      "target": "sot_kane_over_2_5",
+      "relation": "enabled",
+      "weight": 0.62,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Kane tiene alta precision si llega con ventaja",
+      "counter_hypothesis": "Marcaje ferreo de Gvardiol",
+      "sample_n": 12
+    },
+    {
+      "source": "N_PLAYER_BELLINGHAM",
+      "target": "shots_bellingham_over_0_5",
+      "relation": "caused",
+      "weight": 0.94,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Bellingham pisa el area constantemente promediando 2.80 tiros/90",
+      "counter_hypothesis": "Rol mas defensivo",
+      "sample_n": 14
+    },
+    {
+      "source": "N_PLAYER_BELLINGHAM",
+      "target": "shots_bellingham_over_2_5",
+      "relation": "caused",
+      "weight": 0.82,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Llegadas al remate desde segunda linea ante pivotes croatas",
+      "counter_hypothesis": "Pocas ocasiones",
+      "sample_n": 12
+    },
+    {
+      "source": "N_PLAYER_BELLINGHAM",
+      "target": "shots_bellingham_over_3_5",
+      "relation": "enabled",
+      "weight": 0.65,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Bellingham con libertad total en el mediapunta",
+      "counter_hypothesis": "Repliegue croata",
+      "sample_n": 10
+    },
+    {
+      "source": "N_PLAYER_BELLINGHAM",
+      "target": "sot_bellingham_over_0_5",
+      "relation": "caused",
+      "weight": 0.9,
+      "epistemic_tag": "EXTRACTED",
+      "why": "52% de tiros de Bellingham van al marco",
+      "counter_hypothesis": "Desvios fuera",
+      "sample_n": 14
+    },
+    {
+      "source": "N_PLAYER_BELLINGHAM",
+      "target": "sot_bellingham_over_1_5",
+      "relation": "enabled",
+      "weight": 0.66,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Bellingham fuerza paradas de Livakovic",
+      "counter_hypothesis": "Filtro de centrales",
+      "sample_n": 12
+    },
+    {
+      "source": "N_PLAYER_GORDON",
+      "target": "shots_gordon_over_2_5",
+      "relation": "caused",
+      "weight": 0.86,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Gordon ataca por izquierda en 1v1 contra Smolcic con 4.13 tiros UNL",
+      "counter_hypothesis": "Smolcic frena desbordes",
+      "sample_n": 12
+    },
+    {
+      "source": "N_PLAYER_GORDON",
+      "target": "shots_gordon_over_3_5",
+      "relation": "enabled",
+      "weight": 0.68,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Gordon remata o asiste con alta frecuencia",
+      "counter_hypothesis": "Cambio en 2T",
+      "sample_n": 10
+    },
+    {
+      "source": "N_PLAYER_GORDON",
+      "target": "sot_gordon_over_0_5",
+      "relation": "caused",
+      "weight": 0.9,
+      "epistemic_tag": "EXTRACTED",
+      "why": "55% SOT de Gordon en incursiones diagonales",
+      "counter_hypothesis": "Tiros bloqueados",
+      "sample_n": 12
+    },
+    {
+      "source": "N_PLAYER_GORDON",
+      "target": "sot_gordon_over_1_5",
+      "relation": "enabled",
+      "weight": 0.72,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Gordon busca el segundo palo con disparos cruzados",
+      "counter_hypothesis": "Tiros desviados",
+      "sample_n": 10
+    },
+    {
+      "source": "N_PLAYER_ROGERS",
+      "target": "shots_rogers_over_0_5",
+      "relation": "caused",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Rogers ensancha el campo por derecha con 2.21 tiros/90",
+      "counter_hypothesis": "Juego volcado a la izquierda",
+      "sample_n": 12
+    },
+    {
+      "source": "N_PLAYER_ROGERS",
+      "target": "sot_rogers_over_0_5",
+      "relation": "enabled",
+      "weight": 0.58,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Rogers aporta desborde aunque su precision SOT es moderada (25%)",
+      "counter_hypothesis": "Disparos cruzados fuera",
+      "sample_n": 10
+    },
+    {
+      "source": "N_PLAYER_RICE",
+      "target": "shots_rice_over_0_5",
+      "relation": "caused",
+      "weight": 0.8,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Rice dispara en rebotes y balones sueltos",
+      "counter_hypothesis": "Atento a vigilancias defensivas",
+      "sample_n": 10
+    },
+    {
+      "source": "N_PLAYER_MATANOVIC",
+      "target": "shots_matanovic_over_1_5",
+      "relation": "caused",
+      "weight": 0.84,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Matanovic referencia aerea con 28% de cuota croata remata centros",
+      "counter_hypothesis": "Burn gana los duelos aereos",
+      "sample_n": 10
+    },
+    {
+      "source": "N_PLAYER_MATANOVIC",
+      "target": "shots_away_over_7_5",
+      "relation": "enabled",
+      "weight": 0.78,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Juego sobre Matanovic genera segundas jugadas y tiros croatas",
+      "counter_hypothesis": "Presion inglesa recupera rapido",
+      "sample_n": 10
+    },
+    {
+      "source": "N_PLAYER_BATURINA",
+      "target": "shots_baturina_over_0_5",
+      "relation": "caused",
+      "weight": 0.76,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Baturina busca perfil para disparar desde borde de area",
+      "counter_hypothesis": "Cierre de Anderson y Rice",
+      "sample_n": 10
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "cat_01",
+      "relation": "caused",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Triangulos exteriores y presion alimentan victoria local 1X2",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "cat_02",
+      "relation": "caused",
+      "weight": 0.85,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Dominio ingles respalda doble oportunidad local",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "cat_03",
+      "relation": "caused",
+      "weight": 0.85,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Presion posicional protege DNB local",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_MAKESHIFT_CB_CONCESSIONS",
+      "target": "cat_04",
+      "relation": "caused",
+      "weight": 0.82,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Desajustes defensivos de Burn-Quansah y ataque ingles sostienen BTTS",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "cat_05",
+      "relation": "caused",
+      "weight": 0.86,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Produccion esperada inglesa y respuesta croata respaldan linea de goles",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "cat_06",
+      "relation": "caused",
+      "weight": 0.82,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Generacion sostenida en Wembley alimenta lineas de handicap",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_INGLATERRA_WIDE_FUNNEL_CORNERS",
+      "target": "cat_07",
+      "relation": "caused",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Embudo exterior y centros al area empujan corners totales",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_CROACIA_TRAILING_CORNER_PUSH",
+      "target": "cat_08",
+      "relation": "caused",
+      "weight": 0.86,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Dinamica de trailing croata y subida de laterales empuja corners por equipo",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "CONTEXT_REFEREE_MORTEN_KROGH",
+      "target": "cat_09",
+      "relation": "caused",
+      "weight": 0.85,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Arbitraje de Morten Krogh calibra el total de tarjetas",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "CONTEXT_REFEREE_MORTEN_KROGH",
+      "target": "cat_10",
+      "relation": "caused",
+      "weight": 0.8,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Perfil del colegiado y duelos de mediocampo calibran tarjetas por equipo",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "cat_11",
+      "relation": "caused",
+      "weight": 0.9,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Presion alta y field tilt de 0.66 disparan remates locales",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_CROACIA_4231_ACTIVE_WING_ATTACK",
+      "target": "cat_12",
+      "relation": "caused",
+      "weight": 0.82,
+      "epistemic_tag": "EXTRACTED",
+      "why": "4-2-3-1 ofensivo de Bilic sostiene remates visitantes",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "cat_13",
+      "relation": "caused",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Ritmo alto de juego eleva remates totales combinados",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "cat_14",
+      "relation": "caused",
+      "weight": 0.85,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Volumen constante genera soporte para remates alternativos locales",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_CROACIA_4231_ACTIVE_WING_ATTACK",
+      "target": "cat_15",
+      "relation": "caused",
+      "weight": 0.8,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Transiciones verticales respaldan remates alternativos visitantes",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "cat_16",
+      "relation": "caused",
+      "weight": 0.85,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Disputa abierta alimenta remates alternativos totales",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_PLAYER_KANE",
+      "target": "cat_17",
+      "relation": "caused",
+      "weight": 0.92,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Titulares Kane, Gordon y Bellingham sustentan remates de jugador",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "cat_18",
+      "relation": "caused",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Llegadas claras al arco elevan tiros a puerta locales",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_MAKESHIFT_CB_CONCESSIONS",
+      "target": "cat_19",
+      "relation": "caused",
+      "weight": 0.84,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Zaga inedita concede tiros a puerta directos a Croacia",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "cat_20",
+      "relation": "caused",
+      "weight": 0.86,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Tiros a puerta combinados derivados de llegadas de ambos lados",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "cat_21",
+      "relation": "caused",
+      "weight": 0.82,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Alternativas de tiros al arco local sostenidas por precision ofensiva",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_MAKESHIFT_CB_CONCESSIONS",
+      "target": "cat_22",
+      "relation": "caused",
+      "weight": 0.8,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Alternativas de tiros al arco visitante impulsadas por huecos en la zaga",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "cat_23",
+      "relation": "caused",
+      "weight": 0.84,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Alternativas de tiros a puerta totales sostenidas por ritmo ofensivo",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_PLAYER_KANE",
+      "target": "cat_24",
+      "relation": "caused",
+      "weight": 0.9,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Precision de Kane y Bellingham respalda tiros a puerta de jugador",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_PLAYER_PICKFORD_SAVES",
+      "target": "cat_25",
+      "relation": "caused",
+      "weight": 0.92,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Pickford titular y concesiones de la zaga inglesa sustentan atajadas de arquero",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "CONTEXT_REFEREE_MORTEN_KROGH",
+      "target": "cat_26",
+      "relation": "caused",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Arbitro Morten Krogh (25.2 faltas/p) sostiene faltas totales",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "cat_27",
+      "relation": "caused",
+      "weight": 0.86,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Presion alta y recuperacion tras perdida inglesas provocan faltas locales",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_CROACIA_4231_ACTIVE_WING_ATTACK",
+      "target": "cat_28",
+      "relation": "caused",
+      "weight": 0.86,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Frenar transiciones y repliegue croata generan faltas visitantes",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_CROACIA_4231_ACTIVE_WING_ATTACK",
+      "target": "cat_29",
+      "relation": "caused",
+      "weight": 0.82,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Tiros desviados croatas acoplados generan saques de meta locales",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "cat_30",
+      "relation": "caused",
+      "weight": 0.86,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Alto volumen de disparos ingleses acoplados genera saques de meta visitantes",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "cat_31",
+      "relation": "caused",
+      "weight": 0.85,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Ritmo de llegadas cruzadas sostiene saques de meta totales",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_INGLATERRA_WIDE_FUNNEL_CORNERS",
+      "target": "cat_32",
+      "relation": "caused",
+      "weight": 0.84,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Juego volcado a bandas Hall-Gordon fuerza saques de banda locales",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_CROACIA_4231_ACTIVE_WING_ATTACK",
+      "target": "cat_33",
+      "relation": "caused",
+      "weight": 0.82,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Ataque vertical por bandas croata alimenta saques de banda visitantes",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_INGLATERRA_WIDE_FUNNEL_CORNERS",
+      "target": "cat_34",
+      "relation": "caused",
+      "weight": 0.85,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Friccion en bandas por esquema de extremos eleva saques de banda totales",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "cat_35",
+      "relation": "caused",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "why": "PPDA 7.8 y contrapresion de Rice y Anderson impulsan entradas locales",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_CROACIA_4231_ACTIVE_WING_ATTACK",
+      "target": "cat_36",
+      "relation": "caused",
+      "weight": 0.86,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Defensa en transicion de Stanisic y Misic impulsa entradas visitantes",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "cat_37",
+      "relation": "caused",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Duelos en mediocampo y bandas impulsan entradas totales",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_COACH_TUCHEL_ENG",
+      "target": "cat_38",
+      "relation": "caused",
+      "weight": 0.92,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Modelo de circulacion y posesion de Tuchel sostiene pases locales (>600)",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_COACH_BILIC_CRO",
+      "target": "cat_39",
+      "relation": "caused",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Pivote Kovacic-Misic y salida limpia sostienen pases visitantes (>400)",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_COACH_TUCHEL_ENG",
+      "target": "cat_40",
+      "relation": "caused",
+      "weight": 0.9,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Volumen global de posesion y circulacion sostiene pases totales",
+      "counter_hypothesis": "Desviacion tactica imprevista",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "fam_goals_result",
+      "relation": "caused",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Estructura ofensiva inglesa respalda mercado 1X2",
+      "counter_hypothesis": "Bajo ritmo posicional",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_MAKESHIFT_CB_CONCESSIONS",
+      "target": "fam_goals_btts",
+      "relation": "caused",
+      "weight": 0.82,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Zaga inedita y pegada inglesa respaldan BTTS",
+      "counter_hypothesis": "Bajo ritmo posicional",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "fam_goals_total",
+      "relation": "caused",
+      "weight": 0.86,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Volumen combinado de llegadas respalda goles totales",
+      "counter_hypothesis": "Bajo ritmo posicional",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "fam_goals_handicap",
+      "relation": "caused",
+      "weight": 0.84,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Diferencial de calidad apoya lineas de handicap",
+      "counter_hypothesis": "Bajo ritmo posicional",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_INGLATERRA_WIDE_FUNNEL_CORNERS",
+      "target": "fam_corners",
+      "relation": "caused",
+      "weight": 0.9,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Juego de extremos ingles y trailing croata empujan corners",
+      "counter_hypothesis": "Bajo ritmo posicional",
+      "sample_n": 12
+    },
+    {
+      "source": "CONTEXT_REFEREE_MORTEN_KROGH",
+      "target": "fam_cards",
+      "relation": "caused",
+      "weight": 0.85,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Arbitro Krogh y friccion en mediocampo respaldan tarjetas",
+      "counter_hypothesis": "Bajo ritmo posicional",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "fam_shots",
+      "relation": "caused",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Ritmo posicional alto sostiene remates de equipo",
+      "counter_hypothesis": "Bajo ritmo posicional",
+      "sample_n": 12
+    },
+    {
+      "source": "N_PLAYER_KANE",
+      "target": "fam_shots_player",
+      "relation": "caused",
+      "weight": 0.9,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Titulares Kane, Bellingham y Gordon sostienen remates de jugador",
+      "counter_hypothesis": "Bajo ritmo posicional",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "fam_sot",
+      "relation": "caused",
+      "weight": 0.86,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Efectividad en transiciones apoya tiros a puerta",
+      "counter_hypothesis": "Bajo ritmo posicional",
+      "sample_n": 12
+    },
+    {
+      "source": "N_PLAYER_KANE",
+      "target": "fam_sot_player",
+      "relation": "caused",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Punteria individual de atacantes sostiene tiros al arco",
+      "counter_hypothesis": "Bajo ritmo posicional",
+      "sample_n": 12
+    },
+    {
+      "source": "N_PLAYER_PICKFORD_SAVES",
+      "target": "fam_saves",
+      "relation": "caused",
+      "weight": 0.92,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Pickford titular y concesiones defensivas inglesas respaldan atajadas",
+      "counter_hypothesis": "Bajo ritmo posicional",
+      "sample_n": 12
+    },
+    {
+      "source": "CONTEXT_REFEREE_MORTEN_KROGH",
+      "target": "fam_fouls",
+      "relation": "caused",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Criterio de arbitraje y disputas sostienen faltas",
+      "counter_hypothesis": "Bajo ritmo posicional",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "fam_goal_kicks",
+      "relation": "caused",
+      "weight": 0.85,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Tiros desviados acoplados sostienen saques de meta",
+      "counter_hypothesis": "Bajo ritmo posicional",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_INGLATERRA_WIDE_FUNNEL_CORNERS",
+      "target": "fam_throw_ins",
+      "relation": "caused",
+      "weight": 0.86,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Juego de bandas y rechazos sostienen saques de banda",
+      "counter_hypothesis": "Bajo ritmo posicional",
+      "sample_n": 12
+    },
+    {
+      "source": "N_TACTIC_ENG_HIGH_PRESS_WIDE_TRIANGLES",
+      "target": "fam_tackles",
+      "relation": "caused",
+      "weight": 0.88,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Presion hombre a hombre y recuperacion sostienen entradas",
+      "counter_hypothesis": "Bajo ritmo posicional",
+      "sample_n": 12
+    },
+    {
+      "source": "N_COACH_TUCHEL_ENG",
+      "target": "fam_passes",
+      "relation": "caused",
+      "weight": 0.92,
+      "epistemic_tag": "EXTRACTED",
+      "why": "Estilo de posesion dominante sostiene pases de partido",
+      "counter_hypothesis": "Bajo ritmo posicional",
+      "sample_n": 12
+    }
+  ],
+  "offers": [
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "01",
+      "selection_key": "1x2_home_england",
+      "market_title": "1X2 England [Betano]",
+      "direction": "1",
+      "line": 0.0,
+      "target": "match",
+      "odds_decimal": 1.27,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.86,
+      "stress_test_survival": 0.82
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "01",
+      "selection_key": "1x2_draw",
+      "market_title": "1X2 Draw [Betano]",
+      "direction": "x",
+      "line": 0.0,
+      "target": "match",
+      "odds_decimal": 6.0,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.42,
+      "stress_test_survival": 0.35
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "01",
+      "selection_key": "1x2_away_croatia",
+      "market_title": "1X2 Croatia [Betano]",
+      "direction": "2",
+      "line": 0.0,
+      "target": "match",
+      "odds_decimal": 10.3,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.25,
+      "stress_test_survival": 0.2
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "02",
+      "selection_key": "dc_x2_draw_croatia",
+      "market_title": "Double Chance Draw or Croatia [Betfred]",
+      "direction": "x2",
+      "line": 0.0,
+      "target": "match",
+      "odds_decimal": 3.5,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.4,
+      "stress_test_survival": 0.32
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "03",
+      "selection_key": "dnb_away_croatia",
+      "market_title": "Draw No Bet Croatia [Betfred]",
+      "direction": "2",
+      "line": 0.0,
+      "target": "match",
+      "odds_decimal": 8.0,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.28,
+      "stress_test_survival": 0.22
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "04",
+      "selection_key": "btts_yes",
+      "market_title": "BTTS Yes [Betano]",
+      "direction": "yes",
+      "line": 0.0,
+      "target": "match",
+      "odds_decimal": 1.95,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.55,
+      "stress_test_survival": 0.52
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "04",
+      "selection_key": "btts_no",
+      "market_title": "BTTS No [Betfred]",
+      "direction": "no",
+      "line": 0.0,
+      "target": "match",
+      "odds_decimal": 1.8,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.66,
+      "stress_test_survival": 0.62
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "05",
+      "selection_key": "goals_over_2_5",
+      "market_title": "Total Goals Over 2.5 [Betano/Legalbet]",
+      "direction": "over",
+      "line": 2.5,
+      "target": "match",
+      "odds_decimal": 1.47,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.74,
+      "stress_test_survival": 0.7
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "05",
+      "selection_key": "goals_over_3_5",
+      "market_title": "Total Goals Over 3.5 [Legalbet]",
+      "direction": "over",
+      "line": 3.5,
+      "target": "match",
+      "odds_decimal": 2.19,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.54,
+      "stress_test_survival": 0.48
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "05",
+      "selection_key": "goals_over_4_5",
+      "market_title": "Total Goals Over 4.5 [Betfred]",
+      "direction": "over",
+      "line": 4.5,
+      "target": "match",
+      "odds_decimal": 3.75,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.38,
+      "stress_test_survival": 0.3
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "05",
+      "selection_key": "goals_under_2_5",
+      "market_title": "Total Goals Under 2.5 [Legalbet]",
+      "direction": "under",
+      "line": 2.5,
+      "target": "match",
+      "odds_decimal": 2.51,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.45,
+      "stress_test_survival": 0.4
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "05",
+      "selection_key": "goals_under_3_5",
+      "market_title": "Total Goals Under 3.5 [Legalbet]",
+      "direction": "under",
+      "line": 3.5,
+      "target": "match",
+      "odds_decimal": 1.62,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.68,
+      "stress_test_survival": 0.64
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "05",
+      "selection_key": "goals_under_4_5",
+      "market_title": "Total Goals Under 4.5 [Betfred]",
+      "direction": "under",
+      "line": 4.5,
+      "target": "match",
+      "odds_decimal": 1.25,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.8,
+      "stress_test_survival": 0.78
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "06",
+      "selection_key": "ah_home_m1_5",
+      "market_title": "Asian Handicap England -1.5 [Cloudbet]",
+      "direction": "handicap",
+      "line": -1.5,
+      "target": "home",
+      "odds_decimal": 1.66,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.76,
+      "stress_test_survival": 0.72
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "06",
+      "selection_key": "ah_home_m1_75",
+      "market_title": "Asian Handicap England -1.75 [Cloudbet]",
+      "direction": "handicap",
+      "line": -1.75,
+      "target": "home",
+      "odds_decimal": 1.84,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.68,
+      "stress_test_survival": 0.64
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "06",
+      "selection_key": "ah_home_m2_0",
+      "market_title": "Asian Handicap England -2.0 [Cloudbet]",
+      "direction": "handicap",
+      "line": -2.0,
+      "target": "home",
+      "odds_decimal": 2.11,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.58,
+      "stress_test_survival": 0.54
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "06",
+      "selection_key": "ah_home_m2_5",
+      "market_title": "Asian Handicap England -2.5 [Cloudbet]",
+      "direction": "handicap",
+      "line": -2.5,
+      "target": "home",
+      "odds_decimal": 2.65,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.48,
+      "stress_test_survival": 0.44
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "06",
+      "selection_key": "ah_away_p1_5",
+      "market_title": "Asian Handicap Croatia +1.5 [Cloudbet]",
+      "direction": "handicap",
+      "line": 1.5,
+      "target": "away",
+      "odds_decimal": 2.18,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.5,
+      "stress_test_survival": 0.46
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "06",
+      "selection_key": "ah_away_p1_75",
+      "market_title": "Asian Handicap Croatia +1.75 [Cloudbet]",
+      "direction": "handicap",
+      "line": 1.75,
+      "target": "away",
+      "odds_decimal": 1.96,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.56,
+      "stress_test_survival": 0.52
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "06",
+      "selection_key": "ah_away_p2_0",
+      "market_title": "Asian Handicap Croatia +2.0 [Cloudbet]",
+      "direction": "handicap",
+      "line": 2.0,
+      "target": "away",
+      "odds_decimal": 1.7,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.64,
+      "stress_test_survival": 0.6
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "06",
+      "selection_key": "ah_away_p2_5",
+      "market_title": "Asian Handicap Croatia +2.5 [Cloudbet]",
+      "direction": "handicap",
+      "line": 2.5,
+      "target": "away",
+      "odds_decimal": 1.43,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.74,
+      "stress_test_survival": 0.7
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "07",
+      "selection_key": "corners_over_7_5",
+      "market_title": "Total Corners Over 7.5 [Betano]",
+      "direction": "over",
+      "line": 7.5,
+      "target": "match",
+      "odds_decimal": 1.29,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.82,
+      "stress_test_survival": 0.76
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "07",
+      "selection_key": "corners_over_8_5",
+      "market_title": "Total Corners Over 8.5 [Betfred]",
+      "direction": "over",
+      "line": 8.5,
+      "target": "match",
+      "odds_decimal": 1.53,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.74,
+      "stress_test_survival": 0.68
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "07",
+      "selection_key": "corners_over_9_5",
+      "market_title": "Total Corners Over 9.5 [Betfred]",
+      "direction": "over",
+      "line": 9.5,
+      "target": "match",
+      "odds_decimal": 1.83,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.62,
+      "stress_test_survival": 0.56
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "07",
+      "selection_key": "corners_over_10_5",
+      "market_title": "Total Corners Over 10.5 [Betfred]",
+      "direction": "over",
+      "line": 10.5,
+      "target": "match",
+      "odds_decimal": 2.5,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.5,
+      "stress_test_survival": 0.45
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "07",
+      "selection_key": "corners_under_8_5",
+      "market_title": "Total Corners Under 8.5 [Betfred]",
+      "direction": "under",
+      "line": 8.5,
+      "target": "match",
+      "odds_decimal": 2.38,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.54,
+      "stress_test_survival": 0.5
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "07",
+      "selection_key": "corners_under_9_5",
+      "market_title": "Total Corners Under 9.5 [Betfred]",
+      "direction": "under",
+      "line": 9.5,
+      "target": "match",
+      "odds_decimal": 1.83,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.64,
+      "stress_test_survival": 0.6
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "07",
+      "selection_key": "corners_under_10_5",
+      "market_title": "Total Corners Under 10.5 [Betfred]",
+      "direction": "under",
+      "line": 10.5,
+      "target": "match",
+      "odds_decimal": 1.5,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.74,
+      "stress_test_survival": 0.72
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "07",
+      "selection_key": "corners_under_11_5",
+      "market_title": "Total Corners Under 11.5 [Betano]",
+      "direction": "under",
+      "line": 11.5,
+      "target": "match",
+      "odds_decimal": 1.3,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.82,
+      "stress_test_survival": 0.8
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "07",
+      "selection_key": "corners_under_12_5",
+      "market_title": "Total Corners Under 12.5 [Betano]",
+      "direction": "under",
+      "line": 12.5,
+      "target": "match",
+      "odds_decimal": 1.18,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.86,
+      "stress_test_survival": 0.84
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "08",
+      "selection_key": "corners_home_over_4_5",
+      "market_title": "England Corners Over 4.5 [Betano]",
+      "direction": "over",
+      "line": 4.5,
+      "target": "home",
+      "odds_decimal": 1.22,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.86,
+      "stress_test_survival": 0.8
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "08",
+      "selection_key": "corners_home_over_5_5",
+      "market_title": "England Corners Over 5.5 [LiveScoreBet]",
+      "direction": "over",
+      "line": 5.5,
+      "target": "home",
+      "odds_decimal": 1.48,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.78,
+      "stress_test_survival": 0.7
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "08",
+      "selection_key": "corners_home_under_8_5",
+      "market_title": "England Corners Under 8.5 [Betano]",
+      "direction": "under",
+      "line": 8.5,
+      "target": "home",
+      "odds_decimal": 1.22,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.78,
+      "stress_test_survival": 0.76
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "08",
+      "selection_key": "corners_away_over_1_5",
+      "market_title": "Croatia Corners Over 1.5 [Betano]",
+      "direction": "over",
+      "line": 1.5,
+      "target": "away",
+      "odds_decimal": 1.22,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.7,
+      "stress_test_survival": 0.66
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "08",
+      "selection_key": "corners_away_under_3_5",
+      "market_title": "Croatia Corners Under 3.5 [Betano]",
+      "direction": "under",
+      "line": 3.5,
+      "target": "away",
+      "odds_decimal": 1.55,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.78,
+      "stress_test_survival": 0.74
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "08",
+      "selection_key": "corners_away_under_4_5",
+      "market_title": "Croatia Corners Under 4.5 [Betano]",
+      "direction": "under",
+      "line": 4.5,
+      "target": "away",
+      "odds_decimal": 1.23,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.86,
+      "stress_test_survival": 0.82
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "09",
+      "selection_key": "cards_over_1_5",
+      "market_title": "Total Cards Over 1.5 [Betano]",
+      "direction": "over",
+      "line": 1.5,
+      "target": "match",
+      "odds_decimal": 1.19,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.78,
+      "stress_test_survival": 0.76
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "09",
+      "selection_key": "cards_over_2_5",
+      "market_title": "Total Cards Over 2.5 [Betfred]",
+      "direction": "over",
+      "line": 2.5,
+      "target": "match",
+      "odds_decimal": 1.57,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.64,
+      "stress_test_survival": 0.6
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "09",
+      "selection_key": "cards_over_3_5",
+      "market_title": "Total Cards Over 3.5 [Betfred]",
+      "direction": "over",
+      "line": 3.5,
+      "target": "match",
+      "odds_decimal": 2.38,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.45,
+      "stress_test_survival": 0.42
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "09",
+      "selection_key": "cards_over_4_5",
+      "market_title": "Total Cards Over 4.5 [Betfred]",
+      "direction": "over",
+      "line": 4.5,
+      "target": "match",
+      "odds_decimal": 3.75,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.32,
+      "stress_test_survival": 0.28
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "11",
+      "selection_key": "shots_home_under_18_5",
+      "market_title": "England Total Shots Under 18.5 [bet365]",
+      "direction": "under",
+      "line": 18.5,
+      "target": "home",
+      "odds_decimal": 1.72,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.72,
+      "stress_test_survival": 0.66
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "12",
+      "selection_key": "shots_away_over_7_5",
+      "market_title": "Croatia Total Shots Over 7.5 [bet365/OddAlerts]",
+      "direction": "over",
+      "line": 7.5,
+      "target": "away",
+      "odds_decimal": 1.58,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.72,
+      "stress_test_survival": 0.66
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "17",
+      "selection_key": "shots_kane_over_1_5",
+      "market_title": "Harry Kane Shots Over 1.5 [Statz]",
+      "direction": "over",
+      "line": 1.5,
+      "target": "Harry Kane",
+      "player_name": "Harry Kane",
+      "dnp_rule_verified": true,
+      "odds_decimal": 1.05,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.92,
+      "stress_test_survival": 0.88
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "17",
+      "selection_key": "shots_kane_over_3_5",
+      "market_title": "Harry Kane Shots Over 3.5 [Betfred]",
+      "direction": "over",
+      "line": 3.5,
+      "target": "Harry Kane",
+      "player_name": "Harry Kane",
+      "dnp_rule_verified": true,
+      "odds_decimal": 1.44,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.78,
+      "stress_test_survival": 0.7
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "17",
+      "selection_key": "shots_bellingham_over_0_5",
+      "market_title": "Jude Bellingham Shots Over 0.5 [Statz]",
+      "direction": "over",
+      "line": 0.5,
+      "target": "Jude Bellingham",
+      "player_name": "Jude Bellingham",
+      "dnp_rule_verified": true,
+      "odds_decimal": 1.03,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.92,
+      "stress_test_survival": 0.88
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "17",
+      "selection_key": "shots_bellingham_over_2_5",
+      "market_title": "Jude Bellingham Shots Over 2.5 [Betfred]",
+      "direction": "over",
+      "line": 2.5,
+      "target": "Jude Bellingham",
+      "player_name": "Jude Bellingham",
+      "dnp_rule_verified": true,
+      "odds_decimal": 1.4,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.8,
+      "stress_test_survival": 0.74
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "17",
+      "selection_key": "shots_bellingham_over_3_5",
+      "market_title": "Jude Bellingham Shots Over 3.5 [Betfred]",
+      "direction": "over",
+      "line": 3.5,
+      "target": "Jude Bellingham",
+      "player_name": "Jude Bellingham",
+      "dnp_rule_verified": true,
+      "odds_decimal": 1.95,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.62,
+      "stress_test_survival": 0.56
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "17",
+      "selection_key": "shots_gordon_over_2_5",
+      "market_title": "Anthony Gordon Shots Over 2.5 [Betfred]",
+      "direction": "over",
+      "line": 2.5,
+      "target": "Anthony Gordon",
+      "player_name": "Anthony Gordon",
+      "dnp_rule_verified": true,
+      "odds_decimal": 1.44,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.82,
+      "stress_test_survival": 0.74
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "17",
+      "selection_key": "shots_gordon_over_3_5",
+      "market_title": "Anthony Gordon Shots Over 3.5 [Betfred]",
+      "direction": "over",
+      "line": 3.5,
+      "target": "Anthony Gordon",
+      "player_name": "Anthony Gordon",
+      "dnp_rule_verified": true,
+      "odds_decimal": 2.05,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.66,
+      "stress_test_survival": 0.58
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "17",
+      "selection_key": "shots_rice_over_0_5",
+      "market_title": "Declan Rice Shots Over 0.5 [Statz]",
+      "direction": "over",
+      "line": 0.5,
+      "target": "Declan Rice",
+      "player_name": "Declan Rice",
+      "dnp_rule_verified": true,
+      "odds_decimal": 1.3,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.76,
+      "stress_test_survival": 0.72
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "17",
+      "selection_key": "shots_rogers_over_0_5",
+      "market_title": "Morgan Rogers Shots Over 0.5 [Statz]",
+      "direction": "over",
+      "line": 0.5,
+      "target": "Morgan Rogers",
+      "player_name": "Morgan Rogers",
+      "dnp_rule_verified": true,
+      "odds_decimal": 1.06,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.84,
+      "stress_test_survival": 0.8
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "17",
+      "selection_key": "shots_matanovic_over_1_5",
+      "market_title": "Igor Matanovic Shots Over 1.5 [bet365/SBR]",
+      "direction": "over",
+      "line": 1.5,
+      "target": "Igor Matanovic",
+      "player_name": "Igor Matanovic",
+      "dnp_rule_verified": true,
+      "odds_decimal": 1.67,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.78,
+      "stress_test_survival": 0.7
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "17",
+      "selection_key": "shots_baturina_over_0_5",
+      "market_title": "Martin Baturina Shots Over 0.5 [Statz]",
+      "direction": "over",
+      "line": 0.5,
+      "target": "Martin Baturina",
+      "player_name": "Martin Baturina",
+      "dnp_rule_verified": true,
+      "odds_decimal": 1.53,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.72,
+      "stress_test_survival": 0.66
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "24",
+      "selection_key": "sot_kane_over_1_5",
+      "market_title": "Harry Kane SOT Over 1.5 [Betfred]",
+      "direction": "over",
+      "line": 1.5,
+      "target": "Harry Kane",
+      "player_name": "Harry Kane",
+      "dnp_rule_verified": true,
+      "odds_decimal": 1.44,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.8,
+      "stress_test_survival": 0.74
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "24",
+      "selection_key": "sot_kane_over_2_5",
+      "market_title": "Harry Kane SOT Over 2.5 [Betfred]",
+      "direction": "over",
+      "line": 2.5,
+      "target": "Harry Kane",
+      "player_name": "Harry Kane",
+      "dnp_rule_verified": true,
+      "odds_decimal": 2.4,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.58,
+      "stress_test_survival": 0.52
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "24",
+      "selection_key": "sot_kane_over_3_5",
+      "market_title": "Harry Kane SOT Over 3.5 [Betfred]",
+      "direction": "over",
+      "line": 3.5,
+      "target": "Harry Kane",
+      "player_name": "Harry Kane",
+      "dnp_rule_verified": true,
+      "odds_decimal": 4.75,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.35,
+      "stress_test_survival": 0.3
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "24",
+      "selection_key": "sot_bellingham_over_0_5",
+      "market_title": "Jude Bellingham SOT Over 0.5 [Betfred]",
+      "direction": "over",
+      "line": 0.5,
+      "target": "Jude Bellingham",
+      "player_name": "Jude Bellingham",
+      "dnp_rule_verified": true,
+      "odds_decimal": 1.2,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.86,
+      "stress_test_survival": 0.8
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "24",
+      "selection_key": "sot_bellingham_over_1_5",
+      "market_title": "Jude Bellingham SOT Over 1.5 [Betfred]",
+      "direction": "over",
+      "line": 1.5,
+      "target": "Jude Bellingham",
+      "player_name": "Jude Bellingham",
+      "dnp_rule_verified": true,
+      "odds_decimal": 1.9,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.62,
+      "stress_test_survival": 0.56
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "24",
+      "selection_key": "sot_bellingham_over_2_5",
+      "market_title": "Jude Bellingham SOT Over 2.5 [Betfred]",
+      "direction": "over",
+      "line": 2.5,
+      "target": "Jude Bellingham",
+      "player_name": "Jude Bellingham",
+      "dnp_rule_verified": true,
+      "odds_decimal": 3.8,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.4,
+      "stress_test_survival": 0.35
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "24",
+      "selection_key": "sot_gordon_over_0_5",
+      "market_title": "Anthony Gordon SOT Over 0.5 [Betfred]",
+      "direction": "over",
+      "line": 0.5,
+      "target": "Anthony Gordon",
+      "player_name": "Anthony Gordon",
+      "dnp_rule_verified": true,
+      "odds_decimal": 1.2,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.86,
+      "stress_test_survival": 0.8
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "24",
+      "selection_key": "sot_gordon_over_1_5",
+      "market_title": "Anthony Gordon SOT Over 1.5 [Betfred]",
+      "direction": "over",
+      "line": 1.5,
+      "target": "Anthony Gordon",
+      "player_name": "Anthony Gordon",
+      "dnp_rule_verified": true,
+      "odds_decimal": 1.83,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.66,
+      "stress_test_survival": 0.6
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "24",
+      "selection_key": "sot_gordon_over_2_5",
+      "market_title": "Anthony Gordon SOT Over 2.5 [Betfred]",
+      "direction": "over",
+      "line": 2.5,
+      "target": "Anthony Gordon",
+      "player_name": "Anthony Gordon",
+      "dnp_rule_verified": true,
+      "odds_decimal": 3.5,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.42,
+      "stress_test_survival": 0.36
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "24",
+      "selection_key": "sot_rogers_over_0_5",
+      "market_title": "Morgan Rogers SOT Over 0.5 [BetMGM]",
+      "direction": "over",
+      "line": 0.5,
+      "target": "Morgan Rogers",
+      "player_name": "Morgan Rogers",
+      "dnp_rule_verified": true,
+      "odds_decimal": 1.48,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.56,
+      "stress_test_survival": 0.52
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "24",
+      "selection_key": "sot_rogers_over_1_5",
+      "market_title": "Morgan Rogers SOT Over 1.5 [Bwin]",
+      "direction": "over",
+      "line": 1.5,
+      "target": "Morgan Rogers",
+      "player_name": "Morgan Rogers",
+      "dnp_rule_verified": true,
+      "odds_decimal": 3.0,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.32,
+      "stress_test_survival": 0.28
+    },
+    {
+      "offer_status": "AVAILABLE",
+      "category_id": "25",
+      "selection_key": "saves_home_pickford_over_0_5",
+      "market_title": "England Goalkeeper Saves Over 0.5 Jordan Pickford [FanDuel]",
+      "direction": "over",
+      "line": 0.5,
+      "target": "home",
+      "player_name": "Jordan Pickford",
+      "dnp_rule_verified": true,
+      "odds_decimal": 1.14,
+      "settlement_period": "FT_90",
+      "tactical_support_score": 0.7,
+      "stress_test_survival": 0.66
+    }
+  ],
+  "home_coach": "Thomas Tuchel",
+  "away_coach": "Slaven Bilić",
+  "referee": "Morten Krogh",
+  "home_lineup": [
+    {
+      "name": "Jordan Pickford",
+      "position": "GK",
+      "starter": true
+    },
+    {
+      "name": "Trent Alexander-Arnold",
+      "position": "RB",
+      "starter": true
+    },
+    {
+      "name": "Jarell Quansah",
+      "position": "CB",
+      "starter": true
+    },
+    {
+      "name": "Dan Burn",
+      "position": "CB",
+      "starter": true
+    },
+    {
+      "name": "Lewis Hall",
+      "position": "LB",
+      "starter": true
+    },
+    {
+      "name": "Declan Rice",
+      "position": "DM",
+      "starter": true
+    },
+    {
+      "name": "Elliot Anderson",
+      "position": "DM",
+      "starter": true
+    },
+    {
+      "name": "Morgan Rogers",
+      "position": "RW",
+      "starter": true
+    },
+    {
+      "name": "Jude Bellingham",
+      "position": "AM",
+      "starter": true
+    },
+    {
+      "name": "Anthony Gordon",
+      "position": "LW",
+      "starter": true
+    },
+    {
+      "name": "Harry Kane",
+      "position": "ST",
+      "starter": true
+    }
+  ],
+  "away_lineup": [
+    {
+      "name": "Dominik Livaković",
+      "position": "GK",
+      "starter": true
+    },
+    {
+      "name": "Josip Stanišić",
+      "position": "RB",
+      "starter": true
+    },
+    {
+      "name": "Luka Vušković",
+      "position": "CB",
+      "starter": true
+    },
+    {
+      "name": "Joško Gvardiol",
+      "position": "CB",
+      "starter": true
+    },
+    {
+      "name": "Ivan Smolčić",
+      "position": "LB",
+      "starter": true
+    },
+    {
+      "name": "Josip Mišić",
+      "position": "DM",
+      "starter": true
+    },
+    {
+      "name": "Mateo Kovačić",
+      "position": "DM",
+      "starter": true
+    },
+    {
+      "name": "Nikola Vlašić",
+      "position": "RW",
+      "starter": true
+    },
+    {
+      "name": "Luka Sučić",
+      "position": "AM",
+      "starter": true
+    },
+    {
+      "name": "Martin Baturina",
+      "position": "LW",
+      "starter": true
+    },
+    {
+      "name": "Igor Matanović",
+      "position": "ST",
+      "starter": true
+    }
+  ],
+  "away_subs": [
+    {
+      "name": "Mario Pašalić",
+      "position": "Sub"
+    },
+    {
+      "name": "Luka Modrić",
+      "position": "Sub"
+    },
+    {
+      "name": "Lovro Majer",
+      "position": "Sub"
+    }
+  ],
+  "sources": [
+    {
+      "source_id": "src_uefa_unl_eng_cro_20261112",
+      "url": "https://www.uefa.com/uefanationsleague/match/inglaterra-croacia-20261112",
+      "provider": "UEFA Official XI",
+      "published_at_utc": "2026-11-12T18:35:00Z",
+      "captured_at_utc": "2026-11-12T19:15:00Z",
+      "as_of_valid": 1,
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "source_id": "src_engfootball_tuchel_20261112",
+      "url": "https://www.englandfootball.com/articles/2026/Nov/12/england-croatia-lineup",
+      "provider": "England Football",
+      "published_at_utc": "2026-11-12T18:40:00Z",
+      "captured_at_utc": "2026-11-12T19:16:00Z",
+      "as_of_valid": 1,
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "source_id": "src_hns_bilic_cro_20261112",
+      "url": "https://hns.team/en/croatia-england-november-2026-preview",
+      "provider": "HNS / Transfermarkt",
+      "published_at_utc": "2026-11-12T18:45:00Z",
+      "captured_at_utc": "2026-11-12T19:18:00Z",
+      "as_of_valid": 1,
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "source_id": "src_betano_eng_cro_ft90",
+      "url": "https://www.betano.com/sport/football/inglaterra-croacia",
+      "provider": "Betano FT_90 Catalog",
+      "published_at_utc": "2026-11-12T19:10:00Z",
+      "captured_at_utc": "2026-11-12T19:20:00Z",
+      "as_of_valid": 1,
+      "epistemic_tag": "EXTRACTED"
+    }
+  ],
+  "observations": [
+    {
+      "subject_id": "Inglaterra",
+      "metric": "expected_xg",
+      "value": 2.65,
+      "period": "FT_90",
+      "provider": "Opta / UEFA",
+      "published_at_utc": "2026-11-12T18:50:00Z",
+      "captured_at_utc": "2026-11-12T19:20:00Z",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "subject_id": "Inglaterra",
+      "metric": "expected_shots",
+      "value": 16.5,
+      "period": "FT_90",
+      "provider": "Opta",
+      "published_at_utc": "2026-11-12T18:50:00Z",
+      "captured_at_utc": "2026-11-12T19:20:00Z",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "subject_id": "Inglaterra",
+      "metric": "expected_corners",
+      "value": 5.85,
+      "period": "FT_90",
+      "provider": "Opta",
+      "published_at_utc": "2026-11-12T18:50:00Z",
+      "captured_at_utc": "2026-11-12T19:20:00Z",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "subject_id": "Inglaterra",
+      "metric": "ppda",
+      "value": 7.8,
+      "period": "FT_90",
+      "provider": "Opta",
+      "published_at_utc": "2026-11-12T18:50:00Z",
+      "captured_at_utc": "2026-11-12T19:20:00Z",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "subject_id": "Inglaterra",
+      "metric": "field_tilt",
+      "value": 0.66,
+      "period": "FT_90",
+      "provider": "Opta",
+      "published_at_utc": "2026-11-12T18:50:00Z",
+      "captured_at_utc": "2026-11-12T19:20:00Z",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "subject_id": "Inglaterra",
+      "metric": "opponent_block_rate",
+      "value": 0.2,
+      "period": "FT_90",
+      "provider": "Opta",
+      "published_at_utc": "2026-11-12T18:50:00Z",
+      "captured_at_utc": "2026-11-12T19:20:00Z",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "subject_id": "Inglaterra",
+      "metric": "rest_days",
+      "value": 4.95,
+      "period": "FT_90",
+      "provider": "UEFA Calendar 21d",
+      "published_at_utc": "2026-11-12T18:50:00Z",
+      "captured_at_utc": "2026-11-12T19:20:00Z",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "subject_id": "Inglaterra",
+      "metric": "matches_21d",
+      "value": 4.0,
+      "period": "FT_90",
+      "provider": "UEFA Calendar 21d",
+      "published_at_utc": "2026-11-12T18:50:00Z",
+      "captured_at_utc": "2026-11-12T19:20:00Z",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "subject_id": "Croacia",
+      "metric": "expected_xg",
+      "value": 1.1,
+      "period": "FT_90",
+      "provider": "Opta / UEFA",
+      "published_at_utc": "2026-11-12T18:50:00Z",
+      "captured_at_utc": "2026-11-12T19:20:00Z",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "subject_id": "Croacia",
+      "metric": "expected_shots",
+      "value": 10.5,
+      "period": "FT_90",
+      "provider": "Opta",
+      "published_at_utc": "2026-11-12T18:50:00Z",
+      "captured_at_utc": "2026-11-12T19:20:00Z",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "subject_id": "Croacia",
+      "metric": "expected_corners",
+      "value": 4.5,
+      "period": "FT_90",
+      "provider": "Opta",
+      "published_at_utc": "2026-11-12T19:20:00Z",
+      "captured_at_utc": "2026-11-12T19:20:00Z",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "subject_id": "Croacia",
+      "metric": "ppda",
+      "value": 16.5,
+      "period": "FT_90",
+      "provider": "Opta",
+      "published_at_utc": "2026-11-12T18:50:00Z",
+      "captured_at_utc": "2026-11-12T19:20:00Z",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "subject_id": "Croacia",
+      "metric": "trailing_volume_boost",
+      "value": 1.28,
+      "period": "FT_90",
+      "provider": "Opta / HNS",
+      "published_at_utc": "2026-11-12T18:50:00Z",
+      "captured_at_utc": "2026-11-12T19:20:00Z",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "subject_id": "Croacia",
+      "metric": "rest_days",
+      "value": 4.51,
+      "period": "FT_90",
+      "provider": "UEFA Calendar 21d",
+      "published_at_utc": "2026-11-12T18:50:00Z",
+      "captured_at_utc": "2026-11-12T19:20:00Z",
+      "epistemic_tag": "EXTRACTED"
+    },
+    {
+      "subject_id": "Croacia",
+      "metric": "matches_21d",
+      "value": 5.0,
+      "period": "FT_90",
+      "provider": "UEFA Calendar 21d",
+      "published_at_utc": "2026-11-12T18:50:00Z",
+      "captured_at_utc": "2026-11-12T19:20:00Z",
+      "epistemic_tag": "EXTRACTED"
+    }
+  ]
+}
