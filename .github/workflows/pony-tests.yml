@@ -50,10 +50,31 @@ jobs:
           PONY_DISABLE_LANGFUSE: "1"
         run: python -W error::ResourceWarning -m unittest discover -s tests -p "test_*.py" -v
 
+      - name: Check optional CI integration tokens (Codecov / Sentry)
+        id: tokens
+        shell: bash
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          if [ -n "$CODECOV_TOKEN" ]; then echo "codecov=true" >> "$GITHUB_OUTPUT"; else echo "codecov=false" >> "$GITHUB_OUTPUT"; fi
+          if [ -n "$SENTRY_AUTH_TOKEN" ]; then echo "sentry=true" >> "$GITHUB_OUTPUT"; else echo "sentry=false" >> "$GITHUB_OUTPUT"; fi
+
       - name: Upload coverage to Codecov (if configured)
-        if: ${{ matrix.os == 'ubuntu-latest' && env.CODECOV_TOKEN != '' }}
+        if: ${{ matrix.os == 'ubuntu-latest' && steps.tokens.outputs.codecov == 'true' }}
         uses: codecov/codecov-action@v4
         with:
           files: ./coverage.xml
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
+
+      - name: Create Sentry Release & Associate Commits (if configured)
+        if: ${{ github.event_name == 'push' && matrix.os == 'ubuntu-latest' && steps.tokens.outputs.sentry == 'true' }}
+        uses: getsentry/action-release@v3
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: maik-y6
+          SENTRY_PROJECT: pony-ultra
+        with:
+          environment: production
+          version: "pony-ultra@3.6.0"
