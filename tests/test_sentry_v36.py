@@ -120,6 +120,46 @@ class TestSentryTelemetryV36(unittest.TestCase):
                     )
                     self.assertEqual(mid, "msg_456")
                     fake_sdk.capture_message.assert_called_once_with("partial coverage", level="warning")
+
+                    mock_span = mock.MagicMock()
+                    fake_sdk.start_span.reset_mock()
+                    fake_sdk.start_span.return_value.__enter__.return_value = mock_span
+                    with st.start_sentry_agent_span(
+                        "dir-orchestrator",
+                        conversation_id="run_conv_01",
+                        description="Orchestrate FT_90",
+                    ):
+                        pass
+                    fake_sdk.start_span.assert_called_once_with(
+                        op="gen_ai.invoke_agent",
+                        name="invoke_agent dir-orchestrator",
+                        description="Orchestrate FT_90",
+                    )
+                    mock_span.set_data.assert_any_call("gen_ai.operation.name", "invoke_agent")
+                    mock_span.set_data.assert_any_call("gen_ai.operation.type", "agent")
+                    mock_span.set_data.assert_any_call("gen_ai.agent.name", "dir-orchestrator")
+                    mock_span.set_data.assert_any_call("gen_ai.conversation.id", "run_conv_01")
+
+                    mock_tool_span = mock.MagicMock()
+                    fake_sdk.start_span.reset_mock()
+                    fake_sdk.start_span.return_value.__enter__.return_value = mock_tool_span
+                    with st.start_sentry_tool_span(
+                        "simulate_fixture_ft90",
+                        agent_name="quant-mod",
+                        conversation_id="run_conv_01",
+                    ):
+                        pass
+                    fake_sdk.start_span.assert_called_once_with(
+                        op="gen_ai.execute_tool",
+                        name="execute_tool simulate_fixture_ft90",
+                        description="execute_tool simulate_fixture_ft90",
+                    )
+                    mock_tool_span.set_data.assert_any_call("gen_ai.tool.name", "simulate_fixture_ft90")
+                    mock_tool_span.set_data.assert_any_call("gen_ai.operation.type", "tool")
+
+                    with self.assertRaises(ValueError):
+                        with st.start_sentry_agent_span("quant-mod", conversation_id="run_err"):
+                            raise ValueError("propagate_me")
                 finally:
                     st._INITIALIZED = orig_init
                     st._ATEXIT_REGISTERED = orig_atexit

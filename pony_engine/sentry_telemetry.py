@@ -7,9 +7,9 @@ import atexit
 import importlib
 import os
 import sys
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Iterator, Optional
 
 try:
     from pony_engine import __version__ as ENGINE_VERSION
@@ -131,6 +131,90 @@ def start_sentry_span(op: str, description: str = "", name: Optional[str] = None
         return sentry_sdk.start_span(op=op, description=desc, name=name or desc)
     except Exception:
         return nullcontext()
+
+
+@contextmanager
+def start_sentry_agent_span(
+    agent_name: str,
+    conversation_id: str = "",
+    pipeline_name: str = "pony-ultra-3.6",
+    model_id: str = "deterministic-ft90",
+    description: str = "",
+) -> Iterator[Any]:
+    """Starts a Sentry AI Agent (`gen_ai.invoke_agent`) span with conversation grouping."""
+    if not _INITIALIZED:
+        yield None
+        return
+    span_cm: Any = nullcontext()
+    try:
+        import sentry_sdk
+
+        desc = description or f"invoke_agent {agent_name}"
+        span_cm = sentry_sdk.start_span(
+            op="gen_ai.invoke_agent",
+            name=f"invoke_agent {agent_name}",
+            description=desc,
+        )
+    except Exception:
+        span_cm = nullcontext()
+
+    with span_cm as span:
+        if span is not None and hasattr(span, "set_data"):
+            try:
+                span.set_data("gen_ai.operation.name", "invoke_agent")
+                span.set_data("gen_ai.operation.type", "agent")
+                span.set_data("gen_ai.agent.name", str(agent_name))
+                span.set_data("gen_ai.pipeline.name", str(pipeline_name))
+                span.set_data("gen_ai.provider.name", "pony-engine")
+                span.set_data("gen_ai.system", "pony-ultra")
+                span.set_data("gen_ai.request.model", str(model_id))
+                if conversation_id:
+                    span.set_data("gen_ai.conversation.id", str(conversation_id))
+            except Exception:
+                pass
+        yield span
+
+
+@contextmanager
+def start_sentry_tool_span(
+    tool_name: str,
+    agent_name: str = "pony-ultra",
+    conversation_id: str = "",
+    pipeline_name: str = "pony-ultra-3.6",
+    description: str = "",
+) -> Iterator[Any]:
+    """Starts a Sentry AI Tool (`gen_ai.execute_tool`) span for AI Agents dashboard visibility."""
+    if not _INITIALIZED:
+        yield None
+        return
+    span_cm: Any = nullcontext()
+    try:
+        import sentry_sdk
+
+        desc = description or f"execute_tool {tool_name}"
+        span_cm = sentry_sdk.start_span(
+            op="gen_ai.execute_tool",
+            name=f"execute_tool {tool_name}",
+            description=desc,
+        )
+    except Exception:
+        span_cm = nullcontext()
+
+    with span_cm as span:
+        if span is not None and hasattr(span, "set_data"):
+            try:
+                span.set_data("gen_ai.operation.name", "execute_tool")
+                span.set_data("gen_ai.operation.type", "tool")
+                span.set_data("gen_ai.tool.name", str(tool_name))
+                span.set_data("gen_ai.agent.name", str(agent_name))
+                span.set_data("gen_ai.pipeline.name", str(pipeline_name))
+                if description:
+                    span.set_data("gen_ai.tool.description", str(description))
+                if conversation_id:
+                    span.set_data("gen_ai.conversation.id", str(conversation_id))
+            except Exception:
+                pass
+        yield span
 
 
 def add_sentry_breadcrumb(

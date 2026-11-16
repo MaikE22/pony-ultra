@@ -53,7 +53,9 @@ from pony_engine.sentry_telemetry import (
     init_sentry,
     log_sentry,
     record_sentry_metric,
+    start_sentry_agent_span,
     start_sentry_span,
+    start_sentry_tool_span,
     start_sentry_transaction,
 )
 from pony_engine.simulator_ft90 import (
@@ -276,135 +278,159 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
                     }
                 )
                 seen_obs.add((subj, m_k))
-    with start_sentry_span("pony.phase4.hypergraph", "Load Hypergraph, Sheaf & Graphify"):
-        db.load_graph_bundle(
-            fixture_id=fixture_id,
-            run_id=run_id,
-            nodes=nodes_list,
-            edges=edges_list,
-            sources=sources_list,
-            observations=observations_list,
-        )
-        sanitized_nodes, sanitized_edges = db.get_run_graph_for_params(fixture_id, run_id)
-        god_nodes = db.compute_god_nodes(fixture_id, top_k=5, run_id=run_id)
-        contradictions = db.detect_sheaf_contradictions(fixture_id, run_id)
-        contradictions_map = {c["target_node_id"]: c for c in contradictions}
-        graph_support_map = db.compute_market_graph_support(fixture_id, run_id)
+    with start_sentry_agent_span(
+        agent_name="dir-orchestrator",
+        conversation_id=run_id,
+        description=f"PONY-ULTRA FT_90 pipeline for {fixture_id}",
+    ):
+        with start_sentry_span("pony.phase4.hypergraph", "Load Hypergraph, Sheaf & Graphify"):
+            with start_sentry_tool_span(
+                "load_graph_and_graphify",
+                agent_name="tac-22-graph",
+                conversation_id=run_id,
+                description="Load causal bundle, Graphify export & Sheaf contradictions",
+            ):
+                db.load_graph_bundle(
+                    fixture_id=fixture_id,
+                    run_id=run_id,
+                    nodes=nodes_list,
+                    edges=edges_list,
+                    sources=sources_list,
+                    observations=observations_list,
+                )
+                sanitized_nodes, sanitized_edges = db.get_run_graph_for_params(fixture_id, run_id)
+                god_nodes = db.compute_god_nodes(fixture_id, top_k=5, run_id=run_id)
+                contradictions = db.detect_sheaf_contradictions(fixture_id, run_id)
+                contradictions_map = {c["target_node_id"]: c for c in contradictions}
+                graph_support_map = db.compute_market_graph_support(fixture_id, run_id)
 
-        # Export native Graphify-Labs/graphify graph.json in a single SQLite pass to both run_dir and workspace
-        graphify_stats = db.export_graphify_json(
-            fixture_id,
-            run_id,
-            run_dir / "graphify-out" / "graph.json",
-            extra_out_paths=[BASE_DIR / "graphify-out" / "graph.json"],
-        )
+                # Export native Graphify-Labs/graphify graph.json in a single SQLite pass to both run_dir and workspace
+                graphify_stats = db.export_graphify_json(
+                    fixture_id,
+                    run_id,
+                    run_dir / "graphify-out" / "graph.json",
+                    extra_out_paths=[BASE_DIR / "graphify-out" / "graph.json"],
+                )
 
-    # 3. Build TeamParams, apply Temporal-Core XI floor + Causal Graph & Instinct physical modulations
-    with start_sentry_span("pony.phase5a.params", "Graph -> TeamParams Modulation"):
-        home_params, h_unknown = team_params_from_config(bundle["home_params"])
-        away_params, a_unknown = team_params_from_config(bundle["away_params"])
-        home_params.xi_uncertainty = max(home_params.xi_uncertainty, xi_floor)
-        away_params.xi_uncertainty = max(away_params.xi_uncertainty, xi_floor)
+        # 3. Build TeamParams, apply Temporal-Core XI floor + Causal Graph & Instinct physical modulations
+        with start_sentry_span("pony.phase5a.params", "Graph -> TeamParams Modulation"):
+            home_params, h_unknown = team_params_from_config(bundle["home_params"])
+            away_params, a_unknown = team_params_from_config(bundle["away_params"])
+            home_params.xi_uncertainty = max(home_params.xi_uncertainty, xi_floor)
+            away_params.xi_uncertainty = max(away_params.xi_uncertainty, xi_floor)
 
-        active_instincts = db.get_active_instincts()
-        graph_param_modulations = apply_causal_graph_to_params(
-            home=home_params,
-            away=away_params,
-            nodes=sanitized_nodes if sanitized_nodes else nodes_list,
-            edges=sanitized_edges if sanitized_edges else edges_list,
-            active_instincts=active_instincts,
-            set_piece_info=bundle.get("set_piece_gate") or bundle.get("set_piece_audit"),
-        )
-
-    with start_sentry_span("pony.phase5b.simulate", f"Simulate {n_sims} FT_90"):
-        sim_bundle = simulate_fixture_ft90(home_params, away_params, n_sims=n_sims, seed=seed, dixon_coles_rho=dc_rho)
-        if not sim_bundle["invariants_ok"]:
-            raise RuntimeError(f"Simulation invariants violated: {sim_bundle['invariant_errors']}")
-
-    # 4. Build 40-Market Inventory & Evaluate 100% of Active Offers with Benchmark Generation (Feature 4)
-    offers: List[Dict[str, Any]] = list(bundle.get("offers", []))
-    not_offered_cats = bundle.get("not_offered_verified_categories")
-
-    # Discover categories lacking non-colliding commercial offers to generate canonical benchmark lines
-    offered_non_colliding_cats = set()
-    seen_offer_sigs = set()
-    for o in offers:
-        cid = str(o.get("category_id", "")).zfill(2)
-        st = str(o.get("offer_status", "AVAILABLE")).strip().upper()
-        if st not in ("NOT_OFFERED_VERIFIED", "NOT_OFFERED", "UNAVAILABLE") and cid in CATALOG_BY_ID:
-            spec_o = CATALOG_BY_ID[cid]
-            parent_o = spec_o.parent_category_id or cid
-            norm_l = round(float(o["line"]), 3) if o.get("line") is not None else None
-            sig_o = (
-                parent_o,
-                str(o.get("target", "")).strip().lower(),
-                str(o.get("direction", "")).strip().lower(),
-                norm_l,
+            active_instincts = db.get_active_instincts()
+            graph_param_modulations = apply_causal_graph_to_params(
+                home=home_params,
+                away=away_params,
+                nodes=sanitized_nodes if sanitized_nodes else nodes_list,
+                edges=sanitized_edges if sanitized_edges else edges_list,
+                active_instincts=active_instincts,
+                set_piece_info=bundle.get("set_piece_gate") or bundle.get("set_piece_audit"),
             )
-            if sig_o not in seen_offer_sigs:
-                seen_offer_sigs.add(sig_o)
-                offered_non_colliding_cats.add(cid)
 
-    not_offered_cats = (
-        bundle.get("not_offered_verified_categories")
-        or bundle.get("verified_not_offered_categories")
-        or []
-    )
-    not_offered_set = {str(c).zfill(2) for c in not_offered_cats if str(c).strip()}
+        with start_sentry_span("pony.phase5b.simulate", f"Simulate {n_sims} FT_90"):
+            with start_sentry_tool_span(
+                "simulate_fixture_ft90",
+                agent_name="quant-mod",
+                conversation_id=run_id,
+                description=f"Monte Carlo 2-Phase FT_90 simulation ({n_sims} sims)",
+            ):
+                sim_bundle = simulate_fixture_ft90(home_params, away_params, n_sims=n_sims, seed=seed, dixon_coles_rho=dc_rho)
+                if not sim_bundle["invariants_ok"]:
+                    raise RuntimeError(f"Simulation invariants violated: {sim_bundle['invariant_errors']}")
 
-    missing_cat_ids = [m.category_id for m in CANONICAL_40_MARKETS if m.category_id not in offered_non_colliding_cats]
-    benchmark_offers = generate_canonical_benchmark_offers(
-        sim_bundle["records"],
-        missing_cat_ids,
-        existing_offers=offers,
-    )
-    for b_off in benchmark_offers:
-        if str(b_off.get("category_id", "")).zfill(2) in not_offered_set:
-            b_off["is_not_offered_benchmark"] = True
-            b_off["offer_status"] = "NOT_OFFERED_VERIFIED"
+        # 4. Build 40-Market Inventory & Evaluate 100% of Active Offers with Benchmark Generation (Feature 4)
+        offers: List[Dict[str, Any]] = list(bundle.get("offers", []))
 
-    all_offers = offers + benchmark_offers
-    inventory_offers = [
-        o
-        for o in all_offers
-        if not (o.get("is_synthetic_benchmark") and str(o.get("category_id", "")).zfill(2) in not_offered_set)
-    ]
-    inventory_40 = build_default_40_inventory_status(
-        inventory_offers,
-        verified_not_offered_categories=not_offered_cats,
-    )
+        # Discover categories lacking non-colliding commercial offers to generate canonical benchmark lines
+        offered_non_colliding_cats = set()
+        seen_offer_sigs = set()
+        for o in offers:
+            cid = str(o.get("category_id", "")).zfill(2)
+            st = str(o.get("offer_status", "AVAILABLE")).strip().upper()
+            if st not in ("NOT_OFFERED_VERIFIED", "NOT_OFFERED", "UNAVAILABLE") and cid in CATALOG_BY_ID:
+                spec_o = CATALOG_BY_ID[cid]
+                parent_o = spec_o.parent_category_id or cid
+                norm_l = round(float(o["line"]), 3) if o.get("line") is not None else None
+                norm_p = str(o.get("player_name") or "").strip().lower()
+                sig_o = (
+                    parent_o,
+                    str(o.get("target", "")).strip().lower(),
+                    str(o.get("direction", "")).strip().lower(),
+                    norm_l,
+                    norm_p,
+                )
+                if sig_o not in seen_offer_sigs:
+                    seen_offer_sigs.add(sig_o)
+                    offered_non_colliding_cats.add(cid)
 
-    active_offers = [
-        o
-        for o in all_offers
-        if str(o.get("offer_status", "AVAILABLE")).strip().upper() != "NOT_OFFERED_VERIFIED"
-        and not o.get("is_not_offered_benchmark")
-    ]
-    with start_sentry_span("pony.phase5c.selector", "Evaluate 40 Markets & K2 Selector"):
-        evaluated_sim_map: Dict[str, Dict[str, Any]] = {}
-        for offer in active_offers:
-            sim_eval = evaluate_offer_on_simulations(offer, sim_bundle, home_params, away_params)
-            evaluated_sim_map[offer["selection_key"]] = sim_eval
-
-        # 5. Universal Eligibility (K1) wired with Graph Support + Pareto Frontier & Bradley-Terry Selector (K2-K7)
-        eligible, rejected = evaluate_universal_eligibility(
-            offers=active_offers,
-            evaluated_sim_map=evaluated_sim_map,
-            contradictions_by_node=contradictions_map,
-            graph_support_by_node=graph_support_map,
+        not_offered_cats = (
+            bundle.get("not_offered_verified_categories")
+            or bundle.get("verified_not_offered_categories")
+            or []
         )
-        p_props = bundle.get("max_player_props")
-        c_props = bundle.get("min_collective_props")
-        max_p = int(p_props) if p_props is not None else 1
-        min_c = int(c_props) if c_props is not None else 2
+        not_offered_set = {str(c).zfill(2) for c in not_offered_cats if str(c).strip()}
 
-        selection_result = generate_comparisons_and_select_top3(
-            eligible_candidates=eligible,
-            min_robustness_threshold=float(bundle.get("min_robustness_threshold", 0.52)),
-            max_correlation_lift=float(bundle.get("max_correlation_lift", 1.35)),
-            max_player_props=max_p,
-            min_collective_props=min_c,
+        missing_cat_ids = [m.category_id for m in CANONICAL_40_MARKETS if m.category_id not in offered_non_colliding_cats]
+        benchmark_offers = generate_canonical_benchmark_offers(
+            sim_bundle["records"],
+            missing_cat_ids,
+            existing_offers=offers,
         )
+        for b_off in benchmark_offers:
+            if str(b_off.get("category_id", "")).zfill(2) in not_offered_set:
+                b_off["is_not_offered_benchmark"] = True
+                b_off["offer_status"] = "NOT_OFFERED_VERIFIED"
+
+        all_offers = offers + benchmark_offers
+        inventory_offers = [
+            o
+            for o in all_offers
+            if not (o.get("is_synthetic_benchmark") and str(o.get("category_id", "")).zfill(2) in not_offered_set)
+        ]
+        inventory_40 = build_default_40_inventory_status(
+            inventory_offers,
+            verified_not_offered_categories=not_offered_cats,
+        )
+
+        active_offers = [
+            o
+            for o in all_offers
+            if str(o.get("offer_status", "AVAILABLE")).strip().upper() != "NOT_OFFERED_VERIFIED"
+            and not o.get("is_not_offered_benchmark")
+        ]
+        with start_sentry_span("pony.phase5c.selector", "Evaluate 40 Markets & K2 Selector"):
+            with start_sentry_tool_span(
+                "selector_k2_top3",
+                agent_name="red-judge-grill",
+                conversation_id=run_id,
+                description="Pareto 4D + Bradley-Terry MLE + Sheaf + Phi/Lift Top 3",
+            ):
+                evaluated_sim_map: Dict[str, Dict[str, Any]] = {}
+                for offer in active_offers:
+                    sim_eval = evaluate_offer_on_simulations(offer, sim_bundle, home_params, away_params)
+                    evaluated_sim_map[offer["selection_key"]] = sim_eval
+
+                # 5. Universal Eligibility (K1) wired with Graph Support + Pareto Frontier & Bradley-Terry Selector (K2-K7)
+                eligible, rejected = evaluate_universal_eligibility(
+                    offers=active_offers,
+                    evaluated_sim_map=evaluated_sim_map,
+                    contradictions_by_node=contradictions_map,
+                    graph_support_by_node=graph_support_map,
+                )
+                p_props = bundle.get("max_player_props")
+                c_props = bundle.get("min_collective_props")
+                max_p = int(p_props) if p_props is not None else 1
+                min_c = int(c_props) if c_props is not None else 2
+
+                selection_result = generate_comparisons_and_select_top3(
+                    eligible_candidates=eligible,
+                    min_robustness_threshold=float(bundle.get("min_robustness_threshold", 0.52)),
+                    max_correlation_lift=float(bundle.get("max_correlation_lift", 1.35)),
+                    max_player_props=max_p,
+                    min_collective_props=min_c,
+                )
 
     # 6. Write Auditable Stage Outputs & Immutable SHA256 Receipt
     (run_dir / "1_market_inventory_40.json").write_text(
@@ -579,21 +605,27 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
 def cmd_post_mortem(args: argparse.Namespace) -> None:
     db = PonyHypergraphDB()
     payload = json.loads(Path(args.file).read_text(encoding="utf-8"))
-    res = record_post_mortem_and_dream(
-        db=db,
-        fixture_id=payload["fixture_id"],
-        run_id=payload["run_id"],
-        actual_metrics=payload.get("actual_metrics", {}),
-        evaluated_outcomes=payload.get("evaluated_outcomes", []),
-        new_lessons=payload.get("new_lessons", []),
-    )
-    lf_pm = ingest_post_mortem_scores(
-        run_id=payload["run_id"],
-        fixture_id=payload["fixture_id"],
-        calibration_res=res,
-        evaluated_outcomes=payload.get("evaluated_outcomes", []),
-    )
-    res["langfuse_post_mortem"] = lf_pm
+    pm_run_id = str(payload.get("run_id") or "")
+    with start_sentry_agent_span(
+        agent_name="knowledge-dream",
+        conversation_id=pm_run_id,
+        description=f"Post-mortem calibration for {payload.get('fixture_id')}",
+    ):
+        res = record_post_mortem_and_dream(
+            db=db,
+            fixture_id=payload["fixture_id"],
+            run_id=payload["run_id"],
+            actual_metrics=payload.get("actual_metrics", {}),
+            evaluated_outcomes=payload.get("evaluated_outcomes", []),
+            new_lessons=payload.get("new_lessons", []),
+        )
+        lf_pm = ingest_post_mortem_scores(
+            run_id=payload["run_id"],
+            fixture_id=payload["fixture_id"],
+            calibration_res=res,
+            evaluated_outcomes=payload.get("evaluated_outcomes", []),
+        )
+        res["langfuse_post_mortem"] = lf_pm
     print(json.dumps(res, indent=2, ensure_ascii=False))
 
 

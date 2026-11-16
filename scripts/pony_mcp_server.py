@@ -50,6 +50,7 @@ from pony_engine.langfuse_bridge import (
 
 _ENGINE_RELOAD_ORDER = (
     "pony_engine",
+    "pony_engine.sentry_telemetry",
     "pony_engine.catalog_40",
     "pony_engine.team_aliases",
     "pony_engine.hypergraph_db",
@@ -781,6 +782,8 @@ def main() -> None:
         capture_sentry_exception,
         flush_sentry,
         init_sentry,
+        start_sentry_agent_span,
+        start_sentry_tool_span,
         start_sentry_transaction,
     )
 
@@ -823,8 +826,25 @@ def main() -> None:
                 t_name = params.get("name", "")
                 t_args = params.get("arguments", {}) or {}
                 try:
+                    conv_id = str(
+                        t_args.get("run_id")
+                        or t_args.get("fixture_id")
+                        or t_args.get("dataset_name")
+                        or "mcp-session"
+                    )
                     with start_sentry_transaction(op="mcp.tool", name=f"mcp.{t_name}"):
-                        res_obj = handle_tool_call(t_name, t_args)
+                        with start_sentry_agent_span(
+                            agent_name="pony-ultra-mcp",
+                            conversation_id=conv_id,
+                            description=f"MCP invocation {t_name}",
+                        ):
+                            with start_sentry_tool_span(
+                                tool_name=t_name,
+                                agent_name="pony-ultra-mcp",
+                                conversation_id=conv_id,
+                                description=f"MCP tool {t_name}",
+                            ):
+                                res_obj = handle_tool_call(t_name, t_args)
                     text_out = res_obj["rtk_compact_digest"] if isinstance(res_obj, dict) and "rtk_compact_digest" in res_obj else json.dumps(res_obj, indent=2, ensure_ascii=False)
                     resp = {
                         "jsonrpc": "2.0",

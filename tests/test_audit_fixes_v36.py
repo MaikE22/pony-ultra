@@ -518,6 +518,210 @@ class TestAuditFixesV36(unittest.TestCase):
             self.assertEqual(len(captured_queue_objs[0]["objectId"]), 32)
             self.assertEqual(captured_queue_objs[0]["objectId"], pm_res["trace_id"])
 
+    def test_all_40_canonical_markets_end_to_end_pipeline_and_post_mortem(self) -> None:
+        import argparse
+        from pony_engine import cli
+        from pony_engine.catalog_40 import CANONICAL_40_MARKETS
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            (td_path / "runs").mkdir(parents=True, exist_ok=True)
+            (td_path / "graphify-out").mkdir(parents=True, exist_ok=True)
+            db_path = td_path / "e2e_40.sqlite"
+            old_db_env = os.environ.get("PONY_DB_PATH")
+            os.environ["PONY_DB_PATH"] = str(db_path)
+            try:
+                db = PonyHypergraphDB(db_path=db_path)
+                init_info = db.init_fixture_and_run(
+                    home_team="Arsenal",
+                    away_team="Bayern Munich",
+                    competition="UEFA Champions League",
+                    kickoff_utc="2026-11-20T20:00:00Z",
+                    as_of_utc="2026-11-20T19:15:00Z",
+                    seed=77,
+                )
+                run_id = init_info["run_id"]
+                fix_id = init_info["fixture_id"]
+                run_dir = td_path / "runs" / run_id
+                run_dir.mkdir(parents=True, exist_ok=True)
+                (run_dir / "0_fixture.json").write_text(json.dumps(init_info, indent=2), encoding="utf-8")
+
+                offers = [
+                    {"selection_key": "mkt_01_match_home", "category_id": "01", "target": "match", "direction": "home", "odds_decimal": 2.15, "authentic_offer": True, "period": "FT_90", "settlement_period": "FT_90"},
+                    {"selection_key": "mkt_04_btts_yes", "category_id": "04", "target": "match", "direction": "yes", "odds_decimal": 1.68, "authentic_offer": True, "period": "FT_90", "settlement_period": "FT_90"},
+                    {"selection_key": "mkt_05_match_over_2_5", "category_id": "05", "target": "match", "direction": "over", "line": 2.5, "odds_decimal": 1.78, "authentic_offer": True, "period": "FT_90", "settlement_period": "FT_90"},
+                    {"selection_key": "mkt_07_match_over_9_5", "category_id": "07", "target": "match", "direction": "over", "line": 9.5, "odds_decimal": 1.85, "authentic_offer": True, "period": "FT_90", "settlement_period": "FT_90"},
+                    {"selection_key": "mkt_09_match_over_3_5", "category_id": "09", "target": "match", "direction": "over", "line": 3.5, "odds_decimal": 1.82, "authentic_offer": True, "period": "FT_90", "settlement_period": "FT_90"},
+                    {"selection_key": "mkt_11_home_over_13_5", "category_id": "11", "target": "home", "direction": "over", "line": 13.5, "odds_decimal": 1.88, "authentic_offer": True, "period": "FT_90", "settlement_period": "FT_90"},
+                    {"selection_key": "mkt_17_bukayo_saka_over_1_5", "category_id": "17", "target": "Bukayo Saka", "player_name": "Bukayo Saka", "direction": "over", "line": 1.5, "odds_decimal": 1.72, "authentic_offer": True, "dnp_rule_verified": True, "period": "FT_90", "settlement_period": "FT_90"},
+                    {"selection_key": "mkt_24_bukayo_saka_over_0_5", "category_id": "24", "target": "Bukayo Saka", "player_name": "Bukayo Saka", "direction": "over", "line": 0.5, "odds_decimal": 1.75, "authentic_offer": True, "dnp_rule_verified": True, "period": "FT_90", "settlement_period": "FT_90"},
+                    {"selection_key": "mkt_25_home_over_2_5", "category_id": "25", "target": "home", "player_name": "David Raya", "direction": "over", "line": 2.5, "odds_decimal": 1.83, "authentic_offer": True, "period": "FT_90", "settlement_period": "FT_90"},
+                    {"selection_key": "mkt_29_away_over_7_5", "category_id": "29", "target": "home", "direction": "over", "line": 7.5, "odds_decimal": 1.85, "authentic_offer": True, "period": "FT_90", "settlement_period": "FT_90"},
+                    {"selection_key": "mkt_34_match_over_36_5", "category_id": "34", "target": "match", "direction": "over", "line": 36.5, "odds_decimal": 1.85, "authentic_offer": True, "period": "FT_90", "settlement_period": "FT_90"},
+                    {"selection_key": "mkt_37_match_over_30_5", "category_id": "37", "target": "match", "direction": "over", "line": 30.5, "odds_decimal": 1.85, "authentic_offer": True, "period": "FT_90", "settlement_period": "FT_90"},
+                    {"selection_key": "mkt_40_match_over_920_5", "category_id": "40", "target": "match", "direction": "over", "line": 920.5, "odds_decimal": 1.85, "authentic_offer": True, "period": "FT_90", "settlement_period": "FT_90"},
+                ]
+                nodes = [
+                    {"node_id": "n_home_press", "node_type": "tactic", "label": "High Press Arsenal", "epistemic_tag": "EXTRACTED"},
+                    {"node_id": "n_ref", "node_type": "context", "label": "Referee Clement Turpin", "epistemic_tag": "EXTRACTED"},
+                    *[
+                        {"node_id": o["selection_key"], "node_type": "market", "label": o["selection_key"], "epistemic_tag": "CALCULATED"}
+                        for o in offers
+                    ],
+                ]
+                edges = [
+                    {
+                        "source": "n_home_press",
+                        "target": o["selection_key"],
+                        "relation": "enables",
+                        "polarity": 1,
+                        "confidence": 0.80,
+                        "epistemic_tag": "EXTRACTED",
+                    }
+                    for o in offers
+                ] + [
+                    {
+                        "source": "n_ref",
+                        "target": "mkt_09_match_over_3_5",
+                        "relation": "causes",
+                        "polarity": 1,
+                        "confidence": 0.85,
+                        "epistemic_tag": "EXTRACTED",
+                    }
+                ]
+                bundle = {
+                    "run_id": run_id,
+                    "fixture_id": fix_id,
+                    "competition": "UEFA Champions League",
+                    "as_of_utc": "2026-11-20T19:15:00Z",
+                    "kickoff_utc": "2026-11-20T20:00:00Z",
+                    "n_sims": 600,
+                    "seed": 77,
+                    "referee": {"name": "Clement Turpin", "epistemic_tag": "EXTRACTED", "avg_cards": 4.2},
+                    "home_params": {
+                        "name": "Arsenal",
+                        "expected_goals": 1.75,
+                        "expected_xg": 1.72,
+                        "expected_xga": 1.12,
+                        "expected_shots": 14.8,
+                        "sot_accuracy_rate": 0.35,
+                        "opponent_block_rate": 0.25,
+                        "expected_corners": 6.1,
+                        "expected_fouls": 11.2,
+                        "expected_cards": 2.0,
+                        "expected_tackles": 17.5,
+                        "expected_throw_ins": 19.0,
+                        "expected_passes": 510.0,
+                        "possession_share": 0.54,
+                        "ppda": 9.4,
+                        "field_tilt": 0.56,
+                        "gk_save_rate": 0.72,
+                        "sample_n": 10,
+                        "rest_days": 5,
+                        "matches_21d": 4,
+                        "coach_name": "Mikel Arteta",
+                        "coach_tenure_matches": 120,
+                        "player_profiles": [
+                            {"player_name": "Bukayo Saka", "role": "RW", "shots_per90": 3.4, "sot_per90": 1.35, "starter_confirmed": True, "expected_minutes": 86},
+                            {"player_name": "David Raya", "role": "GK", "shots_per90": 0.0, "sot_per90": 0.0, "starter_confirmed": True, "expected_minutes": 90},
+                        ],
+                    },
+                    "away_params": {
+                        "name": "Bayern Munich",
+                        "expected_goals": 1.45,
+                        "expected_xg": 1.48,
+                        "expected_xga": 1.35,
+                        "expected_shots": 13.6,
+                        "sot_accuracy_rate": 0.36,
+                        "opponent_block_rate": 0.24,
+                        "expected_corners": 5.3,
+                        "expected_fouls": 10.8,
+                        "expected_cards": 2.1,
+                        "expected_tackles": 16.0,
+                        "expected_throw_ins": 18.5,
+                        "expected_passes": 485.0,
+                        "possession_share": 0.46,
+                        "ppda": 10.2,
+                        "field_tilt": 0.44,
+                        "gk_save_rate": 0.71,
+                        "sample_n": 10,
+                        "rest_days": 5,
+                        "matches_21d": 4,
+                        "coach_name": "Vincent Kompany",
+                        "coach_tenure_matches": 45,
+                        "player_profiles": [
+                            {"player_name": "Harry Kane", "role": "ST", "shots_per90": 3.8, "sot_per90": 1.65, "starter_confirmed": True, "expected_minutes": 88},
+                            {"player_name": "Manuel Neuer", "role": "GK", "shots_per90": 0.0, "sot_per90": 0.0, "starter_confirmed": True, "expected_minutes": 90},
+                        ],
+                    },
+                    "offers": offers,
+                    "nodes": nodes,
+                    "causal_edges": edges,
+                }
+                bundle_file = run_dir / "input_bundle.json"
+                bundle_file.write_text(json.dumps(bundle, indent=2), encoding="utf-8")
+
+                val_res = validate_bundle_dict(bundle)
+                self.assertTrue(val_res["valid"], msg=f"validate_bundle_dict errors: {val_res}")
+
+                with patch.object(cli, "BASE_DIR", td_path):
+                    ns = argparse.Namespace(run_id=run_id, input_bundle=str(bundle_file), full_json=False, no_langfuse=True)
+                    cli.cmd_run_pipeline(ns)
+
+                inv_40 = json.loads((run_dir / "1_market_inventory_40.json").read_text(encoding="utf-8"))
+                self.assertEqual(len(inv_40), 40)
+                present_cats = {c["category_id"] for c in inv_40 if c["lines_count"] > 0 and c["model_status"] == "MODEL_READY"}
+                self.assertEqual(present_cats, {m.category_id for m in CANONICAL_40_MARKETS})
+
+                receipt = json.loads((run_dir / "7_master_receipt.json").read_text(encoding="utf-8"))
+                self.assertTrue(receipt["invariants_ok"])
+                self.assertTrue(receipt["coverage_certificate"]["coverage_verified"])
+                self.assertEqual(receipt["selection_status"], "COMPLETE_TOP_3")
+                self.assertTrue((run_dir / "graphify-out" / "graph.json").is_file())
+
+                ev_data = json.loads((run_dir / "5_candidates_evaluated.json").read_text(encoding="utf-8"))
+                self.assertGreaterEqual(ev_data["eligible_count"], 35)
+                for row in ev_data["eligible"]:
+                    self.assertGreaterEqual(row["probability"], 0.0)
+                    self.assertLessEqual(row["probability"], 1.0)
+                    self.assertGreaterEqual(row["std_stat"], 0.0)
+
+                by_cat = {r["category_id"]: r for r in ev_data["eligible"]}
+                self.assertIn("17", by_cat)
+                self.assertIn("24", by_cat)
+                self.assertLessEqual(by_cat["24"]["expected_stat"], by_cat["17"]["expected_stat"])
+                if "11" in by_cat and "18" in by_cat:
+                    self.assertLessEqual(by_cat["18"]["expected_stat"], by_cat["11"]["expected_stat"])
+
+                pm_res = record_post_mortem_and_dream(
+                    db=db,
+                    fixture_id=fix_id,
+                    run_id=run_id,
+                    actual_metrics={
+                        "goals_h": 2, "goals_a": 1,
+                        "corners_h": 6, "corners_a": 4,
+                        "cards_h": 2, "cards_a": 3,
+                        "shots_h": 15, "shots_a": 11,
+                        "sot_h": 6, "sot_a": 4,
+                        "saves_h": 3, "saves_a": 4,
+                        "fouls_h": 10, "fouls_a": 12,
+                        "goal_kicks_h": 8, "goal_kicks_a": 9,
+                        "throw_ins_h": 20, "throw_ins_a": 18,
+                        "tackles_h": 18, "tackles_a": 16,
+                        "passes_h": 520, "passes_a": 470,
+                        "players": {"Bukayo Saka": {"shots": 3, "sot": 2, "started": True}},
+                    },
+                    evaluated_outcomes=[],
+                    new_lessons=[],
+                )
+                self.assertIn("calibration", pm_res)
+                self.assertGreater(pm_res["calibration"]["n"], 0)
+            finally:
+                if old_db_env is None:
+                    os.environ.pop("PONY_DB_PATH", None)
+                else:
+                    os.environ["PONY_DB_PATH"] = old_db_env
+
 
 if __name__ == "__main__":
     unittest.main()
