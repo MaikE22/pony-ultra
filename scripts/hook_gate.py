@@ -39,13 +39,18 @@ def _get_db_path() -> Path:
 
 
 def _normalize_player_slug(name: str) -> str:
-    """Normalize player name via NFKD decomposition, stripping accents and punctuation."""
+    """Normalize player name via transliteration + NFKD decomposition (handles Nordic/Polish/German chars)."""
     if not name:
         return ""
-    d = unicodedata.normalize("NFKD", str(name))
-    s = "".join(c for c in d if not unicodedata.combining(c))
-    c = re.sub(r"[^\w\s]", " ", s).lower()
-    return " ".join(c.split())
+    try:
+        from pony_engine.team_aliases import fold_identifier
+
+        return fold_identifier(name)
+    except Exception:
+        d = unicodedata.normalize("NFKD", str(name))
+        s = "".join(c for c in d if not unicodedata.combining(c))
+        c = re.sub(r"[^\w\s]", " ", s).lower()
+        return " ".join(c.split())
 
 
 def _resolve_player_target(
@@ -83,13 +88,13 @@ def _resolve_player_target(
     if norm_target in norm_map:
         return True, "OK", norm_map[norm_target]
 
-    # 5. Token subset or surname match
+    # 5. Token subset or surname match (strictly non-empty tokens to prevent empty wildcard match)
     target_tokens = set(norm_target.split())
     if target_tokens:
         matches = []
         for p in all_profiles:
             p_tokens = set(_normalize_player_slug(p).split())
-            if target_tokens.issubset(p_tokens) or p_tokens.issubset(target_tokens):
+            if p_tokens and (target_tokens.issubset(p_tokens) or p_tokens.issubset(target_tokens)):
                 matches.append(p)
         if len(matches) == 1:
             return True, "OK", matches[0]
@@ -359,8 +364,15 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
 
     h_params = bundle.get("home_params") or {}
     a_params = bundle.get("away_params") or {}
-    h_raw = h_params.get("player_profiles", [])
-    a_raw = a_params.get("player_profiles", [])
+    h_raw = h_params.get("player_profiles")
+    a_raw = a_params.get("player_profiles")
+    if h_raw is None:
+        h_raw = []
+    if a_raw is None:
+        a_raw = []
+    if not isinstance(h_raw, (list, dict)) or not isinstance(a_raw, (list, dict)):
+        return False, "home_params/away_params 'player_profiles' debe ser list o dict (recibido tipo inválido)."
+
     prof_errors, _ = _validate_player_profiles_list(
         h_raw,
         a_raw,
@@ -372,8 +384,16 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
     )
     if prof_errors:
         return False, prof_errors[0]
-    h_profiles = {p.get("player") for p in h_raw if isinstance(p, dict)} if isinstance(h_raw, list) else set(h_raw.keys())
-    a_profiles = {p.get("player") for p in a_raw if isinstance(p, dict)} if isinstance(a_raw, list) else set(a_raw.keys())
+    h_profiles = (
+        {str(p.get("player") or p.get("player_name") or p.get("name") or "").strip() for p in h_raw if isinstance(p, dict)}
+        if isinstance(h_raw, list)
+        else {str(k).strip() for k in h_raw.keys()}
+    )
+    a_profiles = (
+        {str(p.get("player") or p.get("player_name") or p.get("name") or "").strip() for p in a_raw if isinstance(p, dict)}
+        if isinstance(a_raw, list)
+        else {str(k).strip() for k in a_raw.keys()}
+    )
     all_profiles = {p for p in (h_profiles | a_profiles) if p}
     player_aliases = bundle.get("player_aliases") or {}
 
@@ -381,18 +401,29 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
     monotonic_groups: dict[tuple[str, str, str], list[tuple[float, float, str]]] = {}
 
     for idx, offer in enumerate(bundle.get("offers", [])):
+        if not isinstance(offer, dict):
+            return False, f"Oferta #{idx} no es un objeto JSON válido."
         sel_key = str(offer.get("selection_key", f"offer_{idx}"))
         if sel_key in seen_sel_keys:
             return False, f"Oferta duplicada con selection_key='{sel_key}' en input_bundle.json."
         seen_sel_keys.add(sel_key)
 
         cat_id = str(offer.get("category_id", "")).zfill(2)
-        period = str(offer.get("settlement_period", "FT_90"))
+        raw_settle = offer.get("settlement_period")
+        raw_period = offer.get("period")
+        if raw_settle and raw_period:
+            period = str(raw_period) if not is_period_allowed(str(raw_period)) else str(raw_settle)
+        else:
+            period = str(raw_settle or raw_period or "FT_90")
         target = str(offer.get("target", ""))
         if cat_id not in CATALOG_BY_ID:
             return False, f"Oferta '{sel_key}' usa category_id='{cat_id}' fuera del catálogo canónico 01..40."
-        if not is_period_allowed(period) or any(k in sel_key.lower() for k in FORBIDDEN_MARKET_KEYWORDS):
-            return False, f"Oferta '{sel_key}' viola la invariante FT_90 (periodo='{period}'). Prohibidos mercados 1T/2T/HT-FT."
+        if (
+            not is_period_allowed(period)
+            or (raw_period and not is_period_allowed(str(raw_period)))
+            or any(k in sel_key.lower() for k in FORBIDDEN_MARKET_KEYWORDS)
+        ):
+            return False, f"Oferta '{sel_key}' viola la invariante FT_90 (periodo='{raw_period or period}'). Prohibidos mercados 1T/2T/HT-FT."
 
         # P-03: Evaluate offer.get("player_name") or offer.get("target")
         candidate_player = offer.get("player_name") or offer.get("target") or ""
@@ -564,7 +595,14 @@ def handle_pre_tool() -> None:
             flush_sentry(timeout=1.0)
         except Exception:
             pass
-        print(json.dumps({"decision": "allow"}))
+        print(
+            json.dumps(
+                {
+                    "decision": "deny",
+                    "reason": f"Bloqueado por fallo interno inesperado en PreToolUse Gate (fail-closed): {type(exc).__name__}",
+                }
+            )
+        )
 
 
 def main() -> None:

@@ -22,12 +22,11 @@ from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 from .catalog_40 import CATALOG_BY_ID
-from .team_aliases import canonical_team_slug, expand_team_alias_tokens
+from .team_aliases import canonical_team_slug, expand_team_alias_tokens, fold_identifier
 
 
 def _slugify_ascii(text: str) -> str:
-    norm = unicodedata.normalize("NFKD", str(text).strip().lower()).encode("ascii", "ignore").decode("ascii")
-    return re.sub(r"[^a-z0-9]+", "_", norm).strip("_")
+    return fold_identifier(text).replace(" ", "_")
 
 
 def _safe_finite_float_or_none(raw_val: Any) -> Optional[float]:
@@ -137,11 +136,23 @@ def _detect_tactical_traps(
     edges: List[Any],
 ) -> List[str]:
     """
-    Detects structural tactical traps from node semantics and edge topology:
+    Detects structural tactical traps from non-inhibited node semantics and edge topology:
     - STERILE_POSSESSION_TRAP: High possession/buildup loop facing low-block / central shot-block wall.
     - LOW_BLOCK_COUNTER_TRAP: High-line / territorial obligation exposed to vertical counter-attack transitions.
     - HIGH_PRESS_BUILDUP_TRAP: High PPDA press disrupting short buildup passes and forcing turnovers/fouls.
     """
+    in_net: Dict[str, float] = {}
+    for e in (edges or []):
+        try:
+            tgt = str(e["target_node_id"] if isinstance(e, sqlite3.Row) or (isinstance(e, dict) and "target_node_id" in e) else e.get("target", ""))
+            pol = 1 if int(e["polarity"] if "polarity" in e else 1) > 0 else -1
+            w = float(e["weight"] if "weight" in e else 1.0)
+            if tgt:
+                in_net[tgt] = in_net.get(tgt, 0.0) + pol * w
+        except Exception:
+            continue
+    inhibited_ids = {k for k, v in in_net.items() if v < -1e-6}
+
     has_possession_loop = False
     has_low_or_central_block = False
     has_high_line_or_obligation = False
@@ -149,12 +160,15 @@ def _detect_tactical_traps(
     has_high_press = False
 
     for n in nodes:
-        nid_u = _slugify_ascii(str(n["node_id"] if isinstance(n, (dict, sqlite3.Row)) else "")).upper()
+        raw_nid = str(n["node_id"] if isinstance(n, (dict, sqlite3.Row)) else "")
+        if raw_nid in inhibited_ids:
+            continue
+        nid_u = _slugify_ascii(raw_nid).upper()
         lbl_u = _slugify_ascii(str(n["label"] if isinstance(n, (dict, sqlite3.Row)) else "")).upper()
         combined = f"{nid_u} {lbl_u}"
-        if any(k in combined for k in ("POSSESSION", "POSESION", "STERILE", "ESTERIL", "BUILDUP", "CONTROL_DE_POSESION")):
+        if any(k in combined for k in ("POSSESSION", "POSESION", "STERILE", "ESTERIL", "BUILDUP", "CONTROL_DE_POSESION")) and not any(neg in combined for neg in ("NO_POSSESSION", "SIN_POSESION")):
             has_possession_loop = True
-        if any(k in combined for k in ("LOW_BLOCK", "BLOQUE_BAJO", "CENTRAL_BLOCK", "SHOT_BLOCK", "MURO", "LINEA_DE_5", "5_ATRAS", "REPLIEGUE")):
+        if any(k in combined for k in ("LOW_BLOCK", "BLOQUE_BAJO", "CENTRAL_BLOCK", "SHOT_BLOCK", "MURO", "LINEA_DE_5", "5_ATRAS", "REPLIEGUE")) and not any(neg in combined for neg in ("SIN_BLOQUE", "NO_BLOCK", "NO_SHOT_BLOCK")):
             has_low_or_central_block = True
         if any(k in combined for k in ("HIGH_LINE", "LINEA_ALTA", "ADELANTAD", "OBLIGAD", "SIEGE", "ASEDIO")):
             has_high_line_or_obligation = True
@@ -217,7 +231,7 @@ def _assign_tactical_communities(
         toks_in_node = set(nid_l.split("_")) | set(lbl_l.split("_"))
 
         if nid_l.startswith(("mkt_", "cat_")) or "market" in ntype_l:
-            m = re.match(r"^(?:mkt|cat)_(\d{2})\b", nid_l)
+            m = re.match(r"^(?:mkt|cat)_(\d{2})(?:_|\b)", nid_l)
             cat_code = m.group(1) if m else ""
             if cat_code in vol_cats or any(k in nid_l for k in ("corner", "shot", "foul", "card", "pass", "tackle", "throw", "goal_kick")):
                 comm_by_id[nid] = 3
@@ -225,34 +239,47 @@ def _assign_tactical_communities(
                 comm_by_id[nid] = 4
         elif any(k in ntype_l for k in ("context", "referee", "weather", "environment", "venue")) or nid_l.startswith(("n_ctx", "n_ref", "n_context", "n_weather", "n_altitude")):
             comm_by_id[nid] = 0
-        elif any(k in nid_l or k in lbl_l for k in ("away", "visitante")) or (away_team_toks and (toks_in_node & away_team_toks) and not (toks_in_node & home_team_toks)):
+        elif re.search(r"\b(?:away|visitante)\b", nid_l.replace("_", " ")) or re.search(r"\b(?:away|visitante)\b", lbl_l.replace("_", " ")) or (away_team_toks and (toks_in_node & away_team_toks) and not (toks_in_node & home_team_toks)):
             comm_by_id[nid] = 2
-        elif any(k in nid_l or k in lbl_l for k in ("home", "local")) or (home_team_toks and (toks_in_node & home_team_toks) and not (toks_in_node & away_team_toks)):
+        elif re.search(r"\b(?:home|local)\b", nid_l.replace("_", " ")) or re.search(r"\b(?:home|local)\b", lbl_l.replace("_", " ")) or (home_team_toks and (toks_in_node & home_team_toks) and not (toks_in_node & away_team_toks)):
             comm_by_id[nid] = 1
 
-    # Pass 2: Topology propagation for remaining tactical/coach/player nodes based on target markets
+    # Pass 2: Topology propagation (outgoing + incoming neighbors) for remaining tactical/coach/player nodes
     out_targets: Dict[str, List[str]] = {}
+    in_sources: Dict[str, List[str]] = {}
     for link in g_links:
         src = str(link.get("source", ""))
         tgt = str(link.get("target", ""))
         out_targets.setdefault(src, []).append(tgt)
+        in_sources.setdefault(tgt, []).append(src)
 
-    for idx, n in enumerate(g_nodes):
-        nid = str(n.get("id", ""))
-        if nid in comm_by_id:
-            continue
-        targets = out_targets.get(nid, [])
-        away_votes = sum(1 for t in targets if "away" in t.lower() or comm_by_id.get(t) == 2)
-        home_votes = sum(1 for t in targets if "home" in t.lower() or comm_by_id.get(t) == 1)
-        if away_votes > home_votes:
-            comm_by_id[nid] = 2
-        elif home_votes > away_votes:
-            comm_by_id[nid] = 1
-        else:
-            comm_by_id[nid] = 1 if (idx % 2 == 0) else 2
+    for _pass in range(2):
+        for n in g_nodes:
+            nid = str(n.get("id", ""))
+            if nid in comm_by_id:
+                continue
+            neighbors = out_targets.get(nid, []) + in_sources.get(nid, [])
+            away_votes = sum(
+                1
+                for t in neighbors
+                if re.search(r"\baway\b", t.lower().replace("_", " ")) or comm_by_id.get(t) == 2
+            )
+            home_votes = sum(
+                1
+                for t in neighbors
+                if re.search(r"\bhome\b", t.lower().replace("_", " ")) or comm_by_id.get(t) == 1
+            )
+            if away_votes > home_votes:
+                comm_by_id[nid] = 2
+            elif home_votes > away_votes:
+                comm_by_id[nid] = 1
 
     for n in g_nodes:
-        cid = comm_by_id.get(str(n.get("id", "")), 1)
+        nid = str(n.get("id", ""))
+        cid = comm_by_id.get(nid)
+        if cid is None:
+            ntype_l = str(n.get("node_type", "")).lower()
+            cid = 0 if any(k in ntype_l for k in ("risk", "context", "env", "ref")) else 1
         n["community"] = cid
         n["community_name"] = COMMUNITY_NAMES.get(cid, f"Community {cid}")
 
@@ -397,13 +424,14 @@ class PonyHypergraphDB:
                 CREATE TABLE IF NOT EXISTS nodes (
                     node_id TEXT NOT NULL,
                     fixture_id TEXT NOT NULL,
+                    run_id TEXT NOT NULL DEFAULT '',
                     node_type TEXT NOT NULL,
                     label TEXT NOT NULL,
                     epistemic_tag TEXT NOT NULL DEFAULT 'EXTRACTED',
                     payload_json TEXT NOT NULL DEFAULT '{}',
                     source_id TEXT,
                     updated_at_utc TEXT NOT NULL,
-                    PRIMARY KEY (fixture_id, node_id)
+                    PRIMARY KEY (fixture_id, run_id, node_id)
                 );
 
                 CREATE TABLE IF NOT EXISTS causal_edges (
@@ -511,37 +539,60 @@ class PonyHypergraphDB:
                 CREATE INDEX IF NOT EXISTS idx_comparisons_run ON comparisons(run_id);
                 """
             )
-            # Idempotent v3.6 migration: upgrade legacy single-column PK(node_id) -> composite PK(fixture_id, node_id)
+            # Idempotent v3.6.1 migration: upgrade PK to (fixture_id, run_id, node_id) preserving historical snapshots
             node_cols = conn.execute("PRAGMA table_info(nodes)").fetchall()
+            col_names = {r[1] for r in node_cols}
             pk_cols = [r[1] for r in sorted(node_cols, key=lambda x: int(x[5])) if int(r[5]) > 0]
-            if pk_cols != ["fixture_id", "node_id"]:
+            if pk_cols != ["fixture_id", "run_id", "node_id"] or "run_id" not in col_names:
                 conn.execute("DROP TABLE IF EXISTS nodes_v36_mig")
                 conn.execute(
                     """
                     CREATE TABLE nodes_v36_mig (
                         node_id TEXT NOT NULL,
                         fixture_id TEXT NOT NULL,
+                        run_id TEXT NOT NULL DEFAULT '',
                         node_type TEXT NOT NULL,
                         label TEXT NOT NULL,
                         epistemic_tag TEXT NOT NULL DEFAULT 'EXTRACTED',
                         payload_json TEXT NOT NULL DEFAULT '{}',
                         source_id TEXT,
                         updated_at_utc TEXT NOT NULL,
-                        PRIMARY KEY (fixture_id, node_id)
+                        PRIMARY KEY (fixture_id, run_id, node_id)
                     )
                     """
                 )
-                conn.execute(
-                    """
-                    INSERT OR REPLACE INTO nodes_v36_mig
-                        (node_id, fixture_id, node_type, label, epistemic_tag, payload_json, source_id, updated_at_utc)
-                    SELECT node_id, fixture_id, node_type, label, epistemic_tag, payload_json, source_id, updated_at_utc
-                    FROM nodes
-                    """
-                )
+                if "run_id" in col_names:
+                    conn.execute(
+                        """
+                        INSERT OR REPLACE INTO nodes_v36_mig
+                            (node_id, fixture_id, run_id, node_type, label, epistemic_tag, payload_json, source_id, updated_at_utc)
+                        SELECT node_id, fixture_id, COALESCE(run_id, ''), node_type, label, epistemic_tag, payload_json, source_id, updated_at_utc
+                        FROM nodes
+                        """
+                    )
+                else:
+                    conn.execute(
+                        """
+                        INSERT OR IGNORE INTO nodes_v36_mig
+                            (node_id, fixture_id, run_id, node_type, label, epistemic_tag, payload_json, source_id, updated_at_utc)
+                        SELECT n.node_id, n.fixture_id, r.run_id, n.node_type, n.label, n.epistemic_tag, n.payload_json, n.source_id, n.updated_at_utc
+                        FROM nodes n
+                        JOIN runs r ON r.fixture_id = n.fixture_id
+                        """
+                    )
+                    conn.execute(
+                        """
+                        INSERT OR IGNORE INTO nodes_v36_mig
+                            (node_id, fixture_id, run_id, node_type, label, epistemic_tag, payload_json, source_id, updated_at_utc)
+                        SELECT n.node_id, n.fixture_id, '', n.node_type, n.label, n.epistemic_tag, n.payload_json, n.source_id, n.updated_at_utc
+                        FROM nodes n
+                        WHERE NOT EXISTS (SELECT 1 FROM runs r WHERE r.fixture_id = n.fixture_id)
+                        """
+                    )
                 conn.execute("DROP TABLE nodes")
                 conn.execute("ALTER TABLE nodes_v36_mig RENAME TO nodes")
                 conn.execute("CREATE INDEX IF NOT EXISTS idx_nodes_fixture ON nodes(fixture_id)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_nodes_fixture_run ON nodes(fixture_id, run_id)")
             self._seed_foundational_instincts(conn)
 
     def _seed_foundational_instincts(self, conn: sqlite3.Connection) -> None:
@@ -698,6 +749,41 @@ class PonyHypergraphDB:
             "active_instincts": self.get_active_instincts(),
         }
 
+    def _fetch_nodes_for_run(
+        self,
+        conn: sqlite3.Connection,
+        fixture_id: str,
+        run_id: Optional[str] = None,
+        columns: str = "node_id, node_type, label, epistemic_tag",
+    ) -> List[sqlite3.Row]:
+        """Fetches run-scoped nodes with clean legacy fallback to run_id='' or latest run."""
+        if run_id:
+            rows = conn.execute(
+                f"SELECT {columns} FROM nodes WHERE fixture_id = ? AND run_id = ?",
+                (fixture_id, run_id),
+            ).fetchall()
+            if rows:
+                return rows
+            return conn.execute(
+                f"SELECT {columns} FROM nodes WHERE fixture_id = ? AND run_id = ''",
+                (fixture_id,),
+            ).fetchall()
+        latest_run = conn.execute(
+            "SELECT run_id FROM runs WHERE fixture_id = ? ORDER BY as_of_utc DESC LIMIT 1",
+            (fixture_id,),
+        ).fetchone()
+        if latest_run:
+            rows = conn.execute(
+                f"SELECT {columns} FROM nodes WHERE fixture_id = ? AND run_id = ?",
+                (fixture_id, latest_run["run_id"]),
+            ).fetchall()
+            if rows:
+                return rows
+        return conn.execute(
+            f"SELECT {columns} FROM nodes WHERE fixture_id = ? GROUP BY node_id",
+            (fixture_id,),
+        ).fetchall()
+
     def upsert_node(
         self,
         node_id: str,
@@ -707,16 +793,17 @@ class PonyHypergraphDB:
         epistemic_tag: str = "EXTRACTED",
         payload: Optional[Dict[str, Any]] = None,
         source_id: Optional[str] = None,
+        run_id: str = "",
     ) -> None:
         tag = epistemic_tag if epistemic_tag in VALID_EPISTEMIC_STATUS else "AMBIGUOUS"
         now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         with self._connect() as conn:
             conn.execute(
                 """
-                INSERT OR REPLACE INTO nodes (node_id, fixture_id, node_type, label, epistemic_tag, payload_json, source_id, updated_at_utc)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT OR REPLACE INTO nodes (node_id, fixture_id, run_id, node_type, label, epistemic_tag, payload_json, source_id, updated_at_utc)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (node_id, fixture_id, node_type, label, tag, json.dumps(payload or {}, ensure_ascii=False), source_id, now_utc),
+                (node_id, fixture_id, run_id or "", node_type, label, tag, json.dumps(payload or {}, ensure_ascii=False), source_id, now_utc),
             )
 
     def add_causal_edge(
@@ -767,6 +854,55 @@ class PonyHypergraphDB:
             )
         return edge_id
 
+    def get_run_graph_for_params(
+        self,
+        fixture_id: str,
+        run_id: str,
+    ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+        """Returns sanitized persisted nodes (with merged payload) & edges for apply_causal_graph_to_params."""
+        with self._connect() as conn:
+            node_rows = self._fetch_nodes_for_run(
+                conn, fixture_id, run_id, "node_id, node_type, label, epistemic_tag, payload_json, source_id"
+            )
+            edge_rows = conn.execute(
+                "SELECT source_node_id, target_node_id, relation, weight, polarity, epistemic_tag, mechanism_why, counter_hypothesis, sample_n, source_id FROM causal_edges WHERE fixture_id = ? AND run_id = ?",
+                (fixture_id, run_id),
+            ).fetchall()
+        sanitized_nodes: List[Dict[str, Any]] = []
+        for nr in node_rows:
+            d: Dict[str, Any] = {
+                "node_id": nr["node_id"],
+                "node_type": nr["node_type"],
+                "label": nr["label"],
+                "epistemic_tag": nr["epistemic_tag"],
+            }
+            if nr["source_id"] is not None:
+                d["source_id"] = nr["source_id"]
+            try:
+                p_obj = json.loads(nr["payload_json"] or "{}")
+                if isinstance(p_obj, dict):
+                    for k, v in p_obj.items():
+                        d.setdefault(k, v)
+            except Exception:
+                pass
+            sanitized_nodes.append(d)
+        sanitized_edges: List[Dict[str, Any]] = [
+            {
+                "source": er["source_node_id"],
+                "target": er["target_node_id"],
+                "relation": er["relation"],
+                "weight": float(er["weight"]),
+                "polarity": int(er["polarity"]),
+                "epistemic_tag": er["epistemic_tag"],
+                "why": er["mechanism_why"],
+                "counter_hypothesis": er["counter_hypothesis"],
+                "sample_n": int(er["sample_n"] or 0),
+                "source_id": er["source_id"],
+            }
+            for er in edge_rows
+        ]
+        return sanitized_nodes, sanitized_edges
+
     def compute_god_nodes(self, fixture_id: str, top_k: int = 5, run_id: Optional[str] = None) -> List[Dict[str, Any]]:
         """
         Inspired by Graphify-Labs/graphify + ousghao/xt-scouting-engine:
@@ -776,10 +912,7 @@ class PonyHypergraphDB:
         nodes exist, and ranks by composite god_node_score first.
         """
         with self._connect() as conn:
-            nodes = conn.execute(
-                "SELECT node_id, node_type, label, epistemic_tag FROM nodes WHERE fixture_id = ?",
-                (fixture_id,),
-            ).fetchall()
+            nodes = self._fetch_nodes_for_run(conn, fixture_id, run_id, "node_id, node_type, label, epistemic_tag")
             if run_id:
                 edges = conn.execute(
                     "SELECT source_node_id, target_node_id, weight, polarity FROM causal_edges WHERE fixture_id = ? AND run_id = ?",
@@ -930,11 +1063,15 @@ class PonyHypergraphDB:
                 pos_mechs[tid] = [str(x["mechanism_why"]) for x in inc if int(x["polarity"]) > 0]
 
         def _extract_line(s: str) -> Optional[float]:
-            m = re.search(r"(-?\d+(?:[._]\d+)?)$", s)
+            s_l = str(s or "").strip().lower()
+            m = re.search(r"(?:(minus|neg|plus)[_\s-]*)?(-?\d+(?:[._]\d+)?)$", s_l)
             if not m:
                 return None
             try:
-                return float(m.group(1).replace("_", "."))
+                val = float(m.group(2).replace("_", "."))
+                if m.group(1) in ("minus", "neg") and val > 0:
+                    val = -val
+                return val
             except ValueError:
                 return None
 
@@ -952,9 +1089,9 @@ class PonyHypergraphDB:
                 elif any(tok in tl for tok in ("_away_", "_visitante_", "_x2")) or tl.endswith(("_2", "_away", "_visitante")):
                     away_outcome_nodes.append((tid, pw, ln))
             elif tl.startswith(("mkt_05", "cat_05")):
-                if "_over" in tl or "_o" in tl:
+                if re.search(r"(?:_over\b|_o(?=\d|$|_))", tl):
                     totals_over_nodes.append((tid, pw, ln))
-                elif "_under" in tl or "_u" in tl:
+                elif re.search(r"(?:_under\b|_u(?=\d|$|_))", tl):
                     totals_under_nodes.append((tid, pw, ln))
 
         def _emit_cross_conflict(weak_id: str, w_weak: float, w_opp: float, opp_ids: List[str], reason: str) -> None:
@@ -987,10 +1124,10 @@ class PonyHypergraphDB:
                         is_ah_pair
                         and h_line is not None
                         and a_line is not None
-                        and abs(a_line) >= abs(h_line) - 0.5
+                        and ((h_line + a_line <= 0.25) and not (h_line > 0 and a_line > 0))
                     )
                     direct_1x2_clash = (not is_ah_pair and "_06_" not in h_id.lower() and "_06_" not in a_id.lower())
-                    if incompatible_ah or direct_1x2_clash or tot_a_mass >= tot_h_mass * 1.25:
+                    if incompatible_ah or direct_1x2_clash or ((not is_ah_pair) and tot_a_mass >= tot_h_mass * 1.25):
                         if tot_h_mass <= tot_a_mass:
                             _emit_cross_conflict(
                                 h_id,
@@ -1090,7 +1227,7 @@ class PonyHypergraphDB:
 
         with self._connect() as conn:
             conn.execute("DELETE FROM causal_edges WHERE run_id = ?", (run_id,))
-            conn.execute("DELETE FROM nodes WHERE fixture_id = ?", (fixture_id,))
+            conn.execute("DELETE FROM nodes WHERE fixture_id = ? AND run_id = ?", (fixture_id, run_id))
 
             # 1. Insert sources into source_registry (auto-synthesize from nodes/edges if bundle omits root sources)
             conn.execute("DELETE FROM source_registry WHERE run_id = ?", (run_id,))
@@ -1245,12 +1382,13 @@ class PonyHypergraphDB:
 
                 conn.execute(
                     """
-                    INSERT OR REPLACE INTO nodes (node_id, fixture_id, node_type, label, epistemic_tag, payload_json, source_id, updated_at_utc)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    INSERT OR REPLACE INTO nodes (node_id, fixture_id, run_id, node_type, label, epistemic_tag, payload_json, source_id, updated_at_utc)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         nid,
                         fixture_id,
+                        run_id,
                         ntype,
                         node.get("label", nid),
                         tag,
@@ -1269,10 +1407,10 @@ class PonyHypergraphDB:
                         ep_type = "market_target" if ep.startswith(("cat_", "mkt_")) else "tactical"
                         conn.execute(
                             """
-                            INSERT OR REPLACE INTO nodes (node_id, fixture_id, node_type, label, epistemic_tag, payload_json, source_id, updated_at_utc)
-                            VALUES (?, ?, ?, ?, 'CALCULATED', '{}', NULL, ?)
+                            INSERT OR REPLACE INTO nodes (node_id, fixture_id, run_id, node_type, label, epistemic_tag, payload_json, source_id, updated_at_utc)
+                            VALUES (?, ?, ?, ?, ?, 'CALCULATED', '{}', NULL, ?)
                             """,
-                            (ep, fixture_id, ep_type, ep, now_utc),
+                            (ep, fixture_id, run_id, ep_type, ep, now_utc),
                         )
                 rel = e.get("relation", "supports")
                 rel = rel if rel in VALID_EDGE_RELATIONS else "supports"
@@ -1328,12 +1466,13 @@ class PonyHypergraphDB:
                     conn.execute(
                         """
                         INSERT OR REPLACE INTO nodes
-                        (node_id, fixture_id, node_type, label, epistemic_tag, payload_json, source_id, updated_at_utc)
-                        VALUES (?, ?, 'canonical_market', ?, 'EXTRACTED', ?, NULL, ?)
+                        (node_id, fixture_id, run_id, node_type, label, epistemic_tag, payload_json, source_id, updated_at_utc)
+                        VALUES (?, ?, ?, 'canonical_market', ?, 'EXTRACTED', ?, NULL, ?)
                         """,
                         (
                             cid,
                             fixture_id,
+                            run_id,
                             f"Mercado Canónico {spec.category_id}: {spec.key} ({spec.family})",
                             c_payload,
                             now_utc,
@@ -1350,9 +1489,16 @@ class PonyHypergraphDB:
                     ref_node_id = str(n["node_id"])
                     break
 
+            scaffolded_edges = 0
+            targeted_cats = set()
+            for ep in edge_endpoints:
+                m_ep = re.match(r"^(?:cat|mkt)_(\d{2})(?:_|\b)", str(ep).lower())
+                if m_ep:
+                    targeted_cats.add(f"cat_{m_ep.group(1)}")
+
             if ref_node_id:
                 for dcat in ("cat_09", "cat_10", "cat_26", "cat_27", "cat_28"):
-                    if dcat not in edge_endpoints:
+                    if dcat not in edge_endpoints and dcat not in targeted_cats:
                         edge_id = hashlib.sha256(f"{run_id}:{ref_node_id}:enabled:{dcat}".encode("utf-8")).hexdigest()[:14]
                         conn.execute(
                             """
@@ -1363,9 +1509,12 @@ class PonyHypergraphDB:
                             (edge_id, fixture_id, run_id, ref_node_id, dcat, now_utc),
                         )
                         edge_endpoints.add(dcat)
+                        scaffolded_edges += 1
         return {
             "nodes_loaded": loaded_nodes,
-            "edges_loaded": len(edges),
+            "edges_loaded": len(edges) + scaffolded_edges,
+            "explicit_edges_loaded": len(edges),
+            "scaffolded_edges_loaded": scaffolded_edges,
             "sources_loaded": loaded_sources,
             "observations_loaded": loaded_observations,
         }
@@ -1411,10 +1560,7 @@ class PonyHypergraphDB:
         Also detects active shot-blocking duel nodes (`inst_06_blocked_shots_split`) and structural `tactical_traps`.
         """
         with self._connect() as conn:
-            nodes = conn.execute(
-                "SELECT node_id, node_type, label FROM nodes WHERE fixture_id = ?",
-                (fixture_id,),
-            ).fetchall()
+            nodes = self._fetch_nodes_for_run(conn, fixture_id, run_id, "node_id, node_type, label")
             edges = conn.execute(
                 """
                 SELECT source_node_id, target_node_id, relation, weight, polarity, epistemic_tag, counter_hypothesis, sample_n
@@ -1423,28 +1569,6 @@ class PonyHypergraphDB:
                 """,
                 (fixture_id, run_id),
             ).fetchall()
-
-        has_shot_block_duel = False
-        has_block_collapse_mismatch = False
-        for n in nodes:
-            nid_u = str(n["node_id"]).upper()
-            lbl_u = str(n["label"]).upper()
-            if any(k in nid_u or k in lbl_u for k in ("BLOWOUT", "DEFENSIVE_COLLAPSE", "DEF_CRISIS", "3_CBS_OUT", "CRISIS_DEFENS", "GOLEADA")):
-                has_block_collapse_mismatch = True
-            if any(neg in nid_u or neg in lbl_u for neg in ("SIN BLOQUE", "NO BLOCK", "NO SHOT BLOCK")):
-                continue
-            if (
-                "BLOCK" in nid_u
-                or "BLOQUEO" in lbl_u
-                or "BLOQUE BAJO" in lbl_u
-                or "LOW BLOCK" in lbl_u
-                or ("BLOQUE" in lbl_u and any(w in lbl_u for w in ("SHOT", "REMAT", "TIRO", "BAJO", "COMPACT")))
-            ):
-                has_shot_block_duel = True
-        if has_block_collapse_mismatch:
-            has_shot_block_duel = False
-
-        tactical_traps = _detect_tactical_traps(nodes, edges)
 
         in_pos: Dict[str, float] = {}
         in_neg: Dict[str, float] = {}
@@ -1467,6 +1591,35 @@ class PonyHypergraphDB:
                 in_pos[v] = in_pos.get(v, 0.0) + w
             else:
                 in_neg[v] = in_neg.get(v, 0.0) + w
+
+        inhibited_nodes = {nid for nid in (set(in_pos) | set(in_neg)) if in_neg.get(nid, 0.0) > in_pos.get(nid, 0.0) + 1e-6}
+        has_shot_block_duel = False
+        has_block_collapse_mismatch = False
+        for n in nodes:
+            raw_nid = str(n["node_id"])
+            if raw_nid in inhibited_nodes:
+                continue
+            nid_u = raw_nid.upper()
+            lbl_u = str(n["label"]).upper()
+            if (
+                any(k in nid_u or k in lbl_u for k in ("BLOWOUT", "DEFENSIVE_COLLAPSE", "DEF_CRISIS", "3_CBS_OUT", "CRISIS_DEFENS", "GOLEADA"))
+                and not any(neg in nid_u or neg in lbl_u for neg in ("NO BLOWOUT", "NO_BLOWOUT", "SIN GOLEADA", "SIN_GOLEADA"))
+            ):
+                has_block_collapse_mismatch = True
+            if any(neg in nid_u or neg in lbl_u for neg in ("SIN BLOQUE", "SIN_BLOQUE", "NO BLOCK", "NO_BLOCK", "NO SHOT BLOCK")):
+                continue
+            if (
+                "BLOCK" in nid_u
+                or "BLOQUEO" in lbl_u
+                or "BLOQUE BAJO" in lbl_u
+                or "LOW BLOCK" in lbl_u
+                or ("BLOQUE" in lbl_u and any(w in lbl_u for w in ("SHOT", "REMAT", "TIRO", "BAJO", "COMPACT")))
+            ):
+                has_shot_block_duel = True
+        if has_block_collapse_mismatch:
+            has_shot_block_duel = False
+
+        tactical_traps = _detect_tactical_traps(nodes, edges)
 
         # Precompute 1-hop net signal and 2-hop flow for every node in the graph
         net_1hop_map: Dict[str, float] = {}
@@ -1548,10 +1701,7 @@ class PonyHypergraphDB:
         Writes to `out_path` and any `extra_out_paths`.
         """
         with self._connect() as conn:
-            nodes = conn.execute(
-                "SELECT node_id, node_type, label, epistemic_tag FROM nodes WHERE fixture_id = ?",
-                (fixture_id,),
-            ).fetchall()
+            nodes = self._fetch_nodes_for_run(conn, fixture_id, run_id, "node_id, node_type, label, epistemic_tag")
             edges = conn.execute(
                 "SELECT source_node_id, target_node_id, relation, weight, polarity, epistemic_tag, mechanism_why, counter_hypothesis, sample_n FROM causal_edges WHERE fixture_id = ? AND run_id = ?",
                 (fixture_id, run_id),
@@ -1655,16 +1805,23 @@ class PonyHypergraphDB:
     def explain_node(self, fixture_id: str, node_id: str, run_id: Optional[str] = None) -> Dict[str, Any]:
         """Returns node metadata plus all incoming and outgoing causal edges."""
         with self._connect() as conn:
-            node_row = conn.execute(
-                "SELECT node_id, node_type, label, epistemic_tag, payload_json FROM nodes WHERE fixture_id = ? AND node_id = ?",
-                (fixture_id, node_id),
-            ).fetchone()
             if run_id:
+                node_row = conn.execute(
+                    "SELECT node_id, node_type, label, epistemic_tag, payload_json FROM nodes WHERE fixture_id = ? AND run_id = ? AND node_id = ?",
+                    (fixture_id, run_id, node_id),
+                ).fetchone() or conn.execute(
+                    "SELECT node_id, node_type, label, epistemic_tag, payload_json FROM nodes WHERE fixture_id = ? AND run_id = '' AND node_id = ?",
+                    (fixture_id, node_id),
+                ).fetchone()
                 edges = conn.execute(
                     "SELECT source_node_id, target_node_id, relation, weight, polarity, epistemic_tag, mechanism_why, counter_hypothesis FROM causal_edges WHERE fixture_id = ? AND run_id = ? AND (source_node_id = ? OR target_node_id = ?)",
                     (fixture_id, run_id, node_id, node_id),
                 ).fetchall()
             else:
+                node_row = conn.execute(
+                    "SELECT node_id, node_type, label, epistemic_tag, payload_json FROM nodes WHERE fixture_id = ? AND node_id = ? ORDER BY updated_at_utc DESC LIMIT 1",
+                    (fixture_id, node_id),
+                ).fetchone()
                 edges = conn.execute(
                     "SELECT source_node_id, target_node_id, relation, weight, polarity, epistemic_tag, mechanism_why, counter_hypothesis FROM causal_edges WHERE fixture_id = ? AND (source_node_id = ? OR target_node_id = ?)",
                     (fixture_id, node_id, node_id),

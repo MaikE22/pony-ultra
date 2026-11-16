@@ -19,4 +19,4 @@ Antes de aprobar **Pick 1, Pick 2 y Pick 3**, somete a cada candidato a las **3 
 
 ## Ronda 3: Frontera de los 5 Guiones al Descanso (`inst_09`, `inst_10`), Sheaf y Colinealidad
 - Audita **`script_distribution`**: ¿qué pasa con el pick bajo los 5 regímenes (`0_0_DEADLOCK_SIEGE`, `BALANCED_1_1_FRICTION`, `HIGH_EVENT_DRAW_TRANSITION`, `EARLY_BREAKTHROUGH_OPEN`, **`BLOWOUT_MERCY_THROTTLE`** `inst_10` con `diff_1 >= 3` -> `0.76x` remates / `1.14x` SOT)? ¿La línea de tarjetas soporta la sobredispersión Gamma-Poisson **`inst_09_referee_card_dispersion`** (`k=4.5`)?
-- Verifica ausencia de **`CROSS_DIRECTION_SHEAF_CONFLICT`** (`frust < 0.40`), `lift <= 1.35`, `phi <= 0.42`, `BT_CR < 0.10` y dependencia `P(A ∧ B)` en `selector_k.py`.
+- Verifica ausencia de **`CROSS_DIRECTION_SHEAF_CONFLICT`** (`frust < 0.40`), `lift <= 1.35`, `|phi| <= 0.42` intra-familia y `|phi| <= 0.45` universal (con `P(B|A) <= 1.0` exacto incl. AH `.25/.75`), `BT_CR < 0.10`, ausencia de divergencia injustificada (`inst_11_market_line_divergence_guard`) y dependencia `P(A ∧ B)` en `selector_k.py`.

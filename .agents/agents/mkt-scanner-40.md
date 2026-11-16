@@ -19,10 +19,11 @@ Eres responsable del **Sistema J**. Inventarías honestamente las **40 categorí
 1. Ningún mercado de 1ª Mitad (`1T`), 2ª Mitad (`2T`) o `HT/FT` es válido (`PreToolUse` en `hook_gate.py` bloqueará cualquier `input_bundle.json` que viole `FT_90`).
 2. Separa siempre: `offer_status` (`AVAILABLE`, `NOT_OFFERED_VERIFIED`, `UNKNOWN`, `BLOCKED`), `access_status` y `model_status`.
 3. Las cuotas (`odds_decimal`) se registran únicamente como identificador de la línea (`odds_identification_only`), jamás para calcular EV ni ordenar picks. Evita incluir líneas triviales de información nula (`P > 89%` en `01/02/03`, sin veto duro por cuota), pues `selector_k.py` las rechaza en `K1` como `TRIVIAL_LOW_INFORMATION_LINE`.
-4. **Armonización `Nutmeg` (`Instinct 06`) + Auditoría `Set-Piece & Role Gate`:**
-   - Mercados `11`–`17` (Remates totales): incluyen tiros bloqueados y postes.
-   - Mercados `18`–`24` (Tiros a puerta / SOT): excluyen tiros bloqueados y postes.
-   - Mercado `25` (Atajadas de arquero): verificar identidad del portero titular proyectado.
+4. **Armonización `Nutmeg` (`Instinct 06`), Alternativas (`14-16`/`21-23`) y Volumen Secundario (`25`, `29-40`):**
+   - Mercados `11`–`17` (`14`–`16` líneas alternativas de remates): incluyen tiros bloqueados y postes. Verifica monotonicidad estricta de cuotas (`Over`: cuota sube al subir línea).
+   - Mercados `18`–`24` (`21`–`23` líneas alternativas SOT): excluyen tiros bloqueados y postes.
+   - Mercado `25` (Atajadas de arquero): verificar identidad y `starter_confirmed` del portero titular + rule DNP (`dnp_rule_verified: true`).
+   - Mercados `29`–`40` (Saques de meta `29-31`, Banda `32-34`, Entradas `35-37`, Pases Opta `38-40`): capturar líneas reales ofrecidas antes de marcar `NOT_OFFERED_VERIFIED`, evitando duplicar familias o dejar `UNKNOWN`.
    - Mercados `17`, `24`, `25`: verificar obligatoriamente regla DNP (`dnp_rule_verified: true`) y asegurar que todo jugador de mercados `17`/`24` esté declarado en `player_profiles` con su **`role` exacto** (`"striker"`, `"winger"`, `"am"`, `"dm"`, `"cb"`, `"fb"`, `"gk"`) y condición de balón parado (`"penalty_taker"`/`"fk_taker"`). Los perfiles `DM`/`CB`/`FB`/`GK` con `<1.8` tiros/90 quedan topeados (`share <= 0.14`, `0.90x` SOT) en `simulator_ft90.py`.
 5. **Cobertura Total de 40 Categorías sin `UNKNOWN`, Colisiones ni Omisión de Mercados (Obligatorio):**
    - Está PROHIBIDO truncar u omitir ofertas válidas ya verificadas en el inventario comercial; todas las líneas disponibles reales (1X2, 1X/X2, DNB, AH, Goles, Córners, Tarjetas, Atajadas, Props) deben pasar íntegramente al `input_bundle.json`.

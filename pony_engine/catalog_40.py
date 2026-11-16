@@ -451,10 +451,13 @@ def generate_canonical_benchmark_offers(
                 continue
             eo_parent = eo_spec.parent_category_id or eo_cid
             eo_tgt = str(eo.get("target", "")).strip().lower()
+            eo_pnm = str(eo.get("player_name", "")).strip().lower()
             eo_dir = str(eo.get("direction", "")).strip().lower()
             eo_line = _safe_finite_float(eo.get("line"))
             norm_l = round(eo_line, 3) if eo_line is not None else None
             used_sigs.add((eo_parent, eo_tgt, eo_dir, norm_l))
+            if eo_pnm:
+                used_sigs.add((eo_parent, eo_pnm, eo_dir, norm_l))
 
     def _pick_unique_line(cid: str, tgt: str, dirs: Tuple[str, ...], base_line: float) -> float:
         if not enforce_unique:
@@ -462,7 +465,7 @@ def generate_canonical_benchmark_offers(
         spec_c = CATALOG_BY_ID[cid]
         parent_c = spec_c.parent_category_id or cid
         tgt_l = tgt.strip().lower()
-        for off in (0.0, 1.0, 2.0, -1.0, 3.0, -2.0, 4.0, -3.0, 5.0):
+        for off in (0.0, 1.0, 2.0, -1.0, 3.0, -2.0, 4.0, -3.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0):
             cand = round(base_line + off, 3)
             if cand < 0.5:
                 continue
@@ -470,7 +473,7 @@ def generate_canonical_benchmark_offers(
                 for d in dirs:
                     used_sigs.add((parent_c, tgt_l, d.lower(), cand))
                 return cand
-        return base_line
+        return round(base_line + 11.0, 3)
 
     # Unpack records
     rec_list: List[Dict[str, Any]] = []
@@ -765,6 +768,10 @@ def generate_canonical_benchmark_offers(
                 })
         else:
             _LOGGER.warning(f"Category {cat_id} has no benchmark metric mapping; skipping.")
+
+    for b_off in benchmark_offers:
+        if isinstance(b_off, dict):
+            b_off.setdefault("settlement_period", b_off.get("period", "FT_90"))
 
     return benchmark_offers
 

@@ -21,6 +21,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 import time
 import urllib.error
 import urllib.parse
@@ -306,6 +307,8 @@ def ensure_score_configs(force: bool = False) -> Dict[str, Any]:
     """
     global _SCORE_CONFIG_CACHE, _PROJECT_ID
     cfg = get_langfuse_config()
+    if _is_ephemeral_or_disabled_test("score_configs", cfg, force_live=force):
+        return {"status": "SKIPPED_DISABLED", "configs": {}}
     if not cfg["configured"]:
         return {"status": "SKIPPED_NO_CREDENTIALS", "configs": {}}
 
@@ -380,6 +383,8 @@ def ensure_model_definitions() -> Dict[str, Any]:
     Registers the 6 deterministic PONY-ULTRA subagent models in Langfuse for exact token usage attribution.
     """
     cfg = get_langfuse_config()
+    if _is_ephemeral_or_disabled_test("metrics_v2", cfg):
+        return {"status": "SKIPPED_DISABLED"}
     if not cfg["configured"]:
         return {"status": "SKIPPED_NO_CREDENTIALS"}
 
@@ -419,6 +424,8 @@ def ensure_annotation_queue(
 ) -> Dict[str, Any]:
     """Ensures the annotation queue exists in Langfuse for post-mortem human/expert review."""
     cfg = get_langfuse_config()
+    if _is_ephemeral_or_disabled_test("metrics_v2", cfg):
+        return {"status": "SKIPPED_DISABLED"}
     if not cfg["configured"]:
         return {"status": "SKIPPED_NO_CREDENTIALS"}
 
@@ -468,6 +475,8 @@ def add_trace_comment(
 ) -> Dict[str, Any]:
     """Attaches a markdown audit comment to a Trace, Observation, or Session in Langfuse."""
     cfg = get_langfuse_config()
+    if _is_ephemeral_or_disabled_test("metrics_v2", cfg):
+        return {"status": "SKIPPED_DISABLED"}
     if not cfg["configured"]:
         return {"status": "SKIPPED_NO_CREDENTIALS"}
 
@@ -494,6 +503,8 @@ def flush_outbox(max_items: int = 50) -> Dict[str, Any]:
         return {"flushed_count": 0, "remaining_count": 0, "status": "NO_OUTBOX"}
 
     cfg = get_langfuse_config()
+    if _is_ephemeral_or_disabled_test("outbox_flush", cfg):
+        return {"flushed_count": 0, "status": "SKIPPED_DISABLED"}
     if not cfg["configured"]:
         return {"flushed_count": 0, "status": "SKIPPED_NO_CREDENTIALS"}
 
@@ -521,6 +532,8 @@ def flush_outbox(max_items: int = 50) -> Dict[str, Any]:
 
             otel_code = 200
             score_code = 200
+            otel_resp: Any = {}
+            score_resp: Any = {}
             if otlp:
                 otel_code, otel_resp = _http_request(
                     "POST",
@@ -531,11 +544,11 @@ def flush_outbox(max_items: int = 50) -> Dict[str, Any]:
             if batch:
                 score_code, score_resp = _http_request("POST", "/api/public/ingestion", {"batch": batch})
 
-            if otel_code in (200, 201, 202) and score_code in (200, 201, 207):
+            if otel_code in (200, 201, 202) and _ingestion_succeeded(score_code, score_resp):
                 flushed += 1
             else:
                 remaining_lines.append(raw_line)
-                errors.append({"run_id": entry.get("run_id"), "otel_status": otel_code, "score_status": score_code})
+                errors.append({"run_id": entry.get("run_id"), "otel_status": otel_code, "score_status": score_code, "score_errors": score_resp.get("errors") if isinstance(score_resp, dict) else None})
                 if otel_code in (-1, 429, 500, 502, 503, 504) or score_code in (-1, 429, 500, 502, 503, 504):
                     remaining_lines.extend(valid_lines[idx + 1:])
                     break
@@ -725,9 +738,20 @@ def build_run_ingestion_batch(
 
     root_span_id_hex = deterministic_span_id_hex(f"{trace_id_hex}:root:dir-orchestrator")
     selector_span_id_hex = deterministic_span_id_hex(f"{trace_id_hex}:span:phase6a:selector-k2")
-    ts_iso = _iso_now()
-
-    base_ns = int(time.time() * 1_000_000_000) - 1_500_000_000
+    t_core = master_output.get("temporal_core", {})
+    anchor_iso = str(t_core.get("as_of_utc") or "").strip()
+    ts_iso = anchor_iso or _iso_now()
+    base_ns = 0
+    if anchor_iso:
+        try:
+            dt_anchor = datetime.fromisoformat(anchor_iso.replace("Z", "+00:00"))
+            base_ns = int(dt_anchor.timestamp() * 1_000_000_000) - 1_500_000_000
+        except Exception:
+            base_ns = 0
+    if base_ns <= 0:
+        digest_seed = hashlib.sha256(f"{run_id}:{master_output.get('receipt_sha256', '')}".encode("utf-8")).hexdigest()[:8]
+        # Deterministic timestamp anchored cleanly within v3.6 window (prevents duplicate spans on re-sync)
+        base_ns = (1_763_000_000 + (int(digest_seed, 16) % 86_400)) * 1_000_000_000
     ms = 1_000_000
 
     h_name = (bundle or {}).get("home_params", {}).get("name") or fixture_id.split("_vs_")[0].replace("fix_", "")
@@ -737,7 +761,6 @@ def build_run_ingestion_batch(
     competition = str((bundle or {}).get("competition", "OFFICIALLY_VERIFIED"))
     release_tag = master_output.get("receipt_sha256", f"v{v_tag.replace('.', '')}")[:12]
 
-    t_core = master_output.get("temporal_core", {})
     t_regime = t_core.get("temporal_regime", "STANDARD")
     cert = master_output.get("coverage_certificate", {})
     selected_picks = master_output.get("selected_picks", [])
@@ -1133,19 +1156,24 @@ def build_run_ingestion_batch(
     else:
         epistemic_extracted_ratio = 1.0
 
-    round1_regime_nutmeg_ok = (
-        1
-        if all(
-            (str(p.get("category_id", "")).zfill(2) not in ("01", "02", "03") or float(p.get("probability", 0.0)) <= 0.89)
-            and float(p.get("probability", 0.0)) < 0.999
-            and bool(p.get("starter_confirmed", True))
-            and not bool(p.get("poacher_isolation_risk", False))
-            for p in selected_picks
+    if selected_picks:
+        round1_regime_nutmeg_ok = (
+            1
+            if all(
+                (str(p.get("category_id", "")).zfill(2) not in ("01", "02", "03") or float(p.get("probability", 0.0)) <= 0.89)
+                and float(p.get("probability", 0.0)) < 0.999
+                and bool(p.get("starter_confirmed", True))
+                and not bool(p.get("poacher_isolation_risk", False))
+                for p in selected_picks
+            )
+            else 0
         )
-        else 0
-    )
-    round2_graph_support_ok = 1 if (zero_orphans_ok == 1 and (not selected_picks or mean_tactical >= 0.65)) else 0
-    round3_stress_portfolio_ok = 1 if (sheaf_veto_ok == 1 and phi_ok == 1 and bt_cr_ok == 1) else 0
+        round2_graph_support_ok = 1 if (zero_orphans_ok == 1 and mean_tactical >= 0.65) else 0
+        round3_stress_portfolio_ok = 1 if (sheaf_veto_ok == 1 and phi_ok == 1 and bt_cr_ok == 1) else 0
+    else:
+        round1_regime_nutmeg_ok = 0
+        round2_graph_support_ok = 0
+        round3_stress_portfolio_ok = 0
     red_judge_verdict_score = round(
         (round1_regime_nutmeg_ok + round2_graph_support_ok + round3_stress_portfolio_ok) / 3.0, 4
     )
@@ -1364,7 +1392,20 @@ def _is_ephemeral_or_disabled_test(run_id: Any, cfg: Dict[str, Any], force_live:
         return False
     if str(os.environ.get("PONY_DISABLE_LANGFUSE", "")).strip().lower() in ("1", "true", "yes"):
         return True
-    if str(run_id).startswith("test_"):
+    if "PYTEST_CURRENT_TEST" in os.environ or "pytest" in sys.modules or "unittest" in sys.modules:
+        return True
+    if str(run_id).startswith(("test_", "run_test_", "run_sheaf_")):
+        return True
+    return False
+
+
+def _ingestion_succeeded(code: int, resp: Any) -> bool:
+    """Returns True iff HTTP succeeded AND Langfuse HTTP 207 response contains zero item errors."""
+    if code in (200, 201):
+        return True
+    if code == 207:
+        if isinstance(resp, dict) and resp.get("errors"):
+            return False
         return True
     return False
 
@@ -1414,7 +1455,7 @@ def sync_run_to_langfuse(
     )
     score_code, score_resp = _http_request("POST", "/api/public/ingestion", score_payload)
 
-    if otel_code in (200, 201, 202) and score_code in (200, 201, 207):
+    if otel_code in (200, 201, 202) and _ingestion_succeeded(score_code, score_resp):
         flushed_summary: Dict[str, Any] = {}
         if OUTBOX_PATH.exists():
             try:
@@ -1435,6 +1476,18 @@ def sync_run_to_langfuse(
             "host": cfg["host"],
             "outbox_flushed": flushed_summary,
         }
+
+    try:
+        from pony_engine.sentry_telemetry import capture_sentry_message
+
+        capture_sentry_message(
+            f"Langfuse ingestion queued to outbox for {run_id_str} (otel={otel_code}, scores={score_code})",
+            level="warning",
+            component="langfuse_bridge",
+            tags={"run_id": run_id_str},
+        )
+    except Exception:
+        pass
 
     # Offline fallback outbox
     OUTBOX_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -1572,16 +1625,17 @@ def ingest_post_mortem_scores(
             )
 
     code, resp = _http_request("POST", "/api/public/ingestion", {"batch": events})
+    ingestion_ok = _ingestion_succeeded(code, resp)
 
     queue_res = {}
     if has_anomaly and cfg["configured"]:
         try:
-            queue_res = add_to_annotation_queue("pony-post-mortem-review", root_span_id_hex, object_type="TRACE")
+            queue_res = add_to_annotation_queue("pony-post-mortem-review", trace_id_hex, object_type="TRACE")
         except Exception:
             pass
 
     return {
-        "synced": code in (200, 201, 207),
+        "synced": ingestion_ok,
         "http_status": code,
         "trace_id": trace_id_hex,
         "observation_id": root_span_id_hex,
@@ -1596,6 +1650,12 @@ def sync_prompts_to_langfuse(force: bool = False) -> Dict[str, Any]:
     Registers/updates the 6 subagent system prompts + Frontier Grill-Me in Langfuse Prompt Management v2
     with labels `["production", f"v{ENGINE_VERSION}"]` and persists SHA256 hashes in SQLite `prompt_cache`.
     """
+    cfg = get_langfuse_config()
+    if _is_ephemeral_or_disabled_test("prompts", cfg, force_live=force) and not str(os.environ.get("PONY_FORCE_LANGFUSE_SYNC", "")):
+        if str(os.environ.get("PONY_DISABLE_LANGFUSE", "")).strip().lower() in ("1", "true", "yes") or "PYTEST_CURRENT_TEST" in os.environ or "pytest" in sys.modules or "unittest" in sys.modules:
+            return {"synced_count": 0, "status": "SKIPPED_DISABLED", "errors": []}
+    if not cfg["configured"]:
+        return {"synced_count": 0, "status": "SKIPPED_NO_CREDENTIALS", "errors": []}
     from pony_engine.hypergraph_db import PonyHypergraphDB
 
     db = PonyHypergraphDB()
@@ -1671,6 +1731,19 @@ def sync_skills_to_langfuse(force: bool = False) -> Dict[str, Any]:
     skills (including `SKILL.md` and `references/*.md`), promotes each latest version to `labels: ["production"]`,
     assigns `tags: ["pony-ultra", f"v{ENGINE_VERSION}", "ft90"]`, and persists SHA256 in SQLite `prompt_cache`.
     """
+    cfg = get_langfuse_config()
+    if (
+        not str(cfg.get("public_key", "")).startswith("pk-lf-mock")
+        and (
+            str(os.environ.get("PONY_DISABLE_LANGFUSE", "")).strip().lower() in ("1", "true", "yes")
+            or "PYTEST_CURRENT_TEST" in os.environ
+            or "pytest" in sys.modules
+            or "unittest" in sys.modules
+        )
+    ):
+        return {"synced_count": 0, "status": "SKIPPED_DISABLED", "errors": []}
+    if not cfg["configured"]:
+        return {"synced_count": 0, "status": "SKIPPED_NO_CREDENTIALS", "errors": []}
     from pony_engine.hypergraph_db import PonyHypergraphDB
 
     db = PonyHypergraphDB()
@@ -1762,14 +1835,22 @@ def run_langfuse_dataset_experiment(
     dataset_name: str = "pony-ultra-golden-fixtures",
     experiment_name: Optional[str] = None,
     runs_root: Optional[Path] = None,
+    limit: int = 5,
+    run_ids: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """
     1. Syncs Prompts (v2) and Skills (BETA) to Langfuse Pro Cloud + SQLite `prompt_cache`.
     2. Creates/ensures the Langfuse Dataset `pony-ultra-golden-fixtures`.
-    3. Iterates over all match runs in `D:\\GOAL\\runs\\*` that have an `input_bundle.json`.
+    3. Iterates over bounded recent match runs in `D:\\GOAL\\runs\\*` (excluding test dirs) that have an `input_bundle.json`.
     4. Upserts each match as a DatasetItem (`POST /api/public/dataset-items`).
-    5. Syncs the OTLP v4 12-span trace + 21 scores and links it (`traceId` + `observationId`) to the Dataset Run.
+    5. Syncs the OTLP v4 trace + 21 scores and links it (`traceId` + `observationId`) via `/api/public/dataset-run-items`.
     """
+    cfg = get_langfuse_config()
+    if _is_ephemeral_or_disabled_test("dataset_exp", cfg):
+        return {"status": "SKIPPED_DISABLED", "runs_processed": 0, "runs": []}
+    if not cfg["configured"]:
+        return {"status": "SKIPPED_NO_CREDENTIALS", "runs_processed": 0, "runs": []}
+
     exp_name = experiment_name or f"v{ENGINE_VERSION}-otel-v4-verified"
     prompts_sync = sync_prompts_to_langfuse(force=False)
     skills_sync = sync_skills_to_langfuse(force=False)
@@ -1786,14 +1867,22 @@ def run_langfuse_dataset_experiment(
         },
     )
 
+    candidate_dirs = [
+        d
+        for d in sorted(r_root.iterdir(), reverse=True)
+        if d.is_dir()
+        and not d.name.startswith(("test_", "run_test_", "run_sheaf_"))
+        and (d / "input_bundle.json").exists()
+        and (d / "7_master_receipt.json").exists()
+        and (not run_ids or d.name in run_ids)
+    ]
+    if limit and limit > 0 and not run_ids:
+        candidate_dirs = candidate_dirs[:limit]
+
     linked_runs: List[Dict[str, Any]] = []
-    for run_dir in sorted(r_root.iterdir()):
-        if not run_dir.is_dir() or run_dir.name.startswith("test_"):
-            continue
+    for run_dir in sorted(candidate_dirs):
         bundle_path = run_dir / "input_bundle.json"
         receipt_path = run_dir / "7_master_receipt.json"
-        if not bundle_path.exists() or not receipt_path.exists():
-            continue
 
         bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
         master = json.loads(receipt_path.read_text(encoding="utf-8"))
@@ -1878,6 +1967,8 @@ def query_langfuse_metrics_v2(from_days: int = 7) -> Dict[str, Any]:
     Returns real-time aggregated observation counts, average numeric scores, and boolean score distributions.
     """
     cfg = get_langfuse_config()
+    if _is_ephemeral_or_disabled_test("metrics_v2", cfg):
+        return {"status": "SKIPPED_DISABLED"}
     if not cfg["configured"]:
         return {"status": "SKIPPED_NO_CREDENTIALS"}
 
@@ -1968,6 +2059,8 @@ def query_langfuse_metrics(limit: int = 15) -> Dict[str, Any]:
     p_code, p_resp = _http_request("GET", "/api/public/v2/prompts?limit=20")
     sk_code, sk_resp = _http_request("GET", "/api/public/skills?limit=20")
     sc_code, sc_resp = _http_request("GET", "/api/public/score-configs?limit=50")
+    exp_from = (datetime.now(timezone.utc) - timedelta(days=14)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    exp_code, exp_resp = _http_request("GET", f"/api/public/experiments?fromStartTime={urllib.parse.quote(exp_from)}&limit=10")
     m2_res = query_langfuse_metrics_v2(from_days=7)
 
     observations = o_resp.get("data", []) if isinstance(o_resp, dict) else []
@@ -1975,6 +2068,7 @@ def query_langfuse_metrics(limit: int = 15) -> Dict[str, Any]:
     prompts = p_resp.get("data", []) if isinstance(p_resp, dict) else []
     skills = sk_resp.get("data", []) if isinstance(sk_resp, dict) else []
     configs = sc_resp.get("data", []) if isinstance(sc_resp, dict) else []
+    experiments = exp_resp.get("data", []) if isinstance(exp_resp, dict) else []
 
     return {
         "observations_v2_http_status": o_code,
@@ -1983,12 +2077,14 @@ def query_langfuse_metrics(limit: int = 15) -> Dict[str, Any]:
         "prompts_v2_http_status": p_code,
         "skills_beta_http_status": sk_code,
         "score_configs_http_status": sc_code,
+        "experiments_v4_http_status": exp_code,
         "metrics_v2_http_status": m2_res.get("observations_http_status", 0),
         "observations_count_returned": len(observations),
         "scores_count_returned": len(scores),
         "prompts_count_returned": len(prompts),
         "skills_count_returned": len(skills),
         "score_configs_count_returned": len(configs),
+        "experiments_count_returned": len(experiments),
         "recent_observations": [
             {
                 "id": o.get("id"),
@@ -1997,7 +2093,7 @@ def query_langfuse_metrics(limit: int = 15) -> Dict[str, Any]:
                 "name": o.get("name"),
                 "environment": o.get("environment"),
                 "promptName": o.get("promptName"),
-                "model": o.get("providedModelName"),
+                "model": o.get("providedModelName") or o.get("internalModelId"),
             }
             for o in observations[:10]
         ],

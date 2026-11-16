@@ -320,8 +320,16 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
 
     h_params = bundle.get("home_params") or {}
     a_params = bundle.get("away_params") or {}
-    h_raw = h_params.get("player_profiles", [])
-    a_raw = a_params.get("player_profiles", [])
+    h_raw = h_params.get("player_profiles")
+    a_raw = a_params.get("player_profiles")
+    if h_raw is None:
+        h_raw = []
+    if a_raw is None:
+        a_raw = []
+    if not isinstance(h_raw, (list, dict)) or not isinstance(a_raw, (list, dict)):
+        errors.append("home_params/away_params 'player_profiles' must be a list or dict")
+        h_raw = h_raw if isinstance(h_raw, (list, dict)) else []
+        a_raw = a_raw if isinstance(a_raw, (list, dict)) else []
     explicit_roles_present = True
     for prof_container in (h_raw, a_raw):
         items = prof_container if isinstance(prof_container, list) else (list(prof_container.values()) if isinstance(prof_container, dict) else [])
@@ -345,8 +353,16 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
     )
     errors.extend(prof_errors)
     warnings.extend(prof_warnings)
-    h_profiles = {p.get("player") for p in h_raw if isinstance(p, dict)} if isinstance(h_raw, list) else set((h_raw or {}).keys())
-    a_profiles = {p.get("player") for p in a_raw if isinstance(p, dict)} if isinstance(a_raw, list) else set((a_raw or {}).keys())
+    h_profiles = (
+        {str(p.get("player") or p.get("player_name") or p.get("name") or "").strip() for p in h_raw if isinstance(p, dict)}
+        if isinstance(h_raw, list)
+        else {str(k).strip() for k in (h_raw or {}).keys()}
+    )
+    a_profiles = (
+        {str(p.get("player") or p.get("player_name") or p.get("name") or "").strip() for p in a_raw if isinstance(p, dict)}
+        if isinstance(a_raw, list)
+        else {str(k).strip() for k in (a_raw or {}).keys()}
+    )
     all_profiles = {p for p in (h_profiles | a_profiles) if p}
     unconfirmed_starters = set()
     targeted_unconfirmed_starters = set()
@@ -356,10 +372,11 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
             has_confirmed_starter = False
             for p in prof_container:
                 if isinstance(p, dict):
+                    p_disp = str(p.get("player") or p.get("player_name") or p.get("name") or "").strip()
                     is_unconfirmed = (p.get("starter_confirmed") is False or p.get("starter_projected") is False)
                     if is_unconfirmed:
-                        if p.get("player"):
-                            unconfirmed_starters.add(p.get("player"))
+                        if p_disp:
+                            unconfirmed_starters.add(p_disp)
                     else:
                         has_confirmed_starter = True
             if not has_confirmed_starter:
@@ -368,9 +385,11 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
             has_confirmed_starter = False
             for p_name, p_data in prof_container.items():
                 if isinstance(p_data, dict):
+                    p_disp = str(p_data.get("player") or p_data.get("player_name") or p_data.get("name") or p_name).strip()
                     is_unconfirmed = (p_data.get("starter_confirmed") is False or p_data.get("starter_projected") is False)
                     if is_unconfirmed:
-                        unconfirmed_starters.add(p_name)
+                        if p_disp:
+                            unconfirmed_starters.add(p_disp)
                     else:
                         has_confirmed_starter = True
             if not has_confirmed_starter:
@@ -380,6 +399,7 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
     seen_sel_keys = set()
     monotonic_groups: Dict[ Any, List[ Any ] ] = {}
     has_discipline_offers = False
+    has_player_offers = False
 
     for idx, offer in enumerate(bundle.get("offers", [])):
         if not isinstance(offer, dict):
@@ -395,17 +415,28 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
 
         cat_id = str(offer.get("category_id", "")).zfill(2)
         spec = CATALOG_BY_ID.get(cat_id)
-        period = str(offer.get("settlement_period", "FT_90"))
+        raw_settle = offer.get("settlement_period")
+        raw_period = offer.get("period")
+        if raw_settle and raw_period:
+            period = str(raw_period) if not is_period_allowed(str(raw_period)) else str(raw_settle)
+        else:
+            period = str(raw_settle or raw_period or "FT_90")
         target = str(offer.get("target", ""))
         direction = str(offer.get("direction", "")).strip().lower()
 
         if cat_id in ("09", "10", "26", "27", "28"):
             has_discipline_offers = True
+        if cat_id in ("17", "24"):
+            has_player_offers = True
 
         if cat_id not in CATALOG_BY_ID:
             errors.append(f"Offer '{sel_key}' has invalid category_id '{cat_id}' (must be 01..40)")
-        if not is_period_allowed(period) or any(k in sel_key.lower() for k in FORBIDDEN_MARKET_KEYWORDS):
-            errors.append(f"Offer '{sel_key}' violates FT_90 invariant (period='{period}')")
+        if (
+            not is_period_allowed(period)
+            or (raw_period and not is_period_allowed(str(raw_period)))
+            or any(k in sel_key.lower() for k in FORBIDDEN_MARKET_KEYWORDS)
+        ):
+            errors.append(f"Offer '{sel_key}' violates FT_90 invariant (period='{raw_period or period}')")
 
         # P-03: Evaluate offer.get("player_name") or offer.get("target")
         candidate_player = offer.get("player_name") or offer.get("target") or ""
@@ -456,7 +487,7 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
             except (TypeError, ValueError):
                 pass
 
-        if edge_support_map and resolve_market_graph_support(
+        if not edge_support_map or resolve_market_graph_support(
             sel_key=sel_key,
             cat_id=cat_id,
             target=target,
@@ -570,9 +601,12 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
                 break
     deep_dive_5_pillars = {
         "coach_sample_ok": coach_sample_ok,
-        "starters_ok": len(targeted_unconfirmed_starters) == 0 and not has_team_without_confirmed_starters,
+        "starters_ok": len(targeted_unconfirmed_starters) == 0 and not has_team_without_confirmed_starters and not (has_player_offers and not all_profiles),
         "rest_21d_ok": bool(has_rest_signal),
-        "referee_ok": (not has_discipline_offers) or has_ref_node or ("referee_discipline_multiplier" in h_params),
+        "referee_ok": has_ref_node or (
+            h_params.get("referee_discipline_multiplier") is not None
+            and a_params.get("referee_discipline_multiplier") is not None
+        ),
         "xg_block_ok": (h_xg is not None and a_xg is not None),
         "xg_divergence_warn": xg_divergence_warn,
         "player_role_audit_ok": player_role_audit_ok,
@@ -605,7 +639,7 @@ def handle_tool_call(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
         info = get_db().init_fixture_and_run(
             home_team=args["home"],
             away_team=args["away"],
-            competition=args.get("competition", "OFFICIALLY_VERIFIED"),
+            competition=args.get("competition", "PENDING_VERIFICATION"),
             season=args.get("season", "2026/27"),
             kickoff_utc=args.get("kickoff_utc"),
             seed=int(args.get("seed", 42)),

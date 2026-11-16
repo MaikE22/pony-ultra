@@ -1,9 +1,10 @@
 """
-PONY-ULTRA 3.6 — Lightweight Sentry Error & Trace Telemetry Helper.
+PONY-ULTRA 3.6 — Lightweight Full Sentry Error, Trace, Span, Log & Metric Telemetry Helper.
 Zero-bloat: defers `sentry_sdk` import until runtime initialization, skips automatically
 under pytest/unittest or ephemeral temp DB runs, and flushes cleanly before short-lived CLI exit.
 """
 import atexit
+import importlib
 import os
 import sys
 from contextlib import nullcontext
@@ -93,6 +94,9 @@ def init_sentry(component: str = "engine", force: bool = False) -> bool:
             environment=environment,
             release=release,
             auto_enabling_integrations=False,
+            enable_logs=True,
+            enable_metrics=True,
+            shutdown_timeout=0.5,
         )
         sentry_sdk.set_tag("pony.component", component)
         _INITIALIZED = True
@@ -114,6 +118,123 @@ def start_sentry_transaction(op: str, name: str) -> Any:
         return sentry_sdk.start_transaction(op=op, name=name)
     except Exception:
         return nullcontext()
+
+
+def start_sentry_span(op: str, description: str = "", name: Optional[str] = None) -> Any:
+    """Starts a child Sentry span if initialized; otherwise returns a zero-cost nullcontext."""
+    if not _INITIALIZED:
+        return nullcontext()
+    try:
+        import sentry_sdk
+
+        desc = description or name or op
+        return sentry_sdk.start_span(op=op, description=desc, name=name or desc)
+    except Exception:
+        return nullcontext()
+
+
+def add_sentry_breadcrumb(
+    category: str,
+    message: str,
+    level: str = "info",
+    data: Optional[Dict[str, Any]] = None,
+) -> None:
+    """Attaches a structured breadcrumb to the active Sentry scope when initialized."""
+    if not _INITIALIZED:
+        return
+    try:
+        import sentry_sdk
+
+        sentry_sdk.add_breadcrumb(
+            category=str(category),
+            message=str(message),
+            level=str(level),
+            data=dict(data) if data else None,
+        )
+    except Exception:
+        pass
+
+
+def log_sentry(level: str, message: str, **attrs: Any) -> None:
+    """Emits a structured Sentry log (v2.75+) when initialized; never throws."""
+    if not _INITIALIZED:
+        return
+    try:
+        import sentry_sdk
+
+        sentry_logger = getattr(sentry_sdk, "logger", None)
+        if sentry_logger is None:
+            sentry_logger = importlib.import_module("sentry_sdk.logger")
+        lvl = str(level).strip().lower()
+        if lvl not in ("trace", "debug", "info", "warning", "error", "fatal"):
+            lvl = "info"
+        log_fn = getattr(sentry_logger, lvl, None) or getattr(sentry_logger, "info", None)
+        if log_fn is None:
+            return
+        safe_msg = str(message).replace("{", "{{").replace("}", "}}")
+        log_fn(safe_msg, **attrs)
+    except Exception:
+        pass
+
+
+def record_sentry_metric(
+    kind: str,
+    name: str,
+    value: float,
+    unit: Optional[str] = None,
+    attributes: Optional[Dict[str, Any]] = None,
+) -> None:
+    """Records a Sentry metric (`count`, `distribution`, `gauge`) when initialized."""
+    if not _INITIALIZED:
+        return
+    try:
+        import sentry_sdk
+
+        sentry_metrics = getattr(sentry_sdk, "metrics", None)
+        if sentry_metrics is None:
+            sentry_metrics = importlib.import_module("sentry_sdk.metrics")
+        m_kind = str(kind).strip().lower()
+        if m_kind not in ("count", "distribution", "gauge"):
+            m_kind = "gauge"
+        metric_fn = getattr(sentry_metrics, m_kind, None)
+        if metric_fn is None:
+            return
+        metric_fn(
+            str(name),
+            float(value),
+            unit=unit,
+            attributes=dict(attributes) if attributes else None,
+        )
+    except Exception:
+        pass
+
+
+def capture_sentry_message(
+    message: str,
+    level: str = "warning",
+    component: str = "engine",
+    tags: Optional[Dict[str, str]] = None,
+    extra: Optional[Dict[str, Any]] = None,
+    lazy_init: bool = False,
+    force: bool = False,
+) -> Optional[str]:
+    """Captures a non-exception diagnostic message in Sentry with isolated tags/context."""
+    if lazy_init and not _INITIALIZED:
+        init_sentry(component=component, force=force)
+    if not _INITIALIZED:
+        return None
+    try:
+        import sentry_sdk
+
+        with sentry_sdk.new_scope() as scope:
+            scope.set_tag("pony.component", component)
+            for tk, tv in (tags or {}).items():
+                scope.set_tag(str(tk), str(tv))
+            if extra:
+                scope.set_context("pony_context", dict(extra))
+            return sentry_sdk.capture_message(str(message), level=str(level))
+    except Exception:
+        return None
 
 
 def capture_sentry_exception(

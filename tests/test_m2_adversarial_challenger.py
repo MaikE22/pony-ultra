@@ -213,22 +213,27 @@ class TestAdversarialEdgeCases(unittest.TestCase):
         self.assertFalse(math.isnan(res["z_buffer"]))
         self.assertFalse(math.isnan(res["tail_safety"]))
 
-    def test_empty_records_edge_case_raises_zero_division(self):
-        """Document empirical finding: evaluate_offer_on_simulations raises ZeroDivisionError when records is empty."""
+    def test_empty_records_edge_case_returns_safe_unavailable(self):
+        """Verify evaluate_offer_on_simulations handles empty records safely with NO_DISPONIBLE (no ZeroDivisionError)."""
         home = TeamParams(name="H")
         away = TeamParams(name="A")
         offer = {"selection_key": "empty_test", "category_id": "05", "direction": "over", "line": 2.5, "target": "total"}
-        with self.assertRaises(ZeroDivisionError):
-            evaluate_offer_on_simulations(offer, {"records": []}, home, away)
+        res = evaluate_offer_on_simulations(offer, {"records": []}, home, away)
+        self.assertEqual(res["status"], "NO_DISPONIBLE")
+        self.assertEqual(res["n_sims"], 0)
+        self.assertEqual(res["probability"], 0.0)
+        self.assertEqual(res["tail_safety"], 0.0)
 
-    def test_extreme_negative_z_buffer_overflow_vulnerability(self):
-        """Document empirical finding: evaluate_offer_on_simulations raises OverflowError when z_buffer < -405.59."""
+    def test_extreme_negative_z_buffer_clamped_cleanly(self):
+        """Verify evaluate_offer_on_simulations clamps extreme negative z_buffer safely without OverflowError."""
         home = TeamParams(name="H")
         away = TeamParams(name="A")
         recs = [{"goals_total": 0} for _ in range(100)]
         offer = {"selection_key": "overflow_test", "category_id": "05", "direction": "over", "line": 250.0, "target": "total"}
-        with self.assertRaises(OverflowError):
-            evaluate_offer_on_simulations(offer, {"records": recs}, home, away)
+        res = evaluate_offer_on_simulations(offer, {"records": recs}, home, away)
+        self.assertEqual(res["probability"], 0.0)
+        self.assertEqual(res["tail_safety"], 0.0)
+        self.assertLess(res["z_buffer"], -405.0)
 
 
 if __name__ == "__main__":

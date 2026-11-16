@@ -5,7 +5,7 @@ Todos los subsistemas están instalados físicamente, auditados extremo a extrem
 - **Binarios CLI nativos instalados (`C:\Users\Jazmin\.local\bin\`):** `rtk.exe` (`v1.2.0`), `graphify.exe` y `graphify-mcp.exe` (`Graphify-Labs/graphify[mcp]`).
 - **Telemetría y Evaluación en la Nube (`Langfuse Pro Cloud v4.78 ClickHouse EU`):** Conectada vía [`D:\GOAL\pony_engine\langfuse_bridge.py`](file:///D:/GOAL/pony_engine/langfuse_bridge.py) (`https://cloud.langfuse.com`) con trazas deterministas UUIDv5, 13 Spans OTLP v4 (1 Root + 9 Spans de Fase/Herramienta/Evaluador + 3 Spans de Pick), 21 Scores Pre-Partido, Scores Post-Mortem (`Brier`, `Log-Loss`, `Hit Rate`), Dataset `pony-ultra-golden-fixtures` y Prompt Management v2.
 - **Plugins locales activos (`D:\GOAL\.agents\plugins\`):** `rtk` (hook `PreToolUse -> rtk hook antigravity`) y `pony-ultra` (`v3.6.0`).
-- **4 Servidores MCP conectados (`mcp_config.json`):** `keenable_keenable`, `parallel_parallel-search`, `pony-ultra-mcp` (12 herramientas en [`pony_mcp_server.py`](file:///D:/GOAL/scripts/pony_mcp_server.py)) y `graphify-mcp` (`D:\GOAL\graphify-out\graph.json`).
+- **4 Servidores MCP conectados (`~/.gemini/config/mcp_config.json` + `.agents/plugins/pony-ultra/mcp_config.json`):** `keenable_keenable`, `parallel_parallel-search`, `pony-ultra-mcp` (12 herramientas en [`pony_mcp_server.py`](file:///D:/GOAL/scripts/pony_mcp_server.py)) y `graphify-mcp` (`D:\GOAL\graphify-out\graph.json`).
 - **10 Repositorios verificados (>1.000 estrellas, de 3.949 a 319.318 ⭐) en `D:\GOAL\vendor\`**, **11 Skills físicas en `D:\GOAL\.agents\skills\`** y **6 Agentes en `D:\GOAL\.agents\agents\`**.
 
 ---

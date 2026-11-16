@@ -83,6 +83,26 @@ class TestSentryTelemetryV36(unittest.TestCase):
                         environment="production",
                         release=f"pony-ultra@{st.ENGINE_VERSION}",
                         auto_enabling_integrations=False,
+                        enable_logs=True,
+                        enable_metrics=True,
+                        shutdown_timeout=0.5,
+                    )
+                    with st.start_sentry_span("pony.phase5", "Simulate FT_90"):
+                        st.add_sentry_breadcrumb("pipeline", "Simulated", data={"n_sims": 5000})
+                        st.log_sentry("info", "pony.run.complete", run_id="run_test")
+                        st.record_sentry_metric("gauge", "pony.pipeline.eligibles", 42, unit="none")
+                    fake_sdk.start_span.assert_called_once_with(
+                        op="pony.phase5",
+                        description="Simulate FT_90",
+                        name="Simulate FT_90",
+                    )
+                    fake_sdk.add_breadcrumb.assert_called_once()
+                    fake_sdk.logger.info.assert_called_once_with("pony.run.complete", run_id="run_test")
+                    fake_sdk.metrics.gauge.assert_called_once_with(
+                        "pony.pipeline.eligibles",
+                        42.0,
+                        unit="none",
+                        attributes=None,
                     )
                     eid = st.capture_sentry_exception(
                         RuntimeError("boom"),
@@ -91,6 +111,15 @@ class TestSentryTelemetryV36(unittest.TestCase):
                     )
                     self.assertEqual(eid, "evt_123")
                     fake_sdk.capture_exception.assert_called_once()
+                    fake_sdk.capture_message.return_value = "msg_456"
+                    mid = st.capture_sentry_message(
+                        "partial coverage",
+                        level="warning",
+                        component="cli",
+                        tags={"run_id": "r1"},
+                    )
+                    self.assertEqual(mid, "msg_456")
+                    fake_sdk.capture_message.assert_called_once_with("partial coverage", level="warning")
                 finally:
                     st._INITIALIZED = orig_init
                     st._ATEXIT_REGISTERED = orig_atexit

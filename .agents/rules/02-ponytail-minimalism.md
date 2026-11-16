@@ -7,7 +7,7 @@ description: "Filosofía Ponytail Minimalism: cero saturación de PC, ejecución
 
 1. **Cero Bloat / Cero Procesos Pesados:**
    - Prohibido lanzar navegadores pesados en bucle, servidores en segundo plano innecesarios o librerías de Deep Learning que saturen CPU/RAM.
-   - Toda la persistencia vive en `D:\GOAL\memory\pony_hypergraph.sqlite` con `PRAGMA journal_mode=WAL`, `PRAGMA synchronous=NORMAL` y `FTS5`.
+   - Toda la persistencia vive en `D:\GOAL\memory\pony_hypergraph.sqlite` con `PRAGMA journal_mode=WAL`, `PRAGMA synchronous=NORMAL` e índices relacionales.
    - Las simulaciones `FT_90` deben ejecutarse en menos de 2 segundos.
 2. **Despacho de Subagentes en Ráfaga Única:**
    - Nunca despaches más de 3 subagentes concurrentes al mismo tiempo.

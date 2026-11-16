@@ -13,17 +13,12 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from .catalog_40 import CATALOG_BY_ID, get_settlement_definition, is_period_allowed
 from .hypergraph_db import resolve_market_graph_support
+from .team_aliases import fold_identifier
 import re
-import unicodedata
 
 
 def _norm_player_name(name: str) -> str:
-    if not name:
-        return ""
-    nfkd = unicodedata.normalize("NFKD", str(name).strip().lower())
-    ascii_str = "".join(c for c in nfkd if not unicodedata.combining(c))
-    clean = re.sub(r"[.\-_,'/]+", " ", ascii_str)
-    return re.sub(r"\s+", " ", clean).strip()
+    return fold_identifier(name)
 
 
 def is_individual_player_market(c: Dict[str, Any]) -> bool:
@@ -268,7 +263,11 @@ def fit_bradley_terry_mle(
     inconsistent_triples = 0
     for i in range(m):
         for j in range(i + 1, m):
+            if abs(W[i][j] - 0.5) < 1e-6:
+                continue
             for k in range(j + 1, m):
+                if abs(W[j][k] - 0.5) < 1e-6 or abs(W[k][i] - 0.5) < 1e-6:
+                    continue
                 triples += 1
                 ij = W[i][j] > 0.5
                 jk = W[j][k] > 0.5
@@ -286,35 +285,63 @@ def _compute_joint_stats(
     cand_b: Dict[str, Any],
 ) -> Optional[Dict[str, float]]:
     """
-    Computes joint probability P(A ^ B), conditional probability P(B | A),
-    independence lift, and Pearson-Bernoulli correlation phi(A, B) in O(1)
-    via integer bitmask POPCNT (`bit_count()`), falling back to `hit_vector` if needed.
+    Computes joint payoff/hit probability P(A ^ B), conditional probability P(B | A),
+    independence lift, and Pearson correlation phi(A, B) in O(1) via integer bitmask
+    POPCNT (`bit_count()`), accounting accurately for fractional AH .25/.75 half-wins
+    (`half_win_mask`) and DNB unconditional joint proportions.
     """
     p_a = float(cand_a["probability"])
     p_b = float(cand_b["probability"])
     mask_a = cand_a.get("hit_mask")
     mask_b = cand_b.get("hit_mask")
+    hw_a = cand_a.get("half_win_mask", 0)
+    hw_b = cand_b.get("half_win_mask", 0)
     n_sims = int(cand_a.get("n_sims", 0))
 
-    joint_hits: Optional[int] = None
     if isinstance(mask_a, int) and isinstance(mask_b, int) and n_sims > 0:
-        joint_hits = (mask_a & mask_b).bit_count()
-    else:
-        vec_a = cand_a.get("hit_vector", [])
-        vec_b = cand_b.get("hit_vector", [])
-        if vec_a and vec_b and len(vec_a) == len(vec_b):
-            n_sims = len(vec_a)
-            joint_hits = sum(1 for va, vb in zip(vec_a, vec_b) if va == 1 and vb == 1)
+        hw_a_int = int(hw_a) if isinstance(hw_a, int) else 0
+        hw_b_int = int(hw_b) if isinstance(hw_b, int) else 0
+        eff_p_a = (mask_a.bit_count() + 0.5 * hw_a_int.bit_count()) / n_sims
+        eff_p_b = (mask_b.bit_count() + 0.5 * hw_b_int.bit_count()) / n_sims
+        joint_payoff = (
+            (mask_a & mask_b).bit_count()
+            + 0.5 * (mask_a & hw_b_int).bit_count()
+            + 0.5 * (hw_a_int & mask_b).bit_count()
+            + 0.25 * (hw_a_int & hw_b_int).bit_count()
+        )
+        p_ab = joint_payoff / n_sims
+        ex2_a = (mask_a.bit_count() + 0.25 * hw_a_int.bit_count()) / n_sims
+        ex2_b = (mask_b.bit_count() + 0.25 * hw_b_int.bit_count()) / n_sims
+        var_a = max(1e-9, ex2_a - eff_p_a * eff_p_a)
+        var_b = max(1e-9, ex2_b - eff_p_b * eff_p_b)
+        indep_p = eff_p_a * eff_p_b
+        lift = p_ab / max(indep_p, 1e-9)
+        p_b_given_a = min(1.0, p_ab / max(eff_p_a, 1e-9)) if eff_p_a > 1e-9 else 0.0
+        phi = max(-1.0, min(1.0, (p_ab - indep_p) / math.sqrt(max(1e-12, var_a * var_b))))
+        return {
+            "p_a": p_a,
+            "p_b": p_b,
+            "p_ab": p_ab,
+            "p_b_given_a": p_b_given_a,
+            "indep_p": eff_p_a * eff_p_b,
+            "lift": lift,
+            "phi": phi,
+        }
 
-    if joint_hits is None or n_sims <= 0:
+    vec_a = cand_a.get("hit_vector", [])
+    vec_b = cand_b.get("hit_vector", [])
+    if not (vec_a and vec_b and len(vec_a) == len(vec_b)):
         return None
-
+    n_sims = len(vec_a)
+    joint_hits = sum(1 for va, vb in zip(vec_a, vec_b) if va == 1 and vb == 1)
+    eff_p_a = sum(1 for va in vec_a if va == 1) / n_sims
+    eff_p_b = sum(1 for vb in vec_b if vb == 1) / n_sims
     p_ab = joint_hits / n_sims
-    indep_p = p_a * p_b
+    indep_p = eff_p_a * eff_p_b
     lift = p_ab / max(indep_p, 1e-9)
-    p_b_given_a = p_ab / max(p_a, 1e-9)
-    denom_phi = math.sqrt(max(1e-12, p_a * (1.0 - p_a) * p_b * (1.0 - p_b)))
-    phi = (p_ab - indep_p) / denom_phi
+    p_b_given_a = min(1.0, p_ab / max(eff_p_a, 1e-9)) if eff_p_a > 1e-9 else 0.0
+    denom_phi = math.sqrt(max(1e-12, eff_p_a * (1.0 - eff_p_a) * eff_p_b * (1.0 - eff_p_b)))
+    phi = max(-1.0, min(1.0, (p_ab - indep_p) / denom_phi))
 
     return {
         "p_a": p_a,
@@ -486,7 +513,12 @@ def evaluate_universal_eligibility(
         sel_key = offer.get("selection_key", "")
         cat_id = str(offer.get("category_id", "")).zfill(2)
         spec = CATALOG_BY_ID.get(cat_id)
-        period = offer.get("settlement_period", "FT_90")
+        raw_settle = offer.get("settlement_period")
+        raw_period = offer.get("period")
+        if raw_settle and raw_period:
+            period = str(raw_period) if not is_period_allowed(str(raw_period)) else str(raw_settle)
+        else:
+            period = str(raw_settle or raw_period or "FT_90")
 
         parent_cat = spec.parent_category_id if spec and spec.parent_category_id else cat_id
         norm_line = round(float(offer["line"]), 3) if offer.get("line") is not None else None
@@ -664,13 +696,13 @@ def evaluate_universal_eligibility(
             shot_comp_ratio = (raw_sh - eff_sh) / max(1.0, eff_sh)
             is_shots_team_cat = cat_id in {"11", "12", "14", "15", "18", "19", "21", "22"}
             triggered_div = (
-                (z_gap >= 1.35)
-                or (
+                (
                     is_shots_team_cat
                     and shot_comp_ratio >= 0.14
                     and ratio_gap >= 1.32
                     and abs_gap >= 3.0
                 )
+                or (z_gap >= 1.35 and (shot_comp_ratio >= 0.08 or ratio_gap >= 1.95))
                 or (not is_shots_team_cat and ratio_gap >= 1.95 and z_gap >= 1.25)
             )
             if triggered_div:
@@ -770,13 +802,38 @@ def generate_comparisons_and_select_top3(
             },
         }
 
-    # Step 1: Compute Pareto Dominance across 100% of eligibles
-    compute_pareto_frontier(eligible_candidates)
-    pareto_optimal_count = sum(1 for c in eligible_candidates if c.get("is_pareto_optimal"))
+    # Step 1: Filter active real/pool source FIRST so benchmarks never dominate real offered candidates
+    real_pool_candidates = [
+        c
+        for c in eligible_candidates
+        if not c.get("is_not_offered_benchmark")
+        and not c.get("is_synthetic_benchmark")
+        and c.get("status", "OK") != "NO_DISPONIBLE"
+    ]
+    exclude_synthetic_benchmarks = len(real_pool_candidates) >= 3
+    if exclude_synthetic_benchmarks:
+        pool_source_raw = real_pool_candidates
+    else:
+        pool_source_raw = [
+            c
+            for c in eligible_candidates
+            if not c.get("is_not_offered_benchmark") and c.get("status", "OK") != "NO_DISPONIBLE"
+        ] or list(eligible_candidates)
+
+    pool_set = {c["selection_key"] for c in pool_source_raw}
+    for c in eligible_candidates:
+        if c["selection_key"] not in pool_set:
+            c["is_pareto_optimal"] = False
+            c["is_family_pareto_optimal"] = False
+            c["is_collective_pareto_optimal"] = False
+            c["pareto_dominance_depth"] = 0.0
+            c["pareto_layer"] = 99
+    compute_pareto_frontier(pool_source_raw)
+    pareto_optimal_count = sum(1 for c in pool_source_raw if c.get("is_pareto_optimal"))
 
     # Preliminary sort to identify the competitive frontier
-    sorted_all = sorted(
-        eligible_candidates,
+    pool_source = sorted(
+        pool_source_raw,
         key=lambda c: (
             1 if c.get("is_pareto_optimal") else 0,
             c["universal_robustness_score"],
@@ -799,23 +856,6 @@ def generate_comparisons_and_select_top3(
             potential_top3.append(cand)
             return True
         return False
-
-    real_pool_candidates = [
-        c
-        for c in sorted_all
-        if not c.get("is_not_offered_benchmark")
-        and not c.get("is_synthetic_benchmark")
-        and c.get("status", "OK") != "NO_DISPONIBLE"
-    ]
-    exclude_synthetic_benchmarks = len(real_pool_candidates) >= 3
-    if exclude_synthetic_benchmarks:
-        pool_source = real_pool_candidates
-    else:
-        pool_source = [
-            c
-            for c in sorted_all
-            if not c.get("is_not_offered_benchmark") and c.get("status", "OK") != "NO_DISPONIBLE"
-        ] or sorted_all
 
     def _is_gk_saves_market(c: Dict[str, Any]) -> bool:
         return str(c.get("category_id", "")).zfill(2) == "25"
@@ -987,13 +1027,11 @@ def generate_comparisons_and_select_top3(
     selected: List[Dict[str, Any]] = []
     rejected_frontier_reasons: List[str] = []
     coupled_volume_families = {"shots", "sot", "saves", "corners", "shots_player", "sot_player"}
-    non_orphan_eligible_count = sum(1 for c in pool_source if not c.get("graph_orphan", False))
+    non_orphan_groups = set()
     non_divergent_groups = set()
     for c in pool_source:
         if (
-            not c.get("graph_orphan", False)
-            and not c.get("market_line_divergence_warn", False)
-            and c.get("universal_robustness_score", 0.0) >= min_robustness_threshold
+            c.get("universal_robustness_score", 0.0) >= min_robustness_threshold
             and c.get("frustration_penalty", 0.0) < 0.40
         ):
             _cat = str(c.get("category_id", "")).zfill(2)
@@ -1004,7 +1042,10 @@ def generate_comparisons_and_select_top3(
                 if is_individual_player_market(c)
                 else str(c.get("target", "")).strip().lower()
             )
-            non_divergent_groups.add((_par, _subj))
+            if not c.get("graph_orphan", False) and not c.get("market_line_divergence_warn", False):
+                non_divergent_groups.add((_par, _subj))
+                non_orphan_groups.add((_par, _subj))
+    non_orphan_eligible_count = len(non_orphan_groups)
     non_divergent_eligible_count = len(non_divergent_groups)
 
     robust_collective_candidates = [
@@ -1094,7 +1135,22 @@ def generate_comparisons_and_select_top3(
                 # Universal outcome/handicap opposing-pincer guard (prevents 1X + Away +1.5 hedging trap)
                 _outcome_fams = {"goals_result", "goals_handicap"}
                 if fam_a in _outcome_fams and fam_c in _outcome_fams:
-                    if ({tgt_a, tgt_c} == {"home", "away"} or phi < -0.25) and lift < 0.98:
+                    def _effective_outcome_side(cand_item: Dict[str, Any], raw_tgt: str, raw_dir: str, cat_item: str) -> str:
+                        if raw_tgt in ("home", "away"):
+                            return raw_tgt
+                        if cat_item in ("01", "03") and raw_dir in ("1", "home", "local"):
+                            return "home"
+                        if cat_item in ("01", "03") and raw_dir in ("2", "away", "visitante"):
+                            return "away"
+                        if cat_item == "02" and raw_dir in ("1x", "home_or_draw", "1_x"):
+                            return "home"
+                        if cat_item == "02" and raw_dir in ("x2", "draw_or_away", "x_2"):
+                            return "away"
+                        return raw_tgt
+
+                    eff_a = _effective_outcome_side(already, tgt_a, dir_a, cat_a)
+                    eff_c = _effective_outcome_side(cand, tgt_c, dir_c, cat_c)
+                    if ({eff_a, eff_c} == {"home", "away"} or phi < -0.25) and lift < 0.98:
                         return True, f"{cand['selection_key']}: tenaza opuesta en resultado/hándicap (phi={phi:.3f}, Lift={lift:.2f}x) con {already['selection_key']}"
 
                 # Universal portfolio collinearity guard aligned with Langfuse audit_phi_collinearity_ok (|phi| <= 0.45, Lift <= 1.35)
@@ -1168,15 +1224,20 @@ def generate_comparisons_and_select_top3(
                 rejected_frontier_reasons.append(conflict_reason)
             continue
 
+        total_ind_selected = player_selected_count + gk_selected_count
         if is_gk:
-            if gk_selected_count >= 1 or not (cand.get("is_pareto_optimal") or cand.get("is_family_pareto_optimal")):
+            if (
+                gk_selected_count >= 1
+                or total_ind_selected >= effective_max_player
+                or not (cand.get("is_pareto_optimal") or cand.get("is_family_pareto_optimal"))
+            ):
                 rejected_frontier_reasons.append(
-                    f"{cand['selection_key']}: balance de portafolio Top 3 — cupo de nicho arquero Cat 25 agotado o no óptimo de Pareto ({gk_selected_count}/1)"
+                    f"{cand['selection_key']}: balance de portafolio Top 3 — cupo individual/arquero Cat 25 agotado ({total_ind_selected}/{effective_max_player}) o no óptimo de Pareto"
                 )
                 continue
-        elif is_outfield_p and player_selected_count >= effective_max_player:
+        elif is_outfield_p and total_ind_selected >= effective_max_player:
             rejected_frontier_reasons.append(
-                f"{cand['selection_key']}: balance de portafolio Top 3 — cupo de props individuales agotado ({player_selected_count}/{effective_max_player}) para garantizar diversidad táctica y colectiva"
+                f"{cand['selection_key']}: balance de portafolio Top 3 — cupo de props individuales agotado ({total_ind_selected}/{effective_max_player}) para garantizar diversidad táctica y colectiva"
             )
             continue
 
@@ -1215,9 +1276,14 @@ def generate_comparisons_and_select_top3(
                 continue
             if is_raw_p and (not cand.get("starter_confirmed", True) or cand.get("poacher_isolation_risk", False)) and len(robust_collective_candidates) >= 2:
                 continue
-            if is_gk and (gk_selected_count >= 1 or not (cand.get("is_pareto_optimal") or cand.get("is_family_pareto_optimal"))):
+            total_ind_selected = player_selected_count + gk_selected_count
+            if is_gk and (
+                gk_selected_count >= 1
+                or total_ind_selected >= effective_max_player
+                or not (cand.get("is_pareto_optimal") or cand.get("is_family_pareto_optimal"))
+            ):
                 continue
-            if is_outfield_p and player_selected_count >= effective_max_player:
+            if is_outfield_p and total_ind_selected >= effective_max_player:
                 continue
 
             is_conflicting, conflict_reason = _check_conflicts(cand, selected)
@@ -1316,7 +1382,7 @@ def generate_comparisons_and_select_top3(
 
     clean_selected = []
     for idx, s in enumerate(selected, start=1):
-        copy_s = {k: v for k, v in s.items() if k not in ("hit_vector", "hit_mask")}
+        copy_s = {k: v for k, v in s.items() if k not in ("hit_vector", "hit_mask", "half_win_mask")}
         copy_s["pick_rank"] = idx
         clean_selected.append(copy_s)
 

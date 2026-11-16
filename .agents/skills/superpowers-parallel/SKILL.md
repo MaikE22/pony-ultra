@@ -13,7 +13,7 @@ description: >-
   2. `tac-22-graph` (Sistemas C–H: entrenadores, 22 jugadores, duelos en 5 carriles, bloqueos y aristas causales).
   3. `mkt-scanner-40` (Sistema J: inventario de las 40 categorías canónicas `FT_90` y definiciones `Nutmeg`).
 - Si los nombres de subagentes personalizados no están registrados aún en la sesión activa, invócalos con `TypeName: "self"` asignando el `Role` y las instrucciones compactas de cada agente en un único mensaje paralelo.
-- **Guardia Plan-Mode (`run_workflow`):** Nunca anides `agent(type_name="self")` dentro de `run_workflow` cuando el coordinador esté en Plan/Execute mode (dispara bucle `[plan review due]`). Usa `invoke_subagent` directo o `swarm` para subagentes, y `call_tool` paralelo dentro de `run_workflow`.
+- **Guardia Plan-Mode (`run_workflow`):** Nunca anides `agent(type_name="self")` ni `call_tool` dentro de `run_workflow` (ejecuta Python puro determinista para auditorías/checks batch). Usa `invoke_subagent` directo o `swarm` para subagentes en paralelo.
 
 ## 2. Puerta de Verificación Antes de Entregar (`verification-before-completion`)
 Prohibido emitir el reporte final de Fase 7 sin haber verificado en la salida de `cli.py run-pipeline` (o `pony_run_pipeline` MCP):

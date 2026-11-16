@@ -8,9 +8,40 @@ import unicodedata
 from typing import Dict, List, Set
 
 
+_TRANSLIT_MAP = str.maketrans(
+    {
+        "Ø": "O",
+        "ø": "o",
+        "Ł": "L",
+        "ł": "l",
+        "Æ": "AE",
+        "æ": "ae",
+        "Œ": "OE",
+        "œ": "oe",
+        "ß": "ss",
+        "Đ": "D",
+        "đ": "d",
+        "Þ": "TH",
+        "þ": "th",
+        "İ": "I",
+        "ı": "i",
+        "Ş": "S",
+        "ş": "s",
+        "Ğ": "G",
+        "ğ": "g",
+    }
+)
+
+
 def _fold_ascii(text: str) -> str:
-    norm = unicodedata.normalize("NFKD", str(text or "").strip().lower()).encode("ascii", "ignore").decode("ascii")
+    raw = str(text or "").strip().translate(_TRANSLIT_MAP).lower()
+    norm = unicodedata.normalize("NFKD", raw).encode("ascii", "ignore").decode("ascii")
     return re.sub(r"[^a-z0-9]+", " ", norm).strip()
+
+
+def fold_identifier(text: str) -> str:
+    """Folds Unicode football identifiers (Nordic/Polish/German/Turkish/Spanish) to lowercase ASCII."""
+    return _fold_ascii(text)
 
 
 # Map canonical lowercase English ASCII name -> known aliases (ES/EN/alternate spellings)
@@ -78,6 +109,27 @@ CANONICAL_TEAM_ALIASES: Dict[str, Set[str]] = {
     "australia": {"australia"},
     "saudi arabia": {"arabia saudita", "arabia saudi"},
     "qatar": {"catar", "qatar"},
+    "fc koln": {"1 fc koln", "koln", "cologne", "colonia"},
+    "bayern munich": {"bayern munchen", "fc bayern munich", "fc bayern munchen", "bayern de munich"},
+    "borussia dortmund": {"dortmund", "bvb", "bvb 09"},
+    "bayer leverkusen": {"leverkusen", "bayer 04 leverkusen"},
+    "rb leipzig": {"leipzig", "rasenballsport leipzig"},
+    "eintracht frankfurt": {"frankfurt", "sge"},
+    "paris saint germain": {"psg", "paris sg"},
+    "inter milan": {"internazionale", "fc internazionale", "inter de milan", "inter"},
+    "ac milan": {"milan", "ac milan"},
+    "atletico madrid": {"atletico de madrid", "atletico"},
+    "real madrid": {"real madrid cf"},
+    "barcelona": {"fc barcelona", "barca"},
+    "athletic bilbao": {"athletic club", "athletic club bilbao"},
+    "manchester united": {"man united", "man utd"},
+    "manchester city": {"man city"},
+    "tottenham hotspur": {"tottenham", "spurs"},
+    "sporting cp": {"sporting lisbon", "sporting de lisboa", "sporting"},
+    "red star belgrade": {"crvena zvezda", "estrella roja"},
+    "fenerbahce": {"fenerbahce sk"},
+    "besiktas": {"besiktas jk"},
+    "galatasaray": {"galatasaray sk"},
 }
 
 ALIAS_TO_CANONICAL: Dict[str, str] = {}

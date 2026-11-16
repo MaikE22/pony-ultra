@@ -46,9 +46,14 @@ from pony_engine.langfuse_bridge import (
 )
 from pony_engine.selector_k import evaluate_universal_eligibility, generate_comparisons_and_select_top3
 from pony_engine.sentry_telemetry import (
+    add_sentry_breadcrumb,
     capture_sentry_exception,
+    capture_sentry_message,
     flush_sentry,
     init_sentry,
+    log_sentry,
+    record_sentry_metric,
+    start_sentry_span,
     start_sentry_transaction,
 )
 from pony_engine.simulator_ft90 import (
@@ -185,7 +190,28 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
     if fix_meta and kickoff_utc and (fix_meta.get("temporal_core") or {}).get("kickoff_utc") == "UNSPECIFIED":
         fix_meta["temporal_core"] = temporal_ctx
         fixture_file.write_text(json.dumps(fix_meta, indent=2, ensure_ascii=False), encoding="utf-8")
+    if kickoff_utc or bundle.get("competition"):
+        try:
+            comp_val = str(bundle.get("competition") or "").strip()
+            with db._connect() as f_conn:
+                if kickoff_utc:
+                    f_conn.execute(
+                        "UPDATE fixtures SET kickoff_utc = COALESCE(?, kickoff_utc) WHERE fixture_id = ?",
+                        (kickoff_utc, fixture_id),
+                    )
+                if comp_val and comp_val != "PENDING_VERIFICATION":
+                    f_conn.execute(
+                        "UPDATE fixtures SET competition = ? WHERE fixture_id = ? AND competition IN ('PENDING_VERIFICATION', 'OFFICIALLY_VERIFIED', '')",
+                        (comp_val, fixture_id),
+                    )
+        except Exception:
+            pass
     xi_floor = float(temporal_ctx.get("recommended_xi_uncertainty_floor", 0.05))
+    add_sentry_breadcrumb(
+        category="temporal_core",
+        message=f"Temporal regime={temporal_ctx.get('temporal_regime')} xi_floor={xi_floor}",
+        data={"run_id": run_id, "fixture_id": fixture_id},
+    )
 
     # 1. Validate 40 canonical markets
     cat_ok, cat_errors = validate_catalog_exact_40()
@@ -250,46 +276,50 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
                     }
                 )
                 seen_obs.add((subj, m_k))
-    db.load_graph_bundle(
-        fixture_id=fixture_id,
-        run_id=run_id,
-        nodes=nodes_list,
-        edges=edges_list,
-        sources=sources_list,
-        observations=observations_list,
-    )
-    god_nodes = db.compute_god_nodes(fixture_id, top_k=5, run_id=run_id)
-    contradictions = db.detect_sheaf_contradictions(fixture_id, run_id)
-    contradictions_map = {c["target_node_id"]: c for c in contradictions}
-    graph_support_map = db.compute_market_graph_support(fixture_id, run_id)
+    with start_sentry_span("pony.phase4.hypergraph", "Load Hypergraph, Sheaf & Graphify"):
+        db.load_graph_bundle(
+            fixture_id=fixture_id,
+            run_id=run_id,
+            nodes=nodes_list,
+            edges=edges_list,
+            sources=sources_list,
+            observations=observations_list,
+        )
+        sanitized_nodes, sanitized_edges = db.get_run_graph_for_params(fixture_id, run_id)
+        god_nodes = db.compute_god_nodes(fixture_id, top_k=5, run_id=run_id)
+        contradictions = db.detect_sheaf_contradictions(fixture_id, run_id)
+        contradictions_map = {c["target_node_id"]: c for c in contradictions}
+        graph_support_map = db.compute_market_graph_support(fixture_id, run_id)
 
-    # Export native Graphify-Labs/graphify graph.json in a single SQLite pass to both run_dir and workspace
-    graphify_stats = db.export_graphify_json(
-        fixture_id,
-        run_id,
-        run_dir / "graphify-out" / "graph.json",
-        extra_out_paths=[BASE_DIR / "graphify-out" / "graph.json"],
-    )
+        # Export native Graphify-Labs/graphify graph.json in a single SQLite pass to both run_dir and workspace
+        graphify_stats = db.export_graphify_json(
+            fixture_id,
+            run_id,
+            run_dir / "graphify-out" / "graph.json",
+            extra_out_paths=[BASE_DIR / "graphify-out" / "graph.json"],
+        )
 
     # 3. Build TeamParams, apply Temporal-Core XI floor + Causal Graph & Instinct physical modulations
-    home_params, h_unknown = team_params_from_config(bundle["home_params"])
-    away_params, a_unknown = team_params_from_config(bundle["away_params"])
-    home_params.xi_uncertainty = max(home_params.xi_uncertainty, xi_floor)
-    away_params.xi_uncertainty = max(away_params.xi_uncertainty, xi_floor)
+    with start_sentry_span("pony.phase5a.params", "Graph -> TeamParams Modulation"):
+        home_params, h_unknown = team_params_from_config(bundle["home_params"])
+        away_params, a_unknown = team_params_from_config(bundle["away_params"])
+        home_params.xi_uncertainty = max(home_params.xi_uncertainty, xi_floor)
+        away_params.xi_uncertainty = max(away_params.xi_uncertainty, xi_floor)
 
-    active_instincts = db.get_active_instincts()
-    graph_param_modulations = apply_causal_graph_to_params(
-        home=home_params,
-        away=away_params,
-        nodes=nodes_list,
-        edges=edges_list,
-        active_instincts=active_instincts,
-        set_piece_info=bundle.get("set_piece_gate") or bundle.get("set_piece_audit"),
-    )
+        active_instincts = db.get_active_instincts()
+        graph_param_modulations = apply_causal_graph_to_params(
+            home=home_params,
+            away=away_params,
+            nodes=sanitized_nodes if sanitized_nodes else nodes_list,
+            edges=sanitized_edges if sanitized_edges else edges_list,
+            active_instincts=active_instincts,
+            set_piece_info=bundle.get("set_piece_gate") or bundle.get("set_piece_audit"),
+        )
 
-    sim_bundle = simulate_fixture_ft90(home_params, away_params, n_sims=n_sims, seed=seed, dixon_coles_rho=dc_rho)
-    if not sim_bundle["invariants_ok"]:
-        raise RuntimeError(f"Simulation invariants violated: {sim_bundle['invariant_errors']}")
+    with start_sentry_span("pony.phase5b.simulate", f"Simulate {n_sims} FT_90"):
+        sim_bundle = simulate_fixture_ft90(home_params, away_params, n_sims=n_sims, seed=seed, dixon_coles_rho=dc_rho)
+        if not sim_bundle["invariants_ok"]:
+            raise RuntimeError(f"Simulation invariants violated: {sim_bundle['invariant_errors']}")
 
     # 4. Build 40-Market Inventory & Evaluate 100% of Active Offers with Benchmark Generation (Feature 4)
     offers: List[Dict[str, Any]] = list(bundle.get("offers", []))
@@ -350,30 +380,31 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
         if str(o.get("offer_status", "AVAILABLE")).strip().upper() != "NOT_OFFERED_VERIFIED"
         and not o.get("is_not_offered_benchmark")
     ]
-    evaluated_sim_map: Dict[str, Dict[str, Any]] = {}
-    for offer in active_offers:
-        sim_eval = evaluate_offer_on_simulations(offer, sim_bundle, home_params, away_params)
-        evaluated_sim_map[offer["selection_key"]] = sim_eval
+    with start_sentry_span("pony.phase5c.selector", "Evaluate 40 Markets & K2 Selector"):
+        evaluated_sim_map: Dict[str, Dict[str, Any]] = {}
+        for offer in active_offers:
+            sim_eval = evaluate_offer_on_simulations(offer, sim_bundle, home_params, away_params)
+            evaluated_sim_map[offer["selection_key"]] = sim_eval
 
-    # 5. Universal Eligibility (K1) wired with Graph Support + Pareto Frontier & Bradley-Terry Selector (K2-K7)
-    eligible, rejected = evaluate_universal_eligibility(
-        offers=active_offers,
-        evaluated_sim_map=evaluated_sim_map,
-        contradictions_by_node=contradictions_map,
-        graph_support_by_node=graph_support_map,
-    )
-    p_props = bundle.get("max_player_props")
-    c_props = bundle.get("min_collective_props")
-    max_p = int(p_props) if p_props is not None else 1
-    min_c = int(c_props) if c_props is not None else 2
+        # 5. Universal Eligibility (K1) wired with Graph Support + Pareto Frontier & Bradley-Terry Selector (K2-K7)
+        eligible, rejected = evaluate_universal_eligibility(
+            offers=active_offers,
+            evaluated_sim_map=evaluated_sim_map,
+            contradictions_by_node=contradictions_map,
+            graph_support_by_node=graph_support_map,
+        )
+        p_props = bundle.get("max_player_props")
+        c_props = bundle.get("min_collective_props")
+        max_p = int(p_props) if p_props is not None else 1
+        min_c = int(c_props) if c_props is not None else 2
 
-    selection_result = generate_comparisons_and_select_top3(
-        eligible_candidates=eligible,
-        min_robustness_threshold=float(bundle.get("min_robustness_threshold", 0.52)),
-        max_correlation_lift=float(bundle.get("max_correlation_lift", 1.35)),
-        max_player_props=max_p,
-        min_collective_props=min_c,
-    )
+        selection_result = generate_comparisons_and_select_top3(
+            eligible_candidates=eligible,
+            min_robustness_threshold=float(bundle.get("min_robustness_threshold", 0.52)),
+            max_correlation_lift=float(bundle.get("max_correlation_lift", 1.35)),
+            max_player_props=max_p,
+            min_collective_props=min_c,
+        )
 
     # 6. Write Auditable Stage Outputs & Immutable SHA256 Receipt
     (run_dir / "1_market_inventory_40.json").write_text(
@@ -439,8 +470,28 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
         "coverage_certificate": selection_result["coverage_certificate"],
         "eligible_candidates_summary": {
             "market_divergence_warns_count": sum(1 for e in eligible if e.get("market_line_divergence_warn")),
-            "benchmark_offers_count": len(benchmark_offers),
-            "benchmark_categories_count": len({str(b.get("category_id", "")).zfill(2) for b in benchmark_offers if b.get("category_id")}),
+            "benchmark_offers_count": sum(
+                1
+                for b in benchmark_offers
+                if not b.get("is_not_offered_benchmark")
+                and str(b.get("offer_status", "")).upper() != "NOT_OFFERED_VERIFIED"
+            ),
+            "benchmark_categories_count": len(
+                {
+                    str(b.get("category_id", "")).zfill(2)
+                    for b in benchmark_offers
+                    if b.get("category_id")
+                    and not b.get("is_not_offered_benchmark")
+                    and str(b.get("offer_status", "")).upper() != "NOT_OFFERED_VERIFIED"
+                }
+            ),
+            "not_offered_benchmark_offers_count": sum(
+                1
+                for b in benchmark_offers
+                if b.get("is_not_offered_benchmark")
+                or str(b.get("offer_status", "")).upper() == "NOT_OFFERED_VERIFIED"
+            ),
+            "not_offered_verified_categories_count": len(not_offered_set),
         },
     }
 
@@ -459,24 +510,58 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
         receipt_sha256=receipt_sha256,
     )
 
-    # Sync run trace + 5 spans + 3 pick spans + 21 scores to Langfuse Pro Cloud (unless --no-langfuse)
+    # Sync run trace + spans + pick spans + 21 scores to Langfuse Pro Cloud (unless --no-langfuse)
     if not getattr(args, "no_langfuse", False):
-        try:
-            lf_res = sync_run_to_langfuse(master_output, bundle=bundle, version_tag=__version__)
-            master_output["langfuse_telemetry"] = {
-                "synced": lf_res.get("synced", False),
-                "trace_id": lf_res.get("trace_id"),
-                "session_id": lf_res.get("session_id"),
-                "events_sent": lf_res.get("events_sent", 0),
-                "payload_bytes": lf_res.get("payload_bytes", 0),
-            }
-            if lf_res.get("status") is not None:
-                master_output["langfuse_telemetry"]["status"] = lf_res.get("status")
-        except Exception as exc:
-            master_output["langfuse_telemetry"] = {
-                "synced": False,
-                "error": str(exc),
-            }
+        with start_sentry_span("pony.phase6.langfuse", "Sync Run to Langfuse v4"):
+            try:
+                lf_res = sync_run_to_langfuse(master_output, bundle=bundle, version_tag=__version__)
+                lf_tel: Dict[str, Any] = {
+                    "synced": lf_res.get("synced", False),
+                    "trace_id": lf_res.get("trace_id"),
+                    "session_id": lf_res.get("session_id"),
+                    "events_sent": lf_res.get("events_sent", 0),
+                    "payload_bytes": lf_res.get("payload_bytes", 0),
+                    "queued_in_outbox": bool(lf_res.get("queued_in_outbox", False)),
+                }
+                if lf_res.get("status") is not None:
+                    lf_tel["status"] = lf_res.get("status")
+                if lf_res.get("error"):
+                    lf_tel["error"] = lf_res.get("error")
+                master_output["langfuse_telemetry"] = lf_tel
+            except Exception as exc:
+                master_output["langfuse_telemetry"] = {
+                    "synced": False,
+                    "queued_in_outbox": False,
+                    "error": str(exc),
+                }
+
+    try:
+        cert = selection_result.get("coverage_certificate", {})
+        p_met = selection_result.get("portfolio_metrics", {})
+        record_sentry_metric("gauge", "pony.pipeline.eligibles", len(eligible), unit="none", attributes={"fixture_id": fixture_id})
+        record_sentry_metric("gauge", "pony.pipeline.rejected", len(rejected), unit="none", attributes={"fixture_id": fixture_id})
+        record_sentry_metric("gauge", "pony.pipeline.bt_cr", float(cert.get("bradley_terry_consistency_ratio", 0.0)), unit="ratio", attributes={"fixture_id": fixture_id})
+        record_sentry_metric("gauge", "pony.pipeline.pareto_opt", float(cert.get("pareto_optimal_count", 0)), unit="none", attributes={"fixture_id": fixture_id})
+        record_sentry_metric("gauge", "pony.pipeline.top3_joint_prob", float(p_met.get("top3_joint_hit_prob", 0.0)), unit="ratio", attributes={"fixture_id": fixture_id})
+        log_sentry(
+            "info",
+            "pony.run.complete",
+            run_id=run_id,
+            fixture_id=fixture_id,
+            selection_status=selection_result.get("status"),
+            eligibles=len(eligible),
+            bt_cr=cert.get("bradley_terry_consistency_ratio"),
+            coverage_verified=cert.get("coverage_verified"),
+        )
+        if selection_result.get("status") != "COMPLETE_TOP_3" or not cert.get("coverage_verified", True):
+            capture_sentry_message(
+                f"Run {run_id} ended with status={selection_result.get('status')} coverage_verified={cert.get('coverage_verified')}",
+                level="warning",
+                component="cli",
+                tags={"run_id": run_id, "fixture_id": fixture_id},
+            )
+    except Exception:
+        pass
 
     (run_dir / "7_master_receipt.json").write_text(
         json.dumps(master_output, indent=2, ensure_ascii=False), encoding="utf-8"
@@ -583,7 +668,7 @@ def main() -> None:
     p_init = sub.add_parser("init-run", help="Initialize fixture & run in SQLite Hypergraph")
     p_init.add_argument("--home", required=True)
     p_init.add_argument("--away", required=True)
-    p_init.add_argument("--competition", default="OFFICIALLY_VERIFIED")
+    p_init.add_argument("--competition", default="PENDING_VERIFICATION")
     p_init.add_argument("--season", default="2026/27")
     p_init.add_argument("--kickoff", default=None)
     p_init.add_argument("--as-of", default=None)
