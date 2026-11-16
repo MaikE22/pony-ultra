@@ -29,6 +29,16 @@ def _slugify_ascii(text: str) -> str:
     norm = unicodedata.normalize("NFKD", str(text).strip().lower()).encode("ascii", "ignore").decode("ascii")
     return re.sub(r"[^a-z0-9]+", "_", norm).strip("_")
 
+
+def _safe_finite_float_or_none(raw_val: Any) -> Optional[float]:
+    if raw_val is None or isinstance(raw_val, bool):
+        return None
+    try:
+        val = float(raw_val)
+    except (ValueError, TypeError):
+        return None
+    return val if math.isfinite(val) else None
+
 DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "memory" / "pony_hypergraph.sqlite"
 
 
@@ -597,6 +607,12 @@ class PonyHypergraphDB:
                 "Con ventaja >=3 al descanso (guion BLOWOUT_MERCY_THROTTLE), el favorito reduce su volumen bruto de remates en el 2T (~0.78x) pero incrementa su precisión SOT por colapso estructural del bloque rival.",
                 0.94,
             ),
+            (
+                "inst_11_market_line_divergence_guard",
+                "inst_11_market_line_divergence_guard",
+                "Penalizar/vetar en K1/K2 cuando el promedio crudo de remates de equipo sufrió compresión física significativa por defensa rival/muestra corta (shot_comp_ratio >= 0.14) sobre líneas elevadas, o cuando exista divergencia z extrema.",
+                0.90,
+            ),
         ]
         for iid, key, rule, conf in defaults:
             conn.execute(
@@ -1155,7 +1171,7 @@ class PonyHypergraphDB:
                     metric = str(obs.get("metric", ""))
                     period = str(obs.get("period", "FT_90"))
                     obs_id = str(obs.get("observation_id") or f"obs_{hashlib.sha256(f'{run_id}:{subj}:{metric}:{period}'.encode('utf-8')).hexdigest()[:14]}")
-                    val = float(obs["value"]) if obs.get("value") is not None else None
+                    val = _safe_finite_float_or_none(obs.get("value"))
                     prov = str(obs.get("provider", "extractor"))
                     pub_utc = obs.get("published_at_utc")
                     cap_utc = str(obs.get("captured_at_utc", now_utc))
@@ -1212,7 +1228,7 @@ class PonyHypergraphDB:
                             n_metric = str(nobs.get("metric", ""))
                             n_period = str(nobs.get("period", "FT_90"))
                             n_obs_id = str(nobs.get("observation_id") or f"obs_{hashlib.sha256(f'{run_id}:{n_subj}:{n_metric}:{n_period}'.encode('utf-8')).hexdigest()[:14]}")
-                            n_val = float(nobs["value"]) if nobs.get("value") is not None else None
+                            n_val = _safe_finite_float_or_none(nobs.get("value"))
                             n_prov = str(nobs.get("provider", "node_extractor"))
                             n_tag = str(nobs.get("epistemic_tag", tag))
                             if n_tag not in VALID_EPISTEMIC_STATUS:
@@ -1264,6 +1280,13 @@ class PonyHypergraphDB:
                 tag = e.get("epistemic_tag", "EXTRACTED")
                 tag = tag if tag in VALID_EPISTEMIC_STATUS else "INFERRED"
                 edge_id = hashlib.sha256(f"{run_id}:{e['source']}:{rel}:{e['target']}".encode("utf-8")).hexdigest()[:14]
+                raw_w = _safe_finite_float_or_none(e.get("weight"))
+                edge_weight = raw_w if raw_w is not None else 1.0
+                try:
+                    raw_sn = e.get("sample_n")
+                    edge_sample_n = int(raw_sn) if (raw_sn is not None and not isinstance(raw_sn, bool)) else 10
+                except (ValueError, TypeError):
+                    edge_sample_n = 10
                 conn.execute(
                     """
                     INSERT OR REPLACE INTO causal_edges
@@ -1277,12 +1300,12 @@ class PonyHypergraphDB:
                         e["source"],
                         e["target"],
                         rel,
-                        float(e.get("weight", 1.0)),
+                        edge_weight,
                         polarity,
                         tag,
                         e.get("why", e.get("mechanism_why", "")),
                         e.get("counter_hypothesis", ""),
-                        int(e.get("sample_n", 10)),
+                        edge_sample_n,
                         e.get("source_id"),
                         now_utc,
                     ),

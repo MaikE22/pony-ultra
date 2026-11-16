@@ -358,29 +358,28 @@ class TestPipelineE2EOnBundles(unittest.TestCase):
             bundle_path = run_dir / "input_bundle.json"
             bundle_path.write_text(json.dumps(synthetic_bundle), encoding="utf-8")
 
+            import os
+
             class Args:
                 pass
             args = Args()
             args.run_id = run_id
             args.input_bundle = str(bundle_path)
             args.full_json = False
+            args.no_langfuse = True
 
             orig_base = pcli.BASE_DIR
+            orig_db_env = os.environ.get("PONY_DB_PATH")
+            os.environ["PONY_DB_PATH"] = str(Path(td) / "test_zero.sqlite")
             pcli.BASE_DIR = Path(td)
             try:
                 pcli.cmd_run_pipeline(args)
             finally:
                 pcli.BASE_DIR = orig_base
-                # Clean up any test records written to the shared DB
-                try:
-                    import sqlite3
-                    from contextlib import closing
-                    with closing(sqlite3.connect(pcli.BASE_DIR / "memory" / "pony_hypergraph.sqlite")) as conn:
-                        with conn:
-                            conn.execute("DELETE FROM nodes WHERE fixture_id = ?", ("fix_synthetic_challenge_2026",))
-                            conn.execute("DELETE FROM causal_edges WHERE fixture_id = ?", ("fix_synthetic_challenge_2026",))
-                except Exception:
-                    pass
+                if orig_db_env is None:
+                    os.environ.pop("PONY_DB_PATH", None)
+                else:
+                    os.environ["PONY_DB_PATH"] = orig_db_env
 
             # Verify 1_market_inventory_40.json
             inv_path = run_dir / "1_market_inventory_40.json"

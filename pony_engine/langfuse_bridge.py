@@ -904,6 +904,7 @@ def build_run_ingestion_batch(
                 "active_categories_count": len(active_cats),
                 "not_offered_verified_categories": not_offered_cats,
                 "not_offered_verified_count": len(not_offered_cats),
+                "benchmark_categories_count": (master_output.get("eligible_candidates_summary") or {}).get("benchmark_categories_count", max(0, 40 - len(active_cats))),
                 "unaccounted_categories_count": max(0, 40 - len(active_cats) - len(not_offered_cats)),
             },
             fixture_id=fixture_id,
@@ -955,6 +956,9 @@ def build_run_ingestion_batch(
     )
 
     # 5. Phase 4A — tac-22-graph Generation Span
+    h_profs_raw = (h_params or {}).get("player_profiles", [])
+    a_profs_raw = (a_params or {}).get("player_profiles", [])
+    player_profiles_count = (len(h_profs_raw) if isinstance(h_profs_raw, (list, dict)) else 0) + (len(a_profs_raw) if isinstance(a_profs_raw, (list, dict)) else 0)
     spans.append(
         _make_otel_span(
             trace_id_hex=trace_id_hex,
@@ -968,6 +972,7 @@ def build_run_ingestion_batch(
             output_obj={
                 "nodes_loaded": len(nodes_list),
                 "causal_edges_loaded": len(edges_list),
+                "player_profiles_count": player_profiles_count,
                 "top_god_nodes": [g.get("node_id") for g in god_nodes[:3]],
             },
             fixture_id=fixture_id,
@@ -1032,6 +1037,8 @@ def build_run_ingestion_batch(
             output_obj={
                 "shrunk_lambda_home": master_output.get("shrunk_lambda_home"),
                 "shrunk_lambda_away": master_output.get("shrunk_lambda_away"),
+                "effective_shots_home": master_output.get("effective_shots_home"),
+                "effective_shots_away": master_output.get("effective_shots_away"),
                 "invariants_ok": master_output.get("invariants_ok", True),
             },
             fixture_id=fixture_id,
@@ -1060,6 +1067,7 @@ def build_run_ingestion_batch(
                 "pareto_frontier_top8": frontier_top8,
                 "dependency_matrix": dep_matrix,
                 "coverage_certificate": cert,
+                "market_divergence_warns_count": (master_output.get("eligible_candidates_summary") or {}).get("market_divergence_warns_count", 0),
             },
             fixture_id=fixture_id,
             user_id=competition,
@@ -1348,21 +1356,39 @@ def build_run_ingestion_batch(
     }
 
 
+def _is_ephemeral_or_disabled_test(run_id: Any, cfg: Dict[str, Any], force_live: bool = False) -> bool:
+    """Skip Langfuse HTTP/outbox emission for ephemeral test runs or explicit disable flag, preserving mocked tests."""
+    if force_live or str(os.environ.get("PONY_FORCE_LANGFUSE_TEST", "")).strip().lower() in ("1", "true", "yes"):
+        return False
+    if str(cfg.get("public_key", "")).startswith("pk-lf-mock"):
+        return False
+    if str(os.environ.get("PONY_DISABLE_LANGFUSE", "")).strip().lower() in ("1", "true", "yes"):
+        return True
+    if str(run_id).startswith("test_"):
+        return True
+    return False
+
+
 def sync_run_to_langfuse(
     master_output: Dict[str, Any],
     bundle: Optional[Dict[str, Any]] = None,
     version_tag: Optional[str] = None,
     trace_id_override: Optional[str] = None,
+    force_live: bool = False,
 ) -> Dict[str, Any]:
     """
     1. Ensures Score Configs exist in Langfuse Cloud for configId linking.
-    2. Sends the 12-13 span hierarchical trace via OpenTelemetry OTLP v4 (`POST /api/public/otel/v1/traces` with `x-langfuse-ingestion-version: 4`).
+    2. Sends the 13-span hierarchical trace via OpenTelemetry OTLP v4 (`POST /api/public/otel/v1/traces` with `x-langfuse-ingestion-version: 4`).
     3. Sends the 21 pre-match quantitative & integrity scores via `POST /api/public/ingestion`.
     4. Automatically flushes offline outbox on successful sync.
     If offline or unreachable, appends to `memory/langfuse_outbox.jsonl`.
     """
+    run_id_str = str(master_output.get("run_id", ""))
     v_tag = version_tag or ENGINE_VERSION
     cfg = get_langfuse_config()
+    if _is_ephemeral_or_disabled_test(run_id_str, cfg, force_live=force_live):
+        t_hex = trace_id_override or deterministic_trace_id_hex(f"trace:{run_id_str}")
+        return {"synced": False, "status": "SKIPPED_EPHEMERAL_TEST", "run_id": run_id_str, "trace_id": t_hex}
     if cfg["configured"] and not _SCORE_CONFIG_CACHE:
         try:
             ensure_score_configs()
@@ -1443,6 +1469,7 @@ def ingest_post_mortem_scores(
     fixture_id: str,
     calibration_res: Dict[str, Any],
     evaluated_outcomes: List[Dict[str, Any]],
+    force_live: bool = False,
 ) -> Dict[str, Any]:
     """
     Attaches empirical Brier Score, Log-Loss, BSS, Hit Rate, and per-pick residuals across all 40 categories
@@ -1450,6 +1477,13 @@ def ingest_post_mortem_scores(
     Automatically enqueues anomalous picks or losses to the `pony-post-mortem-review` annotation queue.
     """
     cfg = get_langfuse_config()
+    if _is_ephemeral_or_disabled_test(run_id, cfg, force_live=force_live):
+        return {
+            "synced": False,
+            "status": "SKIPPED_EPHEMERAL_TEST",
+            "run_id": run_id,
+            "trace_id": deterministic_trace_id_hex(f"trace:{run_id}"),
+        }
     if cfg["configured"] and not _SCORE_CONFIG_CACHE:
         try:
             ensure_score_configs()
@@ -1754,7 +1788,7 @@ def run_langfuse_dataset_experiment(
 
     linked_runs: List[Dict[str, Any]] = []
     for run_dir in sorted(r_root.iterdir()):
-        if not run_dir.is_dir():
+        if not run_dir.is_dir() or run_dir.name.startswith("test_"):
             continue
         bundle_path = run_dir / "input_bundle.json"
         receipt_path = run_dir / "7_master_receipt.json"

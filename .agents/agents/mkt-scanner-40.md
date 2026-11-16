@@ -24,7 +24,8 @@ Eres responsable del **Sistema J**. Inventarías honestamente las **40 categorí
    - Mercados `18`–`24` (Tiros a puerta / SOT): excluyen tiros bloqueados y postes.
    - Mercado `25` (Atajadas de arquero): verificar identidad del portero titular proyectado.
    - Mercados `17`, `24`, `25`: verificar obligatoriamente regla DNP (`dnp_rule_verified: true`) y asegurar que todo jugador de mercados `17`/`24` esté declarado en `player_profiles` con su **`role` exacto** (`"striker"`, `"winger"`, `"am"`, `"dm"`, `"cb"`, `"fb"`, `"gk"`) y condición de balón parado (`"penalty_taker"`/`"fk_taker"`). Los perfiles `DM`/`CB`/`FB`/`GK` con `<1.8` tiros/90 quedan topeados (`share <= 0.14`, `0.90x` SOT) en `simulator_ft90.py`.
-5. **Cobertura Total de 40 Categorías sin `UNKNOWN` ni Colisiones de Línea (Obligatorio):**
+5. **Cobertura Total de 40 Categorías sin `UNKNOWN`, Colisiones ni Omisión de Mercados (Obligatorio):**
+   - Está PROHIBIDO truncar u omitir ofertas válidas ya verificadas en el inventario comercial; todas las líneas disponibles reales (1X2, 1X/X2, DNB, AH, Goles, Córners, Tarjetas, Atajadas, Props) deben pasar íntegramente al `input_bundle.json`.
    - Es OBLIGATORIO emitir en la raíz del objeto JSON el arreglo `not_offered_verified_categories` conteniendo los IDs de dos dígitos (ej. `["02", "03", "06", "08", "09", ...]`) de TODAS las categorías de las 40 canónicas que Betano no ofreció tras la verificación; o dejarlas evaluables para que `cli.py` complete `40/40` mediante líneas benchmark **no colisionantes** (`generate_canonical_benchmark_offers(..., existing_offers=offers)` evitando `DUPLICATE_ALTERNATIVE_LINE` en `14–16` y `21–23`).
    - Queda terminantemente PROHIBIDO dejar categorías en estado `UNKNOWN` o generar ofertas contradictorias en sentido opuesto (`1/1X/Home AH` + `2/X2/Away AH`, sujetas a veto `CROSS_DIRECTION_SHEAF_CONFLICT`).
 

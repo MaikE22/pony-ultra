@@ -399,6 +399,7 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
         if str(candidate_player).strip().lower() in ("home", "away", "local", "visitante", "match"):
             candidate_player = offer.get("player_name") or ""
 
+        canon_p = ""
         if cat_id in ("17", "24") and all_profiles:
             if not candidate_player:
                 return False, f"Oferta de jugador '{sel_key}' (Cat {cat_id}) no especifica un jugador en 'player_name' ni 'target'."
@@ -407,6 +408,12 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
                 return False, f"Oferta de jugador '{sel_key}' {msg_p}"
             if canon_p and "player_name" not in offer:
                 offer["player_name"] = canon_p
+        elif cat_id == "25" and all_profiles:
+            cand_gk = candidate_player or offer.get("goalkeeper_name") or ""
+            if cand_gk:
+                ok_gk, _, c_gk = _resolve_player_target(cand_gk, all_profiles, aliases=player_aliases)
+                if ok_gk and c_gk:
+                    canon_p = c_gk
 
         if cat_id in ("17", "24", "25") and offer.get("dnp_rule_verified") is False:
             return False, f"Oferta de jugador/arquero '{sel_key}' (Cat {cat_id}) tiene dnp_rule_verified=False."
@@ -426,7 +433,12 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
                 f_odds = float(odds_val)
                 spec = CATALOG_BY_ID[cat_id]
                 parent_cat = spec.parent_category_id or cat_id
-                grp_key = (parent_cat, target.strip().lower(), direction)
+                subj_key = (
+                    _normalize_player_slug(str(canon_p or offer.get("player_name") or offer.get("goalkeeper_name") or target))
+                    if cat_id in ("17", "24", "25")
+                    else target.strip().lower()
+                )
+                grp_key = (parent_cat, subj_key, direction)
                 monotonic_groups.setdefault(grp_key, []).append((f_line, f_odds, sel_key))
             except (TypeError, ValueError):
                 pass

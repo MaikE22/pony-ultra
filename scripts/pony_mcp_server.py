@@ -412,17 +412,25 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
         if str(candidate_player).strip().lower() in ("home", "away", "local", "visitante", "match"):
             candidate_player = offer.get("player_name") or ""
 
+        from scripts.hook_gate import _normalize_player_slug, _resolve_player_target
+
+        canon_p = ""
         if cat_id in ("17", "24") and all_profiles:
             if not candidate_player:
                 errors.append(f"Player offer '{sel_key}' (Cat {cat_id}) does not specify a valid player in 'player_name' or 'target'")
             else:
-                from scripts.hook_gate import _resolve_player_target
                 ok_p, msg_p, canon_p = _resolve_player_target(candidate_player, all_profiles, aliases=bundle.get("player_aliases"))
                 if not ok_p:
                     errors.append(f"Player offer '{sel_key}' references player '{candidate_player}': {msg_p}")
                 elif canon_p and canon_p in unconfirmed_starters:
                     targeted_unconfirmed_starters.add(canon_p)
                     warnings.append(f"Player offer '{sel_key}' targets unconfirmed starter '{canon_p}' (starter_confirmed=False)")
+        elif cat_id == "25" and all_profiles:
+            cand_gk = candidate_player or offer.get("goalkeeper_name") or ""
+            if cand_gk:
+                ok_gk, _, c_gk = _resolve_player_target(cand_gk, all_profiles, aliases=bundle.get("player_aliases"))
+                if ok_gk and c_gk:
+                    canon_p = c_gk
         if cat_id in ("17", "24", "25"):
             if offer.get("dnp_rule_verified") is False:
                 errors.append(f"Player/GK offer '{sel_key}' has explicit dnp_rule_verified=False")
@@ -434,9 +442,19 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
         line_val = offer.get("line")
         odds_val = offer.get("odds_decimal")
         if spec and line_val is not None and odds_val is not None and direction in ("over", "under"):
-            parent_cat = spec.parent_category_id if spec.parent_category_id else cat_id
-            grp_key = (parent_cat, target.strip().lower(), direction)
-            monotonic_groups.setdefault(grp_key, []).append((float(line_val), float(odds_val), sel_key))
+            try:
+                f_line = float(line_val)
+                f_odds = float(odds_val)
+                parent_cat = spec.parent_category_id if spec.parent_category_id else cat_id
+                subj_key = (
+                    _normalize_player_slug(str(canon_p or offer.get("player_name") or offer.get("goalkeeper_name") or target))
+                    if cat_id in ("17", "24", "25")
+                    else target.strip().lower()
+                )
+                grp_key = (parent_cat, subj_key, direction)
+                monotonic_groups.setdefault(grp_key, []).append((f_line, f_odds, sel_key))
+            except (TypeError, ValueError):
+                pass
 
         if edge_support_map and resolve_market_graph_support(
             sel_key=sel_key,
@@ -679,7 +697,7 @@ def handle_tool_call(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
             return sync_run_to_langfuse(master, bundle=bundle)
         synced_list = []
         for r_dir in sorted((BASE_DIR / "runs").iterdir()):
-            if r_dir.is_dir() and (r_dir / "7_master_receipt.json").exists():
+            if r_dir.is_dir() and not r_dir.name.startswith("test_") and (r_dir / "7_master_receipt.json").exists():
                 master = json.loads((r_dir / "7_master_receipt.json").read_text(encoding="utf-8"))
                 bundle = json.loads((r_dir / "input_bundle.json").read_text(encoding="utf-8")) if (r_dir / "input_bundle.json").exists() else None
                 s_res = sync_run_to_langfuse(master, bundle=bundle)

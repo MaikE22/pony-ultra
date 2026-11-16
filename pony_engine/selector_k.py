@@ -640,6 +640,50 @@ def evaluate_universal_eligibility(
             (0.08 if (cat_id in {"17", "24"} and not starter_confirmed) else 0.0)
             + (0.055 if (cat_id in {"17", "24"} and poacher_isolation_risk) else 0.0)
         )
+
+        # inst_11_market_line_divergence_guard (I6 Regla 3 Pure): Pure statistical & compression guard
+        # without using odds_decimal; flags team-shot overs where raw_shots was heavily compressed by opponent xGA/sample_n
+        # or collective volume lines exhibiting extreme z-score outliers above the threshold.
+        market_line_divergence_warn = False
+        market_divergence_penalty = 0.0
+        exp_stat_val = float(sim_res.get("expected_stat", 0.0))
+        std_stat_val = max(0.85, float(sim_res.get("std_stat", 1.0)))
+        line_val_f = float(offer["line"]) if offer.get("line") is not None else None
+        if (
+            cat_id in {"07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "18", "19", "20", "21", "22", "23"}
+            and direction == "OVER"
+            and line_val_f is not None
+            and line_val_f >= 1.5
+            and not offer.get("is_synthetic_benchmark", False)
+        ):
+            z_gap = (exp_stat_val - line_val_f) / std_stat_val
+            ratio_gap = exp_stat_val / max(1.0, line_val_f)
+            abs_gap = exp_stat_val - line_val_f
+            raw_sh = float(sim_res.get("raw_team_expected_shots") or exp_stat_val)
+            eff_sh = float(sim_res.get("effective_team_shots") or exp_stat_val)
+            shot_comp_ratio = (raw_sh - eff_sh) / max(1.0, eff_sh)
+            is_shots_team_cat = cat_id in {"11", "12", "14", "15", "18", "19", "21", "22"}
+            triggered_div = (
+                (z_gap >= 1.35)
+                or (
+                    is_shots_team_cat
+                    and shot_comp_ratio >= 0.14
+                    and ratio_gap >= 1.32
+                    and abs_gap >= 3.0
+                )
+                or (not is_shots_team_cat and ratio_gap >= 1.95 and z_gap >= 1.25)
+            )
+            if triggered_div:
+                market_line_divergence_warn = True
+                market_divergence_penalty = round(
+                    min(
+                        0.18,
+                        0.09 * max(0.0, z_gap - 0.55) + 0.14 * max(0.0, ratio_gap - 1.25) + 0.10 * max(0.0, shot_comp_ratio),
+                    ),
+                    4,
+                )
+                tactical_support = max(0.05, tactical_support - 0.5 * market_divergence_penalty)
+
         universal_score = (
             0.42 * ci_low
             + 0.23 * prob
@@ -649,6 +693,7 @@ def evaluate_universal_eligibility(
             - 0.30 * frustration_penalty
             - orphan_penalty
             - player_risk_penalty
+            - market_divergence_penalty
         )
 
         seen_canonical_keys.add(dedup_sig)
@@ -661,6 +706,8 @@ def evaluate_universal_eligibility(
                 "settlement_rule": settlement_info.get("provider", "Opta/Betano FT_90"),
                 "starter_confirmed": starter_confirmed,
                 "poacher_isolation_risk": poacher_isolation_risk,
+                "market_line_divergence_warn": market_line_divergence_warn,
+                "market_divergence_penalty": market_divergence_penalty,
                 "frustration_penalty": round(frustration_penalty, 4),
                 "tactical_support_score": round(tactical_support, 4),
                 "graph_causal_support": round(graph_causal_support, 4),
@@ -770,14 +817,27 @@ def generate_comparisons_and_select_top3(
             if not c.get("is_not_offered_benchmark") and c.get("status", "OK") != "NO_DISPONIBLE"
         ] or sorted_all
 
+    def _is_gk_saves_market(c: Dict[str, Any]) -> bool:
+        return str(c.get("category_id", "")).zfill(2) == "25"
+
     max_player_pool = 0 if max_player_props == 0 else max(2, min(4, max_player_props * 2 + 1))
+    max_gk_pool = 0 if max_player_props == 0 else 2
     player_pool_count = 0
+    gk_pool_count = 0
 
     # 1. Include non-dominated candidates: global Pareto optimal and collective Pareto optimal
     for c in pool_source:
         if c.get("is_pareto_optimal") or c.get("is_collective_pareto_optimal"):
-            is_p = is_individual_player_market(c)
-            if is_p:
+            is_raw_p = is_individual_player_market(c)
+            is_gk = _is_gk_saves_market(c) and is_raw_p
+            is_p = is_raw_p and not is_gk
+            if is_raw_p and max_player_props == 0:
+                continue
+            if is_gk:
+                if gk_pool_count < max_gk_pool:
+                    if _add_to_pool(c):
+                        gk_pool_count += 1
+            elif is_p:
                 if player_pool_count < max_player_pool:
                     if _add_to_pool(c):
                         player_pool_count += 1
@@ -801,8 +861,16 @@ def generate_comparisons_and_select_top3(
                 x["ci_95_low"],
             ),
         )
-        is_p = is_individual_player_market(best_in_family)
-        if is_p:
+        is_raw_p = is_individual_player_market(best_in_family)
+        is_gk = _is_gk_saves_market(best_in_family) and is_raw_p
+        is_p = is_raw_p and not is_gk
+        if is_raw_p and max_player_props == 0:
+            continue
+        if is_gk:
+            if gk_pool_count < max_gk_pool:
+                if _add_to_pool(best_in_family):
+                    gk_pool_count += 1
+        elif is_p:
             if player_pool_count < max_player_pool:
                 if _add_to_pool(best_in_family):
                     player_pool_count += 1
@@ -815,22 +883,34 @@ def generate_comparisons_and_select_top3(
             break
         if c["universal_robustness_score"] < min_robustness_threshold or c.get("frustration_penalty", 0.0) >= 0.40:
             continue
-        is_player = is_individual_player_market(c)
+        is_raw_p = is_individual_player_market(c)
+        is_gk = _is_gk_saves_market(c) and is_raw_p
+        is_player = is_raw_p and not is_gk
+        if is_raw_p and max_player_props == 0:
+            continue
+        if is_gk and gk_pool_count >= max_gk_pool:
+            continue
         if is_player and player_pool_count >= max_player_pool:
             continue
         if _add_to_pool(c):
-            if is_player:
+            if is_gk:
+                gk_pool_count += 1
+            elif is_player:
                 player_pool_count += 1
 
     # Ensure frontier contains at least min(8, len(pool_source))
     for c in pool_source:
         if len(potential_top3) >= min(8, len(pool_source)):
             break
-        is_player = is_individual_player_market(c)
-        if is_player and max_player_props == 0:
+        is_raw_p = is_individual_player_market(c)
+        is_gk = _is_gk_saves_market(c) and is_raw_p
+        is_player = is_raw_p and not is_gk
+        if is_raw_p and max_player_props == 0:
             continue
         if _add_to_pool(c):
-            if is_player:
+            if is_gk:
+                gk_pool_count += 1
+            elif is_player:
                 player_pool_count += 1
 
     # Step 2: Fit Bradley-Terry MLE Tournament over potential_top3 (fried-catfish / deliberative-calibration)
@@ -908,6 +988,24 @@ def generate_comparisons_and_select_top3(
     rejected_frontier_reasons: List[str] = []
     coupled_volume_families = {"shots", "sot", "saves", "corners", "shots_player", "sot_player"}
     non_orphan_eligible_count = sum(1 for c in pool_source if not c.get("graph_orphan", False))
+    non_divergent_groups = set()
+    for c in pool_source:
+        if (
+            not c.get("graph_orphan", False)
+            and not c.get("market_line_divergence_warn", False)
+            and c.get("universal_robustness_score", 0.0) >= min_robustness_threshold
+            and c.get("frustration_penalty", 0.0) < 0.40
+        ):
+            _cat = str(c.get("category_id", "")).zfill(2)
+            _spec = CATALOG_BY_ID.get(_cat)
+            _par = _spec.parent_category_id if _spec and _spec.parent_category_id else _cat
+            _subj = (
+                _norm_player_name(str(c.get("player_name") or c.get("target") or ""))
+                if is_individual_player_market(c)
+                else str(c.get("target", "")).strip().lower()
+            )
+            non_divergent_groups.add((_par, _subj))
+    non_divergent_eligible_count = len(non_divergent_groups)
 
     robust_collective_candidates = [
         c
@@ -915,6 +1013,7 @@ def generate_comparisons_and_select_top3(
         if is_collective_match_market(c)
         and c.get("universal_robustness_score", 0.0) >= min_robustness_threshold
         and c.get("frustration_penalty", 0.0) < 0.40
+        and not c.get("market_line_divergence_warn", False)
         and (not c.get("graph_orphan", False) or non_orphan_eligible_count < 3)
     ]
     # Deduplicate collective candidates by distinct parent category and target
@@ -935,6 +1034,7 @@ def generate_comparisons_and_select_top3(
         effective_max_player = min(3, max(max_player_props, 3 - effective_min_collective))
 
     player_selected_count = 0
+    gk_selected_count = 0
     collective_selected_count = 0
 
     def _check_conflicts(cand: Dict[str, Any], current_selected: List[Dict[str, Any]]) -> Tuple[bool, Optional[str]]:
@@ -961,7 +1061,7 @@ def generate_comparisons_and_select_top3(
 
             same_player = is_p_c and is_p_a and bool(norm_p_c and norm_p_a and norm_p_c == norm_p_a) and norm_p_c not in ("", "match", "total", "home", "away", "local", "visitante")
 
-            same_subject = (parent_c == parent_a and tgt_c == tgt_a) or (same_player and parent_c == parent_a)
+            same_subject = (same_player and parent_c == parent_a) if (is_p_c or is_p_a) else (parent_c == parent_a and tgt_c == tgt_a)
             if same_subject and dir_c != dir_a:
                 return True, f"{cand['selection_key']}: par opuesto Más/Menos sobre el mismo conteo que {already['selection_key']}"
             if same_subject and dir_c == dir_a:
@@ -1008,6 +1108,10 @@ def generate_comparisons_and_select_top3(
                 if abs_phi > 0.45 or (lift > max_correlation_lift and (fam_a == fam_c or {fam_a, fam_c} <= coupled_volume_families)):
                     return True, f"{cand['selection_key']}: violación universal de colinealidad/dependencia (phi={phi:.3f}, Lift={lift:.2f}x) con {already['selection_key']}"
 
+                # Require strict orthogonality (|phi| <= 0.30) when pairing a GK saves prop (Cat 25) with an outfield player prop (Cat 17/24)
+                if ({cat_a, cat_c} == {"25", "17"} or {cat_a, cat_c} == {"25", "24"}) and abs_phi > 0.30:
+                    return True, f"{cand['selection_key']}: solapamiento excesivo arquero-jugador ({cat_a}/{cat_c}, |phi|={abs_phi:.3f} > 0.30) con {already['selection_key']}"
+
         if len(current_selected) == 2:
             tri_stats = _compute_top3_portfolio_stats([current_selected[0], current_selected[1], cand])
             if tri_stats["joint_3way_lift"] > 1.65:
@@ -1033,14 +1137,26 @@ def generate_comparisons_and_select_top3(
                 f"{cand['selection_key']}: bloqueado por contradicción crítica Sheaf ({cand['frustration_penalty']:.3f})"
             )
             continue
+        if cand.get("market_line_divergence_warn", False) and non_divergent_eligible_count >= 3:
+            rejected_frontier_reasons.append(
+                f"{cand['selection_key']}: vetado del Top 3 por divergencia severa línea-modelo (inst_11_market_line_divergence_guard, pen={cand.get('market_divergence_penalty', 0.0):.3f})"
+            )
+            continue
 
-        is_p = is_individual_player_market(cand)
-        if is_p and not cand.get("starter_confirmed", True) and len(robust_collective_candidates) >= 2:
+        is_raw_p = is_individual_player_market(cand)
+        is_gk = _is_gk_saves_market(cand) and is_raw_p
+        is_outfield_p = is_raw_p and not is_gk
+        if is_raw_p and max_player_props == 0:
+            rejected_frontier_reasons.append(
+                f"{cand['selection_key']}: vetado por max_player_props=0"
+            )
+            continue
+        if is_raw_p and not cand.get("starter_confirmed", True) and len(robust_collective_candidates) >= 2:
             rejected_frontier_reasons.append(
                 f"{cand['selection_key']}: vetado del Top 3 por titularidad no confirmada (starter_confirmed=False)"
             )
             continue
-        if is_p and cand.get("poacher_isolation_risk", False) and len(robust_collective_candidates) >= 2:
+        if is_raw_p and cand.get("poacher_isolation_risk", False) and len(robust_collective_candidates) >= 2:
             rejected_frontier_reasons.append(
                 f"{cand['selection_key']}: vetado del Top 3 por riesgo de aislamiento de #9 (poacher_isolation_risk=True sin balón parado ante bloque/embudo exterior)"
             )
@@ -1052,14 +1168,22 @@ def generate_comparisons_and_select_top3(
                 rejected_frontier_reasons.append(conflict_reason)
             continue
 
-        if is_p and player_selected_count >= effective_max_player:
+        if is_gk:
+            if gk_selected_count >= 1 or not (cand.get("is_pareto_optimal") or cand.get("is_family_pareto_optimal")):
+                rejected_frontier_reasons.append(
+                    f"{cand['selection_key']}: balance de portafolio Top 3 — cupo de nicho arquero Cat 25 agotado o no óptimo de Pareto ({gk_selected_count}/1)"
+                )
+                continue
+        elif is_outfield_p and player_selected_count >= effective_max_player:
             rejected_frontier_reasons.append(
                 f"{cand['selection_key']}: balance de portafolio Top 3 — cupo de props individuales agotado ({player_selected_count}/{effective_max_player}) para garantizar diversidad táctica y colectiva"
             )
             continue
 
         selected.append(cand)
-        if is_p:
+        if is_gk:
+            gk_selected_count += 1
+        elif is_outfield_p:
             player_selected_count += 1
         else:
             collective_selected_count += 1
@@ -1081,11 +1205,19 @@ def generate_comparisons_and_select_top3(
                 continue
             if cand["frustration_penalty"] >= 0.40:
                 continue
-
-            is_p = is_individual_player_market(cand)
-            if is_p and (not cand.get("starter_confirmed", True) or cand.get("poacher_isolation_risk", False)) and len(robust_collective_candidates) >= 2:
+            if cand.get("market_line_divergence_warn", False) and non_divergent_eligible_count >= 3:
                 continue
-            if is_p and player_selected_count >= effective_max_player:
+
+            is_raw_p = is_individual_player_market(cand)
+            is_gk = _is_gk_saves_market(cand) and is_raw_p
+            is_outfield_p = is_raw_p and not is_gk
+            if is_raw_p and max_player_props == 0:
+                continue
+            if is_raw_p and (not cand.get("starter_confirmed", True) or cand.get("poacher_isolation_risk", False)) and len(robust_collective_candidates) >= 2:
+                continue
+            if is_gk and (gk_selected_count >= 1 or not (cand.get("is_pareto_optimal") or cand.get("is_family_pareto_optimal"))):
+                continue
+            if is_outfield_p and player_selected_count >= effective_max_player:
                 continue
 
             is_conflicting, conflict_reason = _check_conflicts(cand, selected)
@@ -1095,7 +1227,9 @@ def generate_comparisons_and_select_top3(
                 continue
 
             selected.append(cand)
-            if is_p:
+            if is_gk:
+                gk_selected_count += 1
+            elif is_outfield_p:
                 player_selected_count += 1
             else:
                 collective_selected_count += 1
@@ -1117,6 +1251,18 @@ def generate_comparisons_and_select_top3(
                 continue
             if cand["frustration_penalty"] >= 0.40:
                 continue
+            if cand.get("market_line_divergence_warn", False) and non_divergent_eligible_count >= 3:
+                continue
+
+            is_raw_p = is_individual_player_market(cand)
+            is_gk = _is_gk_saves_market(cand) and is_raw_p
+            is_outfield_p = is_raw_p and not is_gk
+            if is_raw_p and max_player_props == 0:
+                continue
+            if is_raw_p and (not cand.get("starter_confirmed", True) or cand.get("poacher_isolation_risk", False)) and len(robust_collective_candidates) >= 2:
+                continue
+            if is_gk and (gk_selected_count >= 1 or not (cand.get("is_pareto_optimal") or cand.get("is_family_pareto_optimal"))):
+                continue
 
             is_conflicting, conflict_reason = _check_conflicts(cand, selected)
             if is_conflicting:
@@ -1124,9 +1270,10 @@ def generate_comparisons_and_select_top3(
                     rejected_frontier_reasons.append(conflict_reason)
                 continue
 
-            is_p = is_individual_player_market(cand)
             selected.append(cand)
-            if is_p:
+            if is_gk:
+                gk_selected_count += 1
+            elif is_outfield_p:
                 player_selected_count += 1
                 rejected_frontier_reasons.append(
                     f"{cand['selection_key']}: balance de portafolio Top 3 — backfill de contingencia activado para completar Top 3 ante oferta colectiva no redundante insuficiente"

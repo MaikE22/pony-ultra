@@ -416,6 +416,8 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
         "graph_param_modulations": graph_param_modulations,
         "shrunk_lambda_home": sim_bundle["shrunk_lambda_home"],
         "shrunk_lambda_away": sim_bundle["shrunk_lambda_away"],
+        "effective_shots_home": sim_bundle.get("effective_shots_home"),
+        "effective_shots_away": sim_bundle.get("effective_shots_away"),
         "dixon_coles_rho": sim_bundle["dixon_coles_rho"],
         "invariants_ok": sim_bundle["invariants_ok"],
         "script_distribution": sim_bundle.get("script_distribution", {}),
@@ -429,6 +431,11 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
         "dependency_matrix": selection_result["dependency_matrix"],
         "portfolio_metrics": selection_result.get("portfolio_metrics", {}),
         "coverage_certificate": selection_result["coverage_certificate"],
+        "eligible_candidates_summary": {
+            "market_divergence_warns_count": sum(1 for e in eligible if e.get("market_line_divergence_warn")),
+            "benchmark_offers_count": len(benchmark_offers),
+            "benchmark_categories_count": len({str(b.get("category_id", "")).zfill(2) for b in benchmark_offers if b.get("category_id")}),
+        },
     }
 
     master_bytes = json.dumps(master_output, sort_keys=True, ensure_ascii=False).encode("utf-8")
@@ -457,6 +464,8 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
                 "events_sent": lf_res.get("events_sent", 0),
                 "payload_bytes": lf_res.get("payload_bytes", 0),
             }
+            if lf_res.get("status") is not None:
+                master_output["langfuse_telemetry"]["status"] = lf_res.get("status")
         except Exception as exc:
             master_output["langfuse_telemetry"] = {
                 "synced": False,
@@ -513,7 +522,7 @@ def cmd_langfuse_sync(args: argparse.Namespace) -> None:
     else:
         results = []
         for r_dir in sorted((BASE_DIR / "runs").iterdir()):
-            if r_dir.is_dir() and (r_dir / "7_master_receipt.json").exists():
+            if r_dir.is_dir() and not r_dir.name.startswith("test_") and (r_dir / "7_master_receipt.json").exists():
                 master = json.loads((r_dir / "7_master_receipt.json").read_text(encoding="utf-8"))
                 bundle = json.loads((r_dir / "input_bundle.json").read_text(encoding="utf-8")) if (r_dir / "input_bundle.json").exists() else None
                 res = sync_run_to_langfuse(master, bundle=bundle)
