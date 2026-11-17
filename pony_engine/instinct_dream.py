@@ -126,6 +126,17 @@ def _safe_float(val: Any) -> Optional[float]:
         return None
 
 
+def _settle_over_under(sv: float, lv: float, direction: str) -> Tuple[Optional[float], str]:
+    """Settles an Over/Under line only when direction is explicitly 'over' or 'under'."""
+    if direction not in ("over", "under"):
+        return None, ""
+    if abs(sv - lv) < 1e-9:
+        return 0.5, "PUSH"
+    if (direction == "over" and sv > lv) or (direction == "under" and sv < lv):
+        return 1.0, "WIN"
+    return 0.0, "LOSS"
+
+
 def _resolve_player_stat(
     skey: str,
     market_key: str,
@@ -442,17 +453,7 @@ def _auto_settle_from_actual_metrics(
         # Direct override from actual_metrics if selection_key is explicitly provided
         direct_val = _safe_float(actual_metrics.get(skey)) if skey in actual_metrics else None
         if direct_val is not None and line is not None:
-            sv = direct_val
-            lv = float(line)
-            if abs(sv - lv) < 1e-9:
-                outcome = 0.5
-                status = "PUSH"
-            elif (direction == "over" and sv > lv) or (direction == "under" and sv < lv):
-                outcome = 1.0
-                status = "WIN"
-            else:
-                outcome = 0.0
-                status = "LOSS"
+            outcome, status = _settle_over_under(direct_val, float(line), direction)
 
         elif cat_id in ("01", "02", "03", "04", "06") and not has_goals:
             continue
@@ -470,14 +471,22 @@ def _auto_settle_from_actual_metrics(
                 status = "WIN" if outcome == 1.0 else "LOSS"
 
         elif cat_id == "02":  # Doble Oportunidad
-            is_1x = direction in ("1x", "home_draw", "home_or_draw", "1_x") or "1x" in skey or "home_draw" in skey or "home_or_draw" in skey
-            is_x2 = direction in ("x2", "away_draw", "draw_or_away", "x_2") or "x2" in skey or "away_draw" in skey or "draw_or_away" in skey
-            is_12 = direction in ("12", "home_away", "home_or_away", "1_2") or "12" in skey or "home_away" in skey or "home_or_away" in skey
-            if is_1x:
+            _1x_dirs = ("1x", "home_draw", "home_or_draw", "1_x")
+            _x2_dirs = ("x2", "away_draw", "draw_or_away", "x_2")
+            _12_dirs = ("12", "home_away", "home_or_away", "1_2")
+            is_1x = direction in _1x_dirs
+            is_x2 = direction in _x2_dirs
+            is_12 = direction in _12_dirs
+            if not (is_1x or is_x2 or is_12):
+                skey_l = skey.lower()
+                is_1x = bool(re.search(r"(?:^|[^a-z0-9])(?:1x|home_draw|home_or_draw|1_x)(?:$|[^a-z0-9])", skey_l))
+                is_x2 = bool(re.search(r"(?:^|[^a-z0-9])(?:x2|away_draw|draw_or_away|x_2)(?:$|[^a-z0-9])", skey_l))
+                is_12 = bool(re.search(r"(?:^|[^a-z0-9])(?:12|home_away|home_or_away|1_2)(?:$|[^a-z0-9])", skey_l))
+            if is_1x and not (is_x2 or is_12):
                 outcome = 1.0 if diff >= 0 else 0.0
-            elif is_x2:
+            elif is_x2 and not (is_1x or is_12):
                 outcome = 1.0 if diff <= 0 else 0.0
-            elif is_12:
+            elif is_12 and not (is_1x or is_x2):
                 outcome = 1.0 if diff != 0 else 0.0
             if outcome is not None:
                 status = "WIN" if outcome == 1.0 else "LOSS"
@@ -537,15 +546,7 @@ def _auto_settle_from_actual_metrics(
                 sv = _safe_float(stat_val)
                 lv = _safe_float(line)
                 if sv is not None and lv is not None:
-                    if abs(sv - lv) < 1e-9:
-                        outcome = 0.5
-                        status = "PUSH"
-                    elif (direction == "over" and sv > lv) or (direction == "under" and sv < lv):
-                        outcome = 1.0
-                        status = "WIN"
-                    else:
-                        outcome = 0.0
-                        status = "LOSS"
+                    outcome, status = _settle_over_under(sv, lv, direction)
 
         elif cat_id == "25":  # Atajadas Arquero
             stat_val = _resolve_saves_stat(skey, market_key, actual_metrics, home_tokens=home_tokens, away_tokens=away_tokens)
@@ -553,15 +554,7 @@ def _auto_settle_from_actual_metrics(
                 sv = _safe_float(stat_val)
                 lv = _safe_float(line)
                 if sv is not None and lv is not None:
-                    if abs(sv - lv) < 1e-9:
-                        outcome = 0.5
-                        status = "PUSH"
-                    elif (direction == "over" and sv > lv) or (direction == "under" and sv < lv):
-                        outcome = 1.0
-                        status = "WIN"
-                    else:
-                        outcome = 0.0
-                        status = "LOSS"
+                    outcome, status = _settle_over_under(sv, lv, direction)
 
         elif cat_id in ("08", "10"):  # Córners y Tarjetas Equipo
             side = _infer_team_side(skey, market_key, "", home_tokens, away_tokens)
@@ -573,16 +566,7 @@ def _auto_settle_from_actual_metrics(
                 if stat_val is not None and line is not None:
                     sv = _safe_float(stat_val)
                     if sv is not None:
-                        lv = float(line)
-                        if abs(sv - lv) < 1e-9:
-                            outcome = 0.5
-                            status = "PUSH"
-                        elif (direction == "over" and sv > lv) or (direction == "under" and sv < lv):
-                            outcome = 1.0
-                            status = "WIN"
-                        else:
-                            outcome = 0.0
-                            status = "LOSS"
+                        outcome, status = _settle_over_under(sv, float(line), direction)
 
         else:
             # 05, 07, 09, 11-16, 18-23, 26-28, 29-40
@@ -612,15 +596,7 @@ def _auto_settle_from_actual_metrics(
                 sv = _safe_float(stat_val)
                 lv = _safe_float(line)
                 if sv is not None and lv is not None:
-                    if abs(sv - lv) < 1e-9:
-                        outcome = 0.5
-                        status = "PUSH"
-                    elif (direction == "over" and sv > lv) or (direction == "under" and sv < lv):
-                        outcome = 1.0
-                        status = "WIN"
-                    else:
-                        outcome = 0.0
-                        status = "LOSS"
+                    outcome, status = _settle_over_under(sv, lv, direction)
 
         if outcome is None:
             continue
@@ -737,38 +713,39 @@ def record_post_mortem_and_dream(
                         (round(upd_conf, 4), ev_cnt + 1, now_utc, pkey),
                     )
 
-        # Update or insert learned instincts with collision-free hash IDs & Bayesian damping
-        for lesson in new_lessons:
-            pkey = lesson["pattern_key"]
-            rule = lesson["rule_text"]
-            delta = float(lesson.get("confidence_delta", 0.05))
-            existing = conn.execute(
-                "SELECT confidence, evidence_count FROM instincts WHERE pattern_key = ?",
-                (pkey,),
-            ).fetchone()
-            if existing:
-                old_ev = max(1, int(existing["evidence_count"]))
-                damped_delta = delta / math.sqrt(max(1.0, old_ev / 4.0))
-                new_conf = min(0.99, max(0.05, float(existing["confidence"]) + damped_delta))
-                new_ev = old_ev + 1
-                active = 1 if new_conf >= 0.35 else 0
-                conn.execute(
-                    """
-                    UPDATE instincts
-                    SET confidence = ?, evidence_count = ?, rule_text = ?, active = ?, updated_at_utc = ?
-                    WHERE pattern_key = ?
-                    """,
-                    (round(new_conf, 4), new_ev, rule, active, now_utc, pkey),
-                )
-            else:
-                inst_id = f"inst_{hashlib.sha256(pkey.encode('utf-8')).hexdigest()[:16]}"
-                conn.execute(
-                    """
-                    INSERT INTO instincts (instinct_id, pattern_key, rule_text, confidence, evidence_count, active, updated_at_utc)
-                    VALUES (?, ?, ?, ?, 1, 1, ?)
-                    """,
-                    (inst_id, pkey, rule, round(min(0.99, max(0.50, 0.65 + delta)), 4), now_utc),
-                )
+        # Update or insert learned instincts with collision-free hash IDs & Bayesian damping (idempotent per fixture/run)
+        if not already_audited:
+            for lesson in new_lessons:
+                pkey = lesson["pattern_key"]
+                rule = lesson["rule_text"]
+                delta = float(lesson.get("confidence_delta", 0.05))
+                existing = conn.execute(
+                    "SELECT confidence, evidence_count FROM instincts WHERE pattern_key = ?",
+                    (pkey,),
+                ).fetchone()
+                if existing:
+                    old_ev = max(1, int(existing["evidence_count"]))
+                    damped_delta = delta / math.sqrt(max(1.0, old_ev / 4.0))
+                    new_conf = min(0.99, max(0.05, float(existing["confidence"]) + damped_delta))
+                    new_ev = old_ev + 1
+                    active = 1 if new_conf >= 0.35 else 0
+                    conn.execute(
+                        """
+                        UPDATE instincts
+                        SET confidence = ?, evidence_count = ?, rule_text = ?, active = ?, updated_at_utc = ?
+                        WHERE pattern_key = ?
+                        """,
+                        (round(new_conf, 4), new_ev, rule, active, now_utc, pkey),
+                    )
+                else:
+                    inst_id = f"inst_{hashlib.sha256(pkey.encode('utf-8')).hexdigest()[:16]}"
+                    conn.execute(
+                        """
+                        INSERT INTO instincts (instinct_id, pattern_key, rule_text, confidence, evidence_count, active, updated_at_utc)
+                        VALUES (?, ?, ?, ?, 1, 1, ?)
+                        """,
+                        (inst_id, pkey, rule, round(min(0.99, max(0.50, 0.65 + delta)), 4), now_utc),
+                    )
 
         # Prune degraded instincts
         pruned = conn.execute("UPDATE instincts SET active = 0 WHERE confidence < 0.35").rowcount

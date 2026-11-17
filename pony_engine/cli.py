@@ -39,16 +39,6 @@ from pony_engine.catalog_40 import (
     validate_catalog_exact_40,
 )
 from pony_engine.hypergraph_db import PonyHypergraphDB, compute_temporal_context
-from pony_engine.instinct_dream import record_post_mortem_and_dream
-from pony_engine.langfuse_bridge import (
-    ingest_post_mortem_scores,
-    query_langfuse_metrics,
-    run_langfuse_dataset_experiment,
-    sync_prompts_to_langfuse,
-    sync_run_to_langfuse,
-    sync_skills_to_langfuse,
-)
-from pony_engine.selector_k import evaluate_universal_eligibility, generate_comparisons_and_select_top3
 from pony_engine.sentry_telemetry import (
     add_sentry_breadcrumb,
     capture_sentry_exception,
@@ -61,13 +51,6 @@ from pony_engine.sentry_telemetry import (
     start_sentry_span,
     start_sentry_tool_span,
     start_sentry_transaction,
-)
-from pony_engine.simulator_ft90 import (
-    TeamParams,
-    apply_causal_graph_to_params,
-    evaluate_offer_on_simulations,
-    simulate_fixture_ft90,
-    team_params_from_config,
 )
 
 
@@ -90,8 +73,23 @@ def format_rtk_compact_digest(master: Dict[str, Any]) -> str:
         f"SIMS={master['n_sims']} (2-Phase 45'+45') | INVARIANTS_OK={master['invariants_ok']} | LAMBDA_SHRUNK=({master['shrunk_lambda_home']}, {master['shrunk_lambda_away']}) | DC_RHO={master['dixon_coles_rho']} | TEMPORAL={t_core.get('temporal_regime', 'STANDARD')} (xi_floor={t_core.get('recommended_xi_uncertainty_floor', 0.065)})",
         f"K2_CERT: eligibles={cert['total_elegibles']}/{cert['evaluadas_universalmente']} | pareto_opt={cert['pareto_optimal_count']} (depth={p_depth}) | frontier={cert['potenciales_top3']} | pairs={cert['pairwise_comparisons_count']} | BT_CR={cert['bradley_terry_consistency_ratio']} | unresolved={cert['no_resueltas']} | VERIFIED={cert['coverage_verified']}",
         f"GRAPH->SIM_MODS: actions={g_mod.get('applied_count', 0)} [{mods_short}] | RECEIPT_SHA256={master['receipt_sha256']}",
-        "--- GOD NODES (Graphify + xT 2-Hop Flow Bridge) ---",
     ]
+    script_dist = master.get("script_distribution")
+    if isinstance(script_dist, dict) and script_dist:
+        def _script_sort_key(kv: Tuple[Any, Any]) -> Tuple[float, str]:
+            try:
+                return (-float(kv[1]), str(kv[0]))
+            except (TypeError, ValueError):
+                return (0.0, str(kv[0]))
+
+        script_parts = []
+        for sk, sv in sorted(script_dist.items(), key=_script_sort_key):
+            try:
+                script_parts.append(f"{sk}={float(sv) * 100:.1f}%")
+            except (TypeError, ValueError):
+                script_parts.append(f"{sk}={sv}")
+        lines.append(f"SCRIPTS: {' | '.join(script_parts)}")
+    lines.append("--- GOD NODES (Graphify + xT 2-Hop Flow Bridge) ---")
     for g in master.get("god_nodes", [])[:4]:
         lines.append(
             f"  * {g['node_id']} [{g['node_type']}|{g['epistemic_tag']}] deg={g['degree']} exc={g['excitatory_mass']} flow_bridge={g.get('flow_bridge_score', 0.0)} :: {g['label']}"
@@ -215,6 +213,14 @@ def cmd_init_run(args: argparse.Namespace) -> None:
 
 
 def cmd_run_pipeline(args: argparse.Namespace) -> None:
+    from pony_engine.selector_k import evaluate_universal_eligibility, generate_comparisons_and_select_top3
+    from pony_engine.simulator_ft90 import (
+        apply_causal_graph_to_params,
+        evaluate_offer_on_simulations,
+        simulate_fixture_ft90,
+        team_params_from_config,
+    )
+
     t_pipeline_start = time.perf_counter()
     db = PonyHypergraphDB()
     run_dir = BASE_DIR / "runs" / args.run_id
@@ -661,6 +667,8 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
 
     # Sync run trace + spans + pick spans + 21 scores to Langfuse Pro Cloud (unless --no-langfuse)
     if not getattr(args, "no_langfuse", False):
+        from pony_engine.langfuse_bridge import sync_run_to_langfuse
+
         with start_sentry_span("pony.phase6.langfuse", "Sync Run to Langfuse v4"):
             try:
                 lf_res = sync_run_to_langfuse(master_output, bundle=bundle, version_tag=__version__)
@@ -726,6 +734,9 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
 
 
 def cmd_post_mortem(args: argparse.Namespace) -> None:
+    from pony_engine.instinct_dream import record_post_mortem_and_dream
+    from pony_engine.langfuse_bridge import ingest_post_mortem_scores
+
     db = PonyHypergraphDB()
     payload = json.loads(Path(args.file).read_text(encoding="utf-8"))
     pm_run_id = str(payload.get("run_id") or "")
@@ -753,6 +764,12 @@ def cmd_post_mortem(args: argparse.Namespace) -> None:
 
 
 def cmd_langfuse_sync(args: argparse.Namespace) -> None:
+    from pony_engine.langfuse_bridge import (
+        sync_prompts_to_langfuse,
+        sync_run_to_langfuse,
+        sync_skills_to_langfuse,
+    )
+
     if getattr(args, "prompts", False) or getattr(args, "skills", False):
         p_res = sync_prompts_to_langfuse(force=True)
         s_res = sync_skills_to_langfuse(force=True)
@@ -802,14 +819,18 @@ def cmd_query_graph(args: argparse.Namespace) -> None:
 
 
 def cmd_langfuse_experiment(args: argparse.Namespace) -> None:
+    from pony_engine.langfuse_bridge import run_langfuse_dataset_experiment
+
     res = run_langfuse_dataset_experiment(
         dataset_name=getattr(args, "dataset", "pony-ultra-golden-fixtures"),
-        experiment_name=getattr(args, "name", f"v{__version__}-bugfix-verified"),
+        experiment_name=getattr(args, "name", f"v{__version__}-otel-v4-verified"),
     )
     print(json.dumps(res, indent=2, ensure_ascii=False))
 
 
 def cmd_langfuse_metrics(args: argparse.Namespace) -> None:
+    from pony_engine.langfuse_bridge import query_langfuse_metrics
+
     res = query_langfuse_metrics(limit=int(getattr(args, "limit", 15)))
     print(json.dumps(res, indent=2, ensure_ascii=False))
 

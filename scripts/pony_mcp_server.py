@@ -768,7 +768,7 @@ def handle_tool_call(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
     if name == "pony_langfuse_run_experiment":
         return run_langfuse_dataset_experiment(
             dataset_name=args.get("dataset_name", "pony-ultra-golden-fixtures"),
-            experiment_name=args.get("experiment_name", f"v{__version__}-bugfix-verified"),
+            experiment_name=args.get("experiment_name", f"v{__version__}-otel-v4-verified"),
         )
 
     if name == "pony_langfuse_query_metrics":
@@ -851,7 +851,6 @@ def main() -> None:
                 params = req.get("params", {})
                 t_name = params.get("name", "")
                 t_args = params.get("arguments", {}) or {}
-                should_flush = t_name in ("pony_run_pipeline", "pony_post_mortem", "pony_langfuse_sync_run")
                 try:
                     conv_id = str(
                         t_args.get("run_id")
@@ -872,8 +871,7 @@ def main() -> None:
                                 description=f"MCP tool {t_name}",
                             ):
                                 res_obj = handle_tool_call(t_name, t_args)
-                    if should_flush:
-                        flush_sentry(timeout=0.35)
+                    flush_sentry(timeout=0.35)
                     text_out = res_obj["rtk_compact_digest"] if isinstance(res_obj, dict) and "rtk_compact_digest" in res_obj else json.dumps(res_obj, indent=2, ensure_ascii=False)
                     resp = {
                         "jsonrpc": "2.0",

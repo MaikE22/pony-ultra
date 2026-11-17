@@ -1,5 +1,7 @@
 {
   "name": "pony-ultra",
+  "version": "3.6.0",
+  "description": "PONY-ULTRA 3.6: Sistema autónomo de inteligencia táctica, 40 mercados canónicos (FT_90), Grafo Causal Graphify, selector K2 y telemetría Langfuse Pro Cloud.",
   "author": "MaikE22",
   "repository": "https://github.com/MaikE22/pony-ultra"
 }

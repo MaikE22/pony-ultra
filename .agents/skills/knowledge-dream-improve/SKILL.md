@@ -17,3 +17,10 @@ Activa esta skill cuando el usuario pida evaluar cómo salieron los picks de un 
 4. **Prune & Telemetry:** Ejecuta `pony_post_mortem` MCP o:
    `python "D:\GOAL\pony_engine\cli.py" post-mortem --file "D:\GOAL\runs\<run_id>\post_mortem_input.json"`
    Esto actualiza `actuals_evaluations` en SQLite (`PONY_DB_PATH` si está aislado), recalcula `Brier Score` y `Log-Loss`, ajusta los `Instincts` (desactivando cualquiera cuya confianza caiga por debajo de `0.35`) e inyecta automáticamente `empirical_brier_score`, `empirical_log_loss` y `empirical_hit_rate` sobre la traza OTLP v4 del partido en **Langfuse Pro Cloud**.
+5. **Herramientas MCP de Telemetría y Evaluación (`pony_langfuse_*` en `pony-ultra-mcp`):**
+   - `pony_langfuse_sync_run`: Sincroniza un `run_id`, corridas históricas o prompts/skills (`sync_prompts=True`) hacia Langfuse Pro Cloud.
+   - `pony_langfuse_run_experiment`: Ejecuta el benchmark determinista sobre el dataset `pony-ultra-golden-fixtures` y publica trazas + scores OTLP v4.
+   - `pony_langfuse_query_metrics`: Consulta en vivo observaciones OTLP v4, scores pre/post-partido, prompts, skills y estado del dataset en ClickHouse.
+   - `pony_langfuse_ensure_score_configs`: Verifica/crea los `score configs` numéricos, categóricos y booleanos en Langfuse Pro Cloud.
+   - `pony_langfuse_flush_outbox`: Envía eventos pendientes almacenados en el outbox offline hacia Langfuse Pro Cloud.
+   - `pony_langfuse_query_metrics_v2`: Consulta métricas agregadas diarias y horarias desde la API v2 de Langfuse Pro Cloud.

@@ -159,6 +159,47 @@ def read_stdin_json(timeout_sec: float = 0.5) -> dict:
     return result
 
 
+def _has_langfuse_credentials() -> bool:
+    pub = os.environ.get("LANGFUSE_PUBLIC_KEY", "").strip()
+    sec = os.environ.get("LANGFUSE_SECRET_KEY", "").strip()
+    if pub and sec:
+        return True
+    env_path = BASE_DIR / ".env"
+    if env_path.is_file():
+        try:
+            for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+                line = raw_line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                k = k.strip()
+                v = v.strip().strip('"').strip("'")
+                if k == "LANGFUSE_PUBLIC_KEY" and not pub:
+                    pub = v
+                elif k == "LANGFUSE_SECRET_KEY" and not sec:
+                    sec = v
+        except Exception:
+            pass
+    return bool(pub and sec)
+
+
+def _configured_mcp_tag() -> str:
+    for cfg_path in (
+        BASE_DIR / "mcp_config.json",
+        BASE_DIR / ".agents" / "plugins" / "pony-ultra" / "mcp_config.json",
+        Path.home() / ".gemini" / "config" / "mcp_config.json",
+    ):
+        if cfg_path.is_file():
+            try:
+                data = json.loads(cfg_path.read_text(encoding="utf-8"))
+                servers = data.get("mcpServers")
+                if isinstance(servers, dict) and servers:
+                    return "+".join(str(k) for k in servers.keys())
+            except Exception:
+                continue
+    return "OFF"
+
+
 def get_instincts_summary() -> str:
     import shutil
     import sqlite3
@@ -168,10 +209,11 @@ def get_instincts_summary() -> str:
     local_bin = Path.home() / ".local" / "bin"
     rtk_ok = bool(shutil.which("rtk")) or (local_bin / "rtk.exe").exists() or (local_bin / "rtk").exists()
     graphify_ok = bool(shutil.which("graphify")) or (local_bin / "graphify.exe").exists() or (local_bin / "graphify").exists()
-    lf_ok = (BASE_DIR / ".env").exists()
+    lf_ok = _has_langfuse_credentials()
+    mcp_tag = _configured_mcp_tag()
     tools_tag = (
         f"RTK={'ON' if rtk_ok else 'OFF'} | Graphify={'ON' if graphify_ok else 'OFF'} | "
-        f"Langfuse={'PRO-CLOUD' if lf_ok else 'LOCAL'} | MCP=pony-ultra-mcp+graphify-mcp"
+        f"Langfuse={'PRO-CLOUD' if lf_ok else 'LOCAL'} | MCP={mcp_tag}"
     )
 
     db_target = _get_db_path()
@@ -193,7 +235,7 @@ def get_instincts_summary() -> str:
         edges_count = cur.fetchone()[0]
         cur.execute(
             "SELECT pattern_key, rule_text, confidence FROM instincts "
-            "WHERE active = 1 ORDER BY confidence DESC LIMIT 6"
+            "WHERE active = 1 ORDER BY confidence DESC, pattern_key ASC LIMIT 12"
         )
         instincts = cur.fetchall()
         inst_str = "; ".join(
@@ -503,6 +545,10 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
             return False, f"Oferta duplicada con selection_key='{sel_key}' en input_bundle.json."
         seen_sel_keys.add(sel_key)
 
+        offer_status = str(offer.get("offer_status", "AVAILABLE")).strip().upper()
+        if offer_status == "NOT_OFFERED_VERIFIED":
+            continue
+
         cat_id = str(offer.get("category_id", "")).zfill(2)
         raw_settle = offer.get("settlement_period")
         raw_period = offer.get("period")
@@ -526,7 +572,12 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
             candidate_player = offer.get("player_name") or ""
 
         canon_p = ""
-        if cat_id in ("17", "24") and all_profiles:
+        if cat_id in ("17", "24"):
+            if not all_profiles:
+                return False, (
+                    f"Oferta de jugador '{sel_key}' (Cat {cat_id}) requiere 'player_profiles' "
+                    "no vacío en home_params/away_params."
+                )
             if not candidate_player:
                 return False, f"Oferta de jugador '{sel_key}' (Cat {cat_id}) no especifica un jugador en 'player_name' ni 'target'."
             ok_p, msg_p, canon_p = _resolve_player_target(candidate_player, all_profiles, aliases=player_aliases)
@@ -544,13 +595,11 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
         if cat_id in ("17", "24", "25") and offer.get("dnp_rule_verified") is False:
             return False, f"Oferta de jugador/arquero '{sel_key}' (Cat {cat_id}) tiene dnp_rule_verified=False."
 
-        offer_status = str(offer.get("offer_status", "AVAILABLE")).upper()
         direction = str(offer.get("direction", "")).strip().lower()
         line_val = offer.get("line")
         odds_val = offer.get("odds_decimal")
         if (
-            offer_status != "NOT_OFFERED_VERIFIED"
-            and direction in ("over", "under")
+            direction in ("over", "under")
             and line_val is not None
             and odds_val is not None
         ):
@@ -593,6 +642,157 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
     return True, "OK"
 
 
+_SAFE_READONLY_COMMANDS = {
+    "rg", "ripgrep", "grep", "egrep", "fgrep", "findstr", "select-string", "sls",
+    "git", "echo", "write-output", "write-host", "cat", "gc", "get-content", "type",
+    "head", "tail", "less", "more", "pytest", "ls", "dir", "gci", "get-childitem",
+}
+_DESTRUCTIVE_VERBS = {
+    "rm", "remove-item", "ri", "clear-content", "clc",
+    "del", "erase", "rd", "rmdir", "format", "format-volume",
+}
+_SHELL_WRAPPERS = {"cmd", "powershell", "pwsh", "bash", "sh"}
+
+
+def _split_command_segments(cmd: str) -> List[str]:
+    """Splits a shell command line into pipeline/statement segments outside quotes."""
+    segments: List[str] = []
+    cur: List[str] = []
+    in_single = False
+    in_double = False
+    i = 0
+    n = len(cmd)
+    while i < n:
+        ch = cmd[i]
+        if ch == "'" and not in_double:
+            in_single = not in_single
+            cur.append(ch)
+        elif ch == '"' and not in_single:
+            in_double = not in_double
+            cur.append(ch)
+        elif not in_single and not in_double:
+            if cmd[i : i + 2] in ("&&", "||"):
+                seg = "".join(cur).strip()
+                if seg:
+                    segments.append(seg)
+                cur = []
+                i += 2
+                continue
+            if ch in (";", "|", "&", "\r", "\n"):
+                seg = "".join(cur).strip()
+                if seg:
+                    segments.append(seg)
+                cur = []
+                i += 1
+                continue
+            cur.append(ch)
+        else:
+            cur.append(ch)
+        i += 1
+    tail = "".join(cur).strip()
+    if tail:
+        segments.append(tail)
+    return segments
+
+
+def _is_protected_target(raw_arg: str, verb: str) -> bool:
+    """Checks whether a normalized path argument targets a root drive, D:\\GOAL\\memory, or pony_hypergraph.sqlite."""
+    import re
+
+    cleaned = raw_arg.strip().strip('"').strip("'").strip()
+    if not cleaned:
+        return False
+    lowered = cleaned.lower()
+    for prefix in ("-path:", "-literalpath:", "--path=", "--target="):
+        if lowered.startswith(prefix):
+            cleaned = cleaned[len(prefix) :].strip().strip('"').strip("'")
+            lowered = cleaned.lower()
+            break
+
+    norm = lowered.replace("/", "\\").strip()
+    if not norm:
+        return False
+
+    if verb in ("format", "format-volume"):
+        if re.match(r"^[a-z]:(?:[\\].*)?$", norm) or norm.startswith("\\\\") or norm in ("\\", "\\*"):
+            return True
+        return False
+
+    if norm in ("\\", "\\*"):
+        return True
+    if re.match(r"^[a-z]:\\*\*?$", norm):
+        return True
+    if "pony_hypergraph.sqlite" in norm:
+        return True
+
+    norm_trimmed = norm.rstrip("\\")
+    if norm_trimmed in ("d:\\goal", "d:\\goal\\*", "d:\\goal\\memory", "d:\\goal\\memory\\*"):
+        return True
+    if norm_trimmed.startswith("d:\\goal\\memory\\"):
+        return True
+    rel = norm_trimmed.lstrip(".\\")
+    if rel in ("memory", "memory\\*") or rel.startswith("memory\\"):
+        return True
+    return False
+
+
+def _detect_destructive_command(cmd: str, depth: int = 0) -> Optional[str]:
+    """Detects destructive PowerShell/cmd/POSIX commands targeting root drives or D:\\GOAL\\memory."""
+    if not cmd or depth > 3:
+        return None
+    import shlex
+
+    for seg in _split_command_segments(cmd):
+        try:
+            tokens = shlex.split(seg, posix=False)
+        except ValueError:
+            tokens = seg.split()
+        if not tokens:
+            continue
+        while len(tokens) > 1 and tokens[0].strip('"\'') == "&":
+            tokens = tokens[1:]
+        head = Path(tokens[0].strip('"\'').replace("\\", "/")).name.lower()
+        if head.endswith(".exe"):
+            head = head[:-4]
+
+        if head in _SAFE_READONLY_COMMANDS:
+            continue
+
+        if head in _SHELL_WRAPPERS:
+            for idx, tok in enumerate(tokens[1:], start=1):
+                if tok.strip('"\'').lower() in ("/c", "-c", "-command"):
+                    inner_tokens = tokens[idx + 1 :]
+                    if inner_tokens:
+                        if len(inner_tokens) == 1:
+                            inner_cmd = inner_tokens[0].strip().strip('"').strip("'")
+                        else:
+                            inner_cmd = " ".join(t.strip('"\'') for t in inner_tokens)
+                        matched = _detect_destructive_command(inner_cmd, depth=depth + 1)
+                        if matched:
+                            return matched
+                    break
+            continue
+
+        if head in _DESTRUCTIVE_VERBS:
+            import re
+
+            for tok in tokens[1:]:
+                tok_clean = tok.strip('"\'')
+                tok_low = tok_clean.lower()
+                if tok_low.startswith(("-path:", "-literalpath:", "--path=", "--target=")):
+                    if _is_protected_target(tok_clean, head):
+                        return f"{head} -> {tok_clean}"
+                    continue
+                if tok_clean.startswith("-") or (
+                    head in ("del", "erase", "rd", "rmdir", "format")
+                    and re.match(r"^/[a-zA-Z]+(?::.*)?$", tok_clean)
+                ):
+                    continue
+                if _is_protected_target(tok_clean, head):
+                    return f"{head} -> {tok_clean}"
+    return None
+
+
 def handle_pre_tool() -> None:
     try:
         payload = read_stdin_json()
@@ -601,29 +801,22 @@ def handle_pre_tool() -> None:
         args = tool_call.get("args", {})
 
         if tool_name == "run_command":
-            cmd = str(args.get("CommandLine", "")).lower()
-            forbidden_patterns = [
-                "rm -rf /",
-                "format d:",
-                "format c:",
-                "del /f /s /q c:\\",
-                "del /f /s /q d:\\goal\\memory",
-            ]
-            for pat in forbidden_patterns:
-                if pat in cmd:
-                    print(
-                        json.dumps(
-                            {
-                                "decision": "deny",
-                                "reason": f"Bloqueado por guardia de seguridad PONY-ULTRA 3.6: comando destructivo detectado ({pat}).",
-                            }
-                        )
+            cmd = str(args.get("CommandLine", ""))
+            destructive_hit = _detect_destructive_command(cmd)
+            if destructive_hit:
+                print(
+                    json.dumps(
+                        {
+                            "decision": "deny",
+                            "reason": f"Bloqueado por guardia de seguridad PONY-ULTRA 3.6: comando destructivo detectado ({destructive_hit}).",
+                        }
                     )
-                    return
+                )
+                return
 
         elif tool_name == "write_file":
-            target_path = str(args.get("Path", "")).replace("/", "\\").lower()
-            if target_path.endswith("input_bundle.json"):
+            raw_path = str(args.get("Path", ""))
+            if Path(raw_path.replace("\\", "/")).name.lower() == "input_bundle.json":
                 content = str(args.get("Content", ""))
                 ok, msg = _validate_input_bundle_content(content)
                 if not ok:
@@ -639,8 +832,7 @@ def handle_pre_tool() -> None:
 
         elif tool_name == "edit_file":
             raw_path = str(args.get("Path", ""))
-            target_path = raw_path.replace("/", "\\").lower()
-            if target_path.endswith("input_bundle.json"):
+            if Path(raw_path.replace("\\", "/")).name.lower() == "input_bundle.json":
                 target_str = str(args.get("Target", ""))
                 replacement_raw = str(args.get("Replacement", ""))
                 replacement = replacement_raw.lower()
@@ -674,8 +866,16 @@ def handle_pre_tool() -> None:
                                     )
                                 )
                                 return
-                    except Exception:
-                        pass
+                    except Exception as read_exc:
+                        print(
+                            json.dumps(
+                                {
+                                    "decision": "deny",
+                                    "reason": f"Bloqueado por PreToolUse Gate PONY-ULTRA 3.6 (edit_file): no se pudo leer/validar input_bundle.json existente ({type(read_exc).__name__}).",
+                                }
+                            )
+                        )
+                        return
 
         print(json.dumps({"decision": "allow"}))
     except Exception as exc:

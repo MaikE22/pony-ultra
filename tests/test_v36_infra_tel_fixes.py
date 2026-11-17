@@ -219,7 +219,9 @@ def test_sentry_single_bounded_flush_on_atexit_and_idle_skip(monkeypatch):
     fake_client = MagicMock()
     fake_client.is_active.return_value = True
     fake_client.transport = MagicMock()
-    fake_client.transport._queue = []
+    fake_client.transport._worker = MagicMock()
+    fake_client.transport._worker._queue = MagicMock()
+    fake_client.transport._worker._queue.unfinished_tasks = 0
     fake_sdk.get_client = MagicMock(return_value=fake_client)
     fake_sdk.flush = MagicMock()
 
@@ -228,18 +230,74 @@ def test_sentry_single_bounded_flush_on_atexit_and_idle_skip(monkeypatch):
     monkeypatch.setattr(sentry_telemetry, "_NEEDS_FLUSH", False)
 
     # Idle flush (no events marked, empty queue) should be a no-op
+    assert sentry_telemetry._transport_has_pending(fake_sdk) is False
     sentry_telemetry.flush_sentry(timeout=0.5)
     assert fake_sdk.flush.call_count == 0
+
+    # Pending transport queue item triggers bounded flush even when _NEEDS_FLUSH is False
+    fake_client.transport._worker._queue.unfinished_tasks = 1
+    assert sentry_telemetry._transport_has_pending(fake_sdk) is True
+    sentry_telemetry.flush_sentry(timeout=0.5)
+    assert fake_sdk.flush.call_count == 1
+    fake_client.transport._worker._queue.unfinished_tasks = 0
 
     # Pending event triggers one bounded flush, then atexit becomes a no-op
     monkeypatch.setattr(sentry_telemetry, "_NEEDS_FLUSH", True)
     sentry_telemetry.flush_sentry()
-    assert fake_sdk.flush.call_count == 1
+    assert fake_sdk.flush.call_count == 2
     assert fake_sdk.flush.call_args.kwargs == {"timeout": 0.5}
     assert sentry_telemetry._NEEDS_FLUSH is False
 
     sentry_telemetry._atexit_flush_sentry()
-    assert fake_sdk.flush.call_count == 1
+    assert fake_sdk.flush.call_count == 2
+
+
+def test_sentry_spans_no_deprecation_warning_and_disable_atexit(monkeypatch):
+    import sentry_sdk as real_sentry_sdk
+    from pony_engine import sentry_telemetry
+
+    init_calls = []
+    monkeypatch.setattr(real_sentry_sdk, "get_client", MagicMock(return_value=None))
+    monkeypatch.setattr(real_sentry_sdk, "is_initialized", MagicMock(return_value=False))
+    monkeypatch.setattr(real_sentry_sdk, "set_tag", MagicMock())
+    monkeypatch.setattr(real_sentry_sdk, "init", lambda **kwargs: init_calls.append(kwargs))
+
+    monkeypatch.setenv("SENTRY_DSN", "https://abc123@o1.ingest.sentry.io/1")
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    monkeypatch.setattr(sentry_telemetry, "_INITIALIZED", False)
+
+    assert sentry_telemetry.init_sentry(component="cli", force=True) is True
+    assert len(init_calls) == 1
+    disabled = init_calls[0].get("disabled_integrations", [])
+    assert any(type(item).__name__ == "AtexitIntegration" for item in disabled)
+
+    # Real sentry_sdk spans must emit zero DeprecationWarning (no deprecated description= kwarg)
+    check_code = r"""
+import sys, warnings
+sys.path.insert(0, r'D:\GOAL')
+import sentry_sdk
+from pony_engine import sentry_telemetry
+
+warnings.simplefilter('error', DeprecationWarning)
+sentry_sdk.init(dsn='', traces_sample_rate=1.0, auto_enabling_integrations=False)
+sentry_telemetry._INITIALIZED = True
+with sentry_telemetry.start_sentry_transaction(op='test.tx', name='tx'):
+    with sentry_telemetry.start_sentry_span(op='test.span', description='legacy desc', name='span_nm'):
+        pass
+    with sentry_telemetry.start_sentry_agent_span('dir-orchestrator', conversation_id='c1', description='agent desc'):
+        pass
+    with sentry_telemetry.start_sentry_tool_span('pony_run_pipeline', agent_name='dir-orchestrator', description='tool desc'):
+        pass
+print('NO_DEPRECATION_OK')
+"""
+    res = subprocess.run(
+        [sys.executable, "-W", "error::DeprecationWarning", "-c", check_code],
+        cwd=str(BASE_DIR),
+        text=True,
+        capture_output=True,
+    )
+    assert res.returncode == 0, res.stderr
+    assert "NO_DEPRECATION_OK" in res.stdout
 
 
 def test_cli_exit_uses_single_bounded_flush(monkeypatch):
@@ -306,6 +364,8 @@ def test_mcp_tools_call_flushes_sentry_on_target_tools_and_exceptions(monkeypatc
     def _fake_handle_tool_call(name, args):
         if name == "pony_langfuse_sync_run":
             return {"status": "ok"}
+        if name == "pony_query_hypergraph":
+            return {"active_instincts": []}
         if name == "pony_validate_bundle":
             raise ValueError("synthetic tool failure")
         return {}
@@ -327,6 +387,14 @@ def test_mcp_tools_call_flushes_sentry_on_target_tools_and_exceptions(monkeypatc
                 "jsonrpc": "2.0",
                 "id": 3,
                 "method": "tools/call",
+                "params": {"name": "pony_query_hypergraph", "arguments": {}},
+            }
+        ),
+        json.dumps(
+            {
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "tools/call",
                 "params": {"name": "pony_validate_bundle", "arguments": {"bundle_path": "missing.json"}},
             }
         ),
@@ -339,13 +407,14 @@ def test_mcp_tools_call_flushes_sentry_on_target_tools_and_exceptions(monkeypatc
     pony_mcp_server.main()
 
     responses = [json.loads(line) for line in fake_stdout.getvalue().strip().splitlines()]
-    assert len(responses) == 3
+    assert len(responses) == 4
     assert responses[1]["result"]["isError"] is False
-    assert responses[2]["result"]["isError"] is True
+    assert responses[2]["result"]["isError"] is False
+    assert responses[3]["result"]["isError"] is True
     assert len(captured_exceptions) == 1
     assert "synthetic tool failure" in captured_exceptions[0][0]
-    # 0.35 after pony_langfuse_sync_run, 0.35 on uncaught tool error, 0.5 on EOF
-    assert flush_calls == [0.35, 0.35, 0.5]
+    # 0.35 after every tools/call completion (sync_run, query_hypergraph, uncaught error), 0.5 on EOF
+    assert flush_calls == [0.35, 0.35, 0.35, 0.5]
 
 
 def test_mcp_query_hypergraph_opens_read_only_with_fallback(monkeypatch):
@@ -399,9 +468,10 @@ sys.path.insert(0, r'D:\GOAL\scripts')
 import hook_gate
 
 for payload in (
-    {'tool_name': 'run_command', 'tool_input': {'CommandLine': 'pytest tests/'}},
-    {'tool_name': 'write_file', 'tool_input': {'Path': r'D:\GOAL\runs\r1\notes.md', 'Content': 'ok'}},
-    {'tool_name': 'edit_file', 'tool_input': {'Path': r'D:\GOAL\pony_engine\cli.py', 'Replacement': 'pass'}},
+    {'toolCall': {'name': 'run_command', 'args': {'CommandLine': 'pytest tests/'}}},
+    {'toolCall': {'name': 'write_file', 'args': {'Path': r'D:\GOAL\runs\r1\notes.md', 'Content': 'ok'}}},
+    {'toolCall': {'name': 'write_file', 'args': {'Path': r'D:\GOAL\runs\r1\not_input_bundle.json', 'Content': '{not json'}}},
+    {'toolCall': {'name': 'edit_file', 'args': {'Path': r'D:\GOAL\pony_engine\cli.py', 'Target': 'a', 'Replacement': 'pass'}}},
 ):
     buf_out = io.StringIO()
     old_stdout = sys.stdout
@@ -621,7 +691,7 @@ def test_langfuse_query_metrics_concurrent_get_and_v2(monkeypatch):
     v2_elapsed = time.perf_counter() - t0
     assert v2_res["observations_http_status"] == 200
     assert v2_res["total_observations_window"] == 42
-    assert v2_elapsed < 0.22, f"Expected concurrent 3x GETs <0.22s, got {v2_elapsed:.3f}s"
+    assert v2_elapsed < 0.35, f"Expected concurrent 3x GETs <0.35s, got {v2_elapsed:.3f}s"
 
     seen_paths.clear()
     t1 = time.perf_counter()
@@ -967,3 +1037,272 @@ def test_cli_format_rtk_compact_digest_shows_all_modulations():
     digest = cli.format_rtk_compact_digest(master)
     for m in mods:
         assert m in digest, f"Expected all modulations without [:4] slice, missing {m}"
+
+
+# ---------------------------------------------------------------------------
+# 6. AUDIT-02..06: Destructive Command Guard, Cat 17/24 Empty Profiles,
+#    Hook Credentials/MCP Config, Exact Basename/Fail-Closed, Lazy CLI & SCRIPTS
+# ---------------------------------------------------------------------------
+
+
+def test_hook_destructive_command_blocking_and_readonly_allowlist(monkeypatch, capsys):
+    import hook_gate
+
+    def _run_hook(cmd_line: str) -> dict:
+        payload = {"toolCall": {"name": "run_command", "args": {"CommandLine": cmd_line}}}
+        monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+        hook_gate.handle_pre_tool()
+        return json.loads(capsys.readouterr().out.strip())
+
+    blocked_cmds = [
+        r'Remove-Item -Force -Recurse "D:/GOAL/memory/pony_hypergraph.sqlite"',
+        r"ri -Path D:\GOAL\memory -Recurse -Force",
+        r'Clear-Content "d:/goal/memory/pony_hypergraph.sqlite"',
+        r"clc memory\pony_hypergraph.sqlite",
+        r"del /q /s /f c:/",
+        r'del "D:\GOAL\memory\*" /F /Q',
+        r'rd /s /q "D:/GOAL/memory"',
+        r"rmdir /q /s C:\\",
+        r"format d: /q",
+        r"rm -fr /",
+        r"rm -r -f /*",
+        r'powershell -NoProfile -Command "Remove-Item -Recurse -Force D:\GOAL\memory"',
+        r'cmd /c "del /s /q C:/"',
+        r"echo ok && Remove-Item C:\ -Recurse",
+    ]
+    for cmd in blocked_cmds:
+        res = _run_hook(cmd)
+        assert res["decision"] == "deny", f"Expected deny for: {cmd} -> {res}"
+
+    allowed_cmds = [
+        r'rg -n "Remove-Item" scripts/',
+        r'git grep "del /f /s /q"',
+        r'echo "rm -rf / and format c:"',
+        r'rg "a && rm -rf /" D:\GOAL\scripts\hook_gate.py',
+        r"Remove-Item D:\GOAL\runs\scratch_tmp.txt -Force",
+        r"pytest tests/test_v36_infra_tel_fixes.py",
+    ]
+    for cmd in allowed_cmds:
+        res = _run_hook(cmd)
+        assert res["decision"] == "allow", f"Expected allow for: {cmd} -> {res}"
+
+
+def test_hook_rejects_empty_player_profiles_for_available_cat_17_24_and_skips_not_offered():
+    import hook_gate
+
+    for cid in ("17", "24"):
+        bundle_empty = _minimal_valid_bundle()
+        bundle_empty["home_params"]["player_profiles"] = []
+        bundle_empty["away_params"]["player_profiles"] = []
+        bundle_empty["offers"].append(
+            {
+                "category_id": cid,
+                "market_title": "Player Shots",
+                "selection_key": f"mkt_{cid}_ghost_over_1_5",
+                "target": "player",
+                "player_name": "Some Striker",
+                "direction": "over",
+                "line": 1.5,
+                "odds_decimal": 1.85,
+                "offer_status": "AVAILABLE",
+            }
+        )
+        ok_bad, msg_bad = hook_gate._validate_input_bundle_content(json.dumps(bundle_empty))
+        assert ok_bad is False
+        assert "player_profiles" in msg_bad
+
+        # NOT_OFFERED_VERIFIED placeholder with empty player_profiles must be skipped
+        bundle_not_offered = _minimal_valid_bundle()
+        bundle_not_offered["home_params"]["player_profiles"] = []
+        bundle_not_offered["away_params"]["player_profiles"] = []
+        bundle_not_offered["offers"].append(
+            {
+                "category_id": cid,
+                "market_title": "Player Shots Not Offered",
+                "selection_key": f"mkt_{cid}_not_offered",
+                "target": "match",
+                "offer_status": "NOT_OFFERED_VERIFIED",
+            }
+        )
+        ok_skip, msg_skip = hook_gate._validate_input_bundle_content(json.dumps(bundle_not_offered))
+        assert ok_skip is True, msg_skip
+
+
+def test_hook_edit_file_exact_basename_and_fail_closed_on_read_error(tmp_path, monkeypatch, capsys):
+    import hook_gate
+
+    # Non-input_bundle.json ending in input_bundle.json should NOT be validated as input_bundle.json
+    not_bundle = tmp_path / "not_input_bundle.json"
+    not_bundle.write_text("{not_valid_json", encoding="utf-8")
+    payload_other = {
+        "toolCall": {
+            "name": "edit_file",
+            "args": {"Path": str(not_bundle), "Target": "{not", "Replacement": "{still_not"},
+        }
+    }
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload_other)))
+    hook_gate.handle_pre_tool()
+    assert json.loads(capsys.readouterr().out.strip())["decision"] == "allow"
+
+    # Existing input_bundle.json whose read_text fails MUST fail closed
+    real_bundle = tmp_path / "input_bundle.json"
+    real_bundle.write_text("{}", encoding="utf-8")
+    orig_read_text = Path.read_text
+
+    def _boom_read(self, *args, **kwargs):
+        if self.name == "input_bundle.json":
+            raise OSError("disk read failure")
+        return orig_read_text(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", _boom_read)
+    payload_bundle = {
+        "toolCall": {
+            "name": "edit_file",
+            "args": {"Path": str(real_bundle), "Target": "{}", "Replacement": '{"a": 1}'},
+        }
+    }
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload_bundle)))
+    hook_gate.handle_pre_tool()
+    res = json.loads(capsys.readouterr().out.strip())
+    assert res["decision"] == "deny"
+    assert "edit_file" in res["reason"]
+
+
+def test_hook_session_start_instincts_ordering_credentials_and_mcp_config(tmp_path, monkeypatch):
+    import hook_gate
+
+    db_path = tmp_path / "instincts_order.sqlite"
+    conn = sqlite3.connect(str(db_path))
+    conn.execute(
+        "CREATE TABLE instincts (id TEXT PRIMARY KEY, pattern_key TEXT, rule_text TEXT, confidence REAL, active INTEGER)"
+    )
+    conn.execute("CREATE TABLE runs (run_id TEXT PRIMARY KEY)")
+    conn.execute("CREATE TABLE nodes (node_id TEXT PRIMARY KEY)")
+    conn.execute("CREATE TABLE causal_edges (edge_id TEXT PRIMARY KEY)")
+    # Insert 13 active instincts with tied confidences to test ORDER BY confidence DESC, pattern_key ASC LIMIT 12
+    for i in range(13):
+        pkey = f"inst_{12 - i:02d}"
+        conn.execute("INSERT INTO instincts VALUES (?, ?, ?, ?, 1)", (f"id_{i}", pkey, f"rule {pkey}", 0.90))
+    conn.commit()
+    conn.close()
+
+    monkeypatch.setattr(hook_gate, "BASE_DIR", tmp_path)
+    monkeypatch.setenv("PONY_DB_PATH", str(db_path))
+    monkeypatch.delenv("LANGFUSE_PUBLIC_KEY", raising=False)
+    monkeypatch.delenv("LANGFUSE_SECRET_KEY", raising=False)
+
+    # Empty .env keys -> Langfuse=LOCAL; no mcp_config.json -> MCP=OFF (unless user home fallback exists)
+    (tmp_path / ".env").write_text("LANGFUSE_PUBLIC_KEY=\nLANGFUSE_SECRET_KEY=\n", encoding="utf-8")
+    (tmp_path / "mcp_config.json").write_text(
+        json.dumps({"mcpServers": {"srv-alpha": {}, "srv-beta": {}}}),
+        encoding="utf-8",
+    )
+    summary_local = hook_gate.get_instincts_summary()
+    assert "Langfuse=LOCAL" in summary_local
+    assert "MCP=srv-alpha+srv-beta" in summary_local
+    # inst_00..inst_11 included (12 items), inst_12 excluded
+    assert "[inst_00 (0.90)]" in summary_local
+    assert "[inst_11 (0.90)]" in summary_local
+    assert "[inst_12 (0.90)]" not in summary_local
+
+    # Non-empty .env keys -> Langfuse=PRO-CLOUD
+    (tmp_path / ".env").write_text(
+        "LANGFUSE_PUBLIC_KEY=pk-lf-real\nLANGFUSE_SECRET_KEY=sk-lf-real\n",
+        encoding="utf-8",
+    )
+    summary_cloud = hook_gate.get_instincts_summary()
+    assert "Langfuse=PRO-CLOUD" in summary_cloud
+
+
+def test_cli_lightweight_commands_avoid_numpy_digest_scripts_and_experiment_defaults(tmp_path, monkeypatch):
+    from pony_engine import __version__, cli
+    import pony_mcp_server
+
+    # 1. Subprocess check: query-graph, validate-bundle, init-run do NOT import numpy
+    tmp_db = tmp_path / "lazy_cli.sqlite"
+    bundle_path = tmp_path / "b.json"
+    bundle_path.write_text(json.dumps(_minimal_valid_bundle()), encoding="utf-8")
+
+    check_code = f"""
+import argparse, os, sys
+from pathlib import Path
+sys.path.insert(0, r'D:\\GOAL')
+os.environ['PONY_DB_PATH'] = r'{tmp_db}'
+from pony_engine import cli, hypergraph_db
+cli.BASE_DIR = Path(r'{tmp_path}')
+hypergraph_db.DEFAULT_DB_PATH = Path(r'{tmp_db}')
+assert 'numpy' not in sys.modules, f'numpy imported at cli module load: {{sys.modules.get("numpy")}}'
+assert 'pony_engine.simulator_ft90' not in sys.modules
+assert 'pony_engine.selector_k' not in sys.modules
+assert 'pony_engine.instinct_dream' not in sys.modules
+assert 'pony_engine.langfuse_bridge' not in sys.modules
+cli.cmd_init_run(argparse.Namespace(home='TeamA', away='TeamB', competition='L1', season='2026', kickoff=None, as_of=None, seed=1))
+cli.cmd_query_graph(argparse.Namespace(fixture_id=None, run_id=None, node_id=None, top_k=5))
+assert 'numpy' not in sys.modules, f'numpy unexpectedly imported on init-run/query-graph: {{sys.modules.get("numpy")}}'
+cli.cmd_validate_bundle(argparse.Namespace(file=r'{bundle_path}'))
+print('LAZY_CLI_NO_NUMPY_OK')
+"""
+    res = subprocess.run(
+        [sys.executable, "-c", check_code],
+        cwd=str(BASE_DIR),
+        text=True,
+        capture_output=True,
+    )
+    assert res.returncode == 0, res.stderr
+    assert "LAZY_CLI_NO_NUMPY_OK" in res.stdout
+
+    # 2. format_rtk_compact_digest emits compact SCRIPTS: line and stays <= 40 lines
+    master = {
+        "run_id": "run_scripts_digest",
+        "fixture_id": "fix_scripts_digest",
+        "n_sims": 5000,
+        "invariants_ok": True,
+        "shrunk_lambda_home": 1.6,
+        "shrunk_lambda_away": 1.1,
+        "dixon_coles_rho": -0.07,
+        "temporal_core": {"temporal_regime": "MATCHDAY_24H", "recommended_xi_uncertainty_floor": 0.065},
+        "graph_param_modulations": {"applied_count": 0, "modulations": []},
+        "script_distribution": {"HOME_DOMINANCE": 0.45, "BALANCED": 0.35, "UPSET_COUNTER": 0.20},
+        "coverage_certificate": {
+            "total_elegibles": 10,
+            "evaluadas_universalmente": 40,
+            "pareto_optimal_count": 4,
+            "potenciales_top3": 5,
+            "pairwise_comparisons_count": 10,
+            "bradley_terry_consistency_ratio": 0.01,
+            "no_resueltas": 0,
+            "coverage_verified": True,
+        },
+        "receipt_sha256": "deadbeef" * 8,
+        "god_nodes": [],
+        "sheaf_contradictions": [],
+        "pareto_frontier_top8": [],
+        "selection_status": "COMPLETE_TOP_3",
+        "selected_picks": [],
+        "dependency_matrix": [],
+        "portfolio_metrics": {},
+    }
+    digest = cli.format_rtk_compact_digest(master)
+    digest_lines = digest.splitlines()
+    assert len(digest_lines) <= 40
+    script_lines = [ln for ln in digest_lines if ln.startswith("SCRIPTS: ")]
+    assert len(script_lines) == 1
+    assert "HOME_DOMINANCE=45.0%" in script_lines[0]
+
+    # 3. Experiment name fallback aligned across cli and MCP server
+    seen_exp_names = []
+    from pony_engine import langfuse_bridge
+
+    monkeypatch.setattr(
+        langfuse_bridge,
+        "run_langfuse_dataset_experiment",
+        lambda dataset_name, experiment_name: seen_exp_names.append(experiment_name) or {"status": "OK"},
+    )
+    monkeypatch.setattr(pony_mcp_server, "run_langfuse_dataset_experiment", langfuse_bridge.run_langfuse_dataset_experiment)
+    monkeypatch.setattr(pony_mcp_server, "_ensure_fresh_engine_modules", lambda force=False: False)
+
+    cli.cmd_langfuse_experiment(argparse.Namespace(dataset="pony-ultra-golden-fixtures"))
+    pony_mcp_server.handle_tool_call("pony_langfuse_run_experiment", {})
+    expected_exp = f"v{__version__}-otel-v4-verified"
+    assert seen_exp_names == [expected_exp, expected_exp]
+

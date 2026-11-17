@@ -167,17 +167,24 @@ def init_sentry(component: str = "engine", force: bool = False) -> bool:
     traces_sample_rate = _parse_sample_rate(environment)
 
     try:
-        sentry_sdk.init(
-            dsn=dsn,
-            send_default_pii=False,
-            traces_sample_rate=traces_sample_rate,
-            environment=environment,
-            release=release,
-            auto_enabling_integrations=False,
-            enable_logs=True,
-            enable_metrics=True,
-            shutdown_timeout=0.5,
-        )
+        init_kwargs: Dict[str, Any] = {
+            "dsn": dsn,
+            "send_default_pii": False,
+            "traces_sample_rate": traces_sample_rate,
+            "environment": environment,
+            "release": release,
+            "auto_enabling_integrations": False,
+            "enable_logs": True,
+            "enable_metrics": True,
+            "shutdown_timeout": 0.5,
+        }
+        try:
+            from sentry_sdk.integrations.atexit import AtexitIntegration
+
+            init_kwargs["disabled_integrations"] = [AtexitIntegration()]
+        except Exception:
+            pass
+        sentry_sdk.init(**init_kwargs)
         sentry_sdk.set_tag("pony.component", component)
         _INITIALIZED = True
         if not _ATEXIT_REGISTERED and not getattr(sentry_sdk, "_pony_atexit_registered", False):
@@ -215,8 +222,8 @@ def start_sentry_span(op: str, description: str = "", name: Optional[str] = None
         import sentry_sdk
 
         _NEEDS_FLUSH = True
-        desc = description or name or op
-        return sentry_sdk.start_span(op=op, description=desc, name=name or desc)
+        span_name = name or description or op
+        return sentry_sdk.start_span(op=op, name=span_name)
     except Exception:
         return nullcontext()
 
@@ -239,11 +246,9 @@ def start_sentry_agent_span(
         import sentry_sdk
 
         _NEEDS_FLUSH = True
-        desc = description or f"invoke_agent {agent_name}"
         span_cm = sentry_sdk.start_span(
             op="gen_ai.invoke_agent",
             name=f"invoke_agent {agent_name}",
-            description=desc,
         )
     except Exception:
         span_cm = nullcontext()
@@ -283,11 +288,9 @@ def start_sentry_tool_span(
         import sentry_sdk
 
         _NEEDS_FLUSH = True
-        desc = description or f"execute_tool {tool_name}"
         span_cm = sentry_sdk.start_span(
             op="gen_ai.execute_tool",
             name=f"execute_tool {tool_name}",
-            description=desc,
         )
     except Exception:
         span_cm = nullcontext()

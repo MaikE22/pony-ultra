@@ -8,6 +8,6 @@
    - `bradley_terry_consistency_ratio < 0.10` (transitividad verificada por MLE en la frontera de candidatos).
    - `pareto_frontier_count >= 1` (screening 4D sin dominancia).
 3. **Revisión de `sheaf_contradictions`:**
-   - Cualquier candidata con `frustration_penalty >= 0.40` (`CRITICAL_CONFLICT`) es bloqueada automáticamente del Top 3 por `selector_k.py` y se documenta como trampa detectada en la Sección 1 y Sección 5 del informe.
+   - Cualquier candidata con `frustration_penalty >= 0.40` (`CRITICAL_CONFLICT`) es bloqueada automáticamente del Top 3 por `selector_k.py` y se documenta como trampa detectada en la Sección 1 y Sección 4 del informe.
 4. **Verificación de `dependency_matrix` y Colinealidad:**
    - Reportar `P(A)`, `P(B)`, `P(A ∧ B)`, `P(B | A)` y `correlation_lift` para cada par dentro del Top 3 (`max_correlation_lift <= 1.35`).

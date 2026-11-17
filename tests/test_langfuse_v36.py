@@ -376,6 +376,53 @@ class TestLangfuseBridgeV36(unittest.TestCase):
         self.assertEqual(res["status"], "OK")
         self.assertEqual(len(res["models"]), 6)
 
+    @patch.dict(os.environ, {"LANGFUSE_PUBLIC_KEY": "pk-lf-mock", "LANGFUSE_SECRET_KEY": "sk-lf-mock", "PONY_FORCE_LANGFUSE_TEST": "1"})
+    def test_http_request_uses_urllib3_pool_manager_reuse_across_concurrent_gets(self):
+        import urllib3
+
+        pool_creations = []
+        pool_calls = []
+        retry_counter = {"count": 0}
+
+        class FakePoolResp:
+            def __init__(self, status: int, body: dict):
+                self.status = status
+                self.data = json.dumps(body).encode("utf-8")
+
+        class FakePoolManager:
+            def __init__(self, **kwargs):
+                pool_creations.append(kwargs)
+
+            def request(self, method, url, body=None, headers=None, timeout=None, retries=False):
+                pool_calls.append((method, url))
+                if "test-pool-retry" in url:
+                    retry_counter["count"] += 1
+                    if retry_counter["count"] == 1:
+                        return FakePoolResp(429, {"message": "rate limit"})
+                    return FakePoolResp(200, {"ok": True})
+                if "/v2/metrics" in url and "observations" in url:
+                    return FakePoolResp(200, {"data": [{"count_count": 77}]})
+                if "/v2/metrics" in url:
+                    return FakePoolResp(200, {"data": [{"name": "pick_prob_model", "avg_value": 0.75}]})
+                return FakePoolResp(200, {"data": [{"id": "item_1"}]})
+
+        orig_pool = langfuse_bridge._HTTP_POOL
+        langfuse_bridge._HTTP_POOL = None
+        try:
+            with patch.object(urllib3, "PoolManager", FakePoolManager):
+                code, retry_res = _http_request("GET", "/api/public/test-pool-retry", max_retries=2, backoff_factor=0.01)
+                self.assertEqual(code, 200)
+                self.assertTrue(retry_res.get("ok"))
+                self.assertEqual(retry_counter["count"], 2)
+
+                res = query_langfuse_metrics(limit=5)
+                self.assertEqual(res["observations_v2_http_status"], 200)
+                self.assertEqual(res["scores_v3_http_status"], 200)
+                self.assertEqual(len(pool_creations), 1)
+                self.assertEqual(len(pool_calls), 2 + 10)
+        finally:
+            langfuse_bridge._HTTP_POOL = orig_pool
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -23,7 +23,7 @@ Cuando el usuario escriba el nombre de un partido en el chat (ej. `"Equipo A vs 
    - Invoca **en paralelo en el mismo turno** 3 subagentes mediante `invoke_subagent(TypeName="scout-context" | "tac-22-graph" | "mkt-scanner-40", Role=..., Prompt=...)` usando `keenable_keenable`, `parallel_parallel-search` y `search_web`. Cada uno devuelve un JSON compacto (`<120 líneas`, skill `caveman-compress`). *(Guardia Plan-Mode: `run_workflow` ejecuta Python puro y determinista sin `agent()` ni `call_tool`; usa `invoke_subagent` directo para los 3 subagentes y prohibido descartar ofertas válidas extraídas por `mkt-scanner-40` al armar `input_bundle.json`).*
    - Aplica `deep-dive-gap`: si falta 1 dato verificable en los 5 pilares críticos (DT actual + `coach_tenure_matches`, titularidad `starter_confirmed` en `OFFICIAL_XI_WINDOW`, calendario 21d, árbitro, bloqueos/`expected_xga`/xG), haz máximo 1 búsqueda quirúrgica antes de simular.
 
-3. **Fases 4 y 5 (Motor Determinista v3.6 + Puente Grafo `Graphify` → Simulador 2-Fases → Selector `K2` + `RTK Compact Digest` en <0.6s):**
+3. **Fases 4 y 5 (Motor Determinista v3.6 + Puente Grafo `Graphify` → Simulador 2-Fases → Selector `K2` + `RTK Compact Digest`; simulación/CLI `<0.6s`, pipeline completo con sync OTLP `<1.2s`, SLA global `<2s`):**
    - Escribe `D:\GOAL\runs\<run_id>\input_bundle.json` asegurando aristas causales hacia los mercados de resultado principales (`01`/`02`/`03`/`06`) además de volumen/jugadores (validado en tiempo real por el hook `PreToolUse` en [`hook_gate.py`](file:///D:/GOAL/scripts/hook_gate.py) y complementado con validación estructural/`orphan_offers` vía `validate_bundle_dict` en `pony_validate_bundle`) y ejecuta `pony_run_pipeline` MCP (o `python "D:\GOAL\pony_engine\cli.py" run-pipeline --run-id <run_id>`).
    - Este comando conecta extremo a extremo:
      - **Reloj Temporal → Simulación:** Impone automáticamente `max(xi_uncertainty, recommended_xi_uncertainty_floor)` en `home_params` y `away_params`.
@@ -41,8 +41,8 @@ Cuando el usuario escriba el nombre de un partido en el chat (ej. `"Equipo A vs 
 
 - **Reglas (`always_on`):**
   1. [`01-pony-invariants-40.md`](file:///D:/GOAL/.agents/rules/01-pony-invariants-40.md) — 40 mercados canónicos `FT_90`, cuotas solo identificativas, `NULL != 0`.
-  2. [`02-ponytail-minimalism.md`](file:///D:/GOAL/.agents/rules/02-ponytail-minimalism.md) — Minimalismo de ejecución (<1s, 0% saturación PC).
-  3. [`03-adhd-executive-output.md`](file:///D:/GOAL/.agents/rules/03-adhd-executive-output.md) — Estructura ejecutiva de 6 bloques sin relleno.
+  2. [`02-ponytail-minimalism.md`](file:///D:/GOAL/.agents/rules/02-ponytail-minimalism.md) — Minimalismo de ejecución (`<0.6s` simulación/CLI, `<1.2s` pipeline OTLP, `<2s` SLA global, 0% saturación PC).
+  3. [`03-adhd-executive-output.md`](file:///D:/GOAL/.agents/rules/03-adhd-executive-output.md) — Estructura ejecutiva de 4 secciones sin relleno.
 - **Skills (`D:\GOAL\.agents\skills\`):**
   1. [`analizar-partido`](file:///D:/GOAL/.agents/skills/analizar-partido/SKILL.md) — Router maestro Fases 0–7.
   2. [`superpowers-parallel`](file:///D:/GOAL/.agents/skills/superpowers-parallel/SKILL.md) — Despacho paralelo de subagentes (`obra/superpowers`).

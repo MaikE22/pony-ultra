@@ -118,6 +118,62 @@ NUTMEG_SETTLEMENT_DICTIONARY: Dict[str, Dict[str, Any]] = {
         "definition": "Total tackles (entries where defender dispossesses ball carrier or puts ball out of play)",
         "note": "No mezclar intercepciones pasivas con entradas (Categorías 35-37).",
     },
+    "FT90_GOALS_REG": {
+        "provider": "Official Match Feed / Betano FT_90",
+        "period": "FT_90",
+        "includes_extra_time": False,
+        "includes_penalties": False,
+        "note": "Liquidación sobre el marcador oficial al término de los 90 minutos reglamentarios más tiempo añadido (Categorías 01-02).",
+    },
+    "FT90_DNB_PUSH": {
+        "provider": "Official Match Feed / Betano FT_90",
+        "period": "FT_90",
+        "draw_action": "PUSH_VOID",
+        "includes_extra_time": False,
+        "note": "Empate en FT_90 anula la selección (PUSH / reembolso); la probabilidad reportada excluye empates (Categoría 03).",
+    },
+    "FT90_BTTS": {
+        "provider": "Official Match Feed / Betano FT_90",
+        "period": "FT_90",
+        "counts_own_goals": True,
+        "includes_extra_time": False,
+        "note": "Ambos equipos deben anotar al menos un gol en FT_90; autogoles cuentan para el equipo acreditado (Categoría 04).",
+    },
+    "FT90_GOALS_OU": {
+        "provider": "Official Match Feed / Betano FT_90",
+        "period": "FT_90",
+        "counts_own_goals": True,
+        "includes_extra_time": False,
+        "note": "Suma total de goles de ambos equipos en 90 minutos reglamentarios más descuento (Categoría 05).",
+    },
+    "FT90_ASIAN_5STATE": {
+        "provider": "Official Match Feed / Betano Asian Lines FT_90",
+        "period": "FT_90",
+        "states": ["FULL_WIN", "HALF_WIN", "PUSH", "HALF_LOSS", "FULL_LOSS"],
+        "quarter_lines_split": True,
+        "note": "Hándicap asiático exacto de 5 estados (.0/.25/.5/.75) sobre la diferencia de goles FT_90 (Categoría 06).",
+    },
+    "OPTA_FOULS_CONCEDED": {
+        "provider": "Opta / Betano Match Stats FT_90",
+        "counts_offsides": False,
+        "counts_handballs": True,
+        "note": "Solo cuentan las faltas sancionadas por el árbitro en FT_90; los fueras de juego no cuentan como falta concedida (Categorías 26-28).",
+    },
+    "OPTA_GOAL_KICKS_TAKEN": {
+        "provider": "Opta / Betano Match Stats FT_90",
+        "counts_awarded_not_taken": False,
+        "note": "Solo cuentan los saques de meta efectivamente ejecutados antes del pitazo final FT_90 (Categorías 29-31).",
+    },
+    "OPTA_THROW_INS_TAKEN": {
+        "provider": "Opta / Betano Match Stats FT_90",
+        "counts_awarded_not_taken": False,
+        "note": "Solo cuentan los saques de banda efectivamente ejecutados en FT_90 (Categorías 32-34).",
+    },
+    "OPTA_PASSES_ATTEMPTED": {
+        "provider": "Opta / Betano Match Stats FT_90",
+        "definition": "Total passes attempted (successful + unsuccessful) excluding throw-ins, goal kicks, and corners unless specified by feed",
+        "note": "Verificar en el feed si la línea corresponde a pases intentados o completados antes de comparar (Categorías 38-40).",
+    },
 }
 
 CATALOG_BY_ID: Dict[str, MarketSpec] = {m.category_id: m for m in CANONICAL_40_MARKETS}
@@ -305,7 +361,7 @@ def build_default_40_inventory_status(
             spec.category_id in verified_no_set
             or spec.key in verified_no_set
             or all_not_offered
-            or (not avail_offers and (has_explicit_not_offered or auto_all_unoffered))
+            or (not avail_offers and (has_explicit_not_offered or (auto_all_unoffered and not cat_offers)))
         )
 
         if avail_offers:

@@ -178,6 +178,47 @@ _PROJECT_ID_BY_CONTEXT: Dict[Tuple[str, str], Optional[str]] = {}
 _SCORE_CONFIG_ACTIVE_CONTEXT: Optional[Tuple[str, str]] = None
 _ENV_LOCK = threading.Lock()
 _CACHE_LOCK = threading.Lock()
+_POOL_LOCK = threading.Lock()
+_HTTP_POOL: Any = None
+_ORIG_URLOPEN = urllib.request.urlopen
+
+
+def _get_http_pool() -> Any:
+    """Lazily initializes a thread-safe urllib3.PoolManager for TLS connection reuse."""
+    global _HTTP_POOL
+    if _HTTP_POOL is not None:
+        return _HTTP_POOL
+    with _POOL_LOCK:
+        if _HTTP_POOL is None:
+            try:
+                import urllib3
+
+                pool_kw: Dict[str, Any] = {
+                    "num_pools": 4,
+                    "maxsize": 16,
+                    "retries": False,
+                }
+                try:
+                    import certifi
+
+                    pool_kw["cert_reqs"] = "CERT_REQUIRED"
+                    pool_kw["ca_certs"] = certifi.where()
+                except Exception:
+                    pass
+                _HTTP_POOL = urllib3.PoolManager(**pool_kw)
+            except Exception:
+                _HTTP_POOL = None
+    return _HTTP_POOL
+
+
+def _should_use_urlopen() -> bool:
+    """Preserves @patch('urllib.request.urlopen') mocks cleanly while defaulting to pooled TLS."""
+    fn = urllib.request.urlopen
+    return (
+        fn is not _ORIG_URLOPEN
+        or getattr(fn, "__module__", "") != "urllib.request"
+        or hasattr(fn, "assert_called")
+    )
 
 
 def _sync_score_config_context(cfg: Dict[str, Any]) -> Tuple[str, str]:
@@ -265,7 +306,8 @@ def _http_request(
     backoff_factor: float = 0.5,
 ) -> Tuple[int, Dict[str, Any]]:
     """
-    HTTP request helper strictly using Python stdlib urllib.
+    HTTP request helper using thread-safe urllib3 TLS connection pooling (with stdlib urllib fallback
+    when urllib.request.urlopen is mocked or urllib3 is unavailable).
     Includes exponential backoff retry on HTTP 429 and 5xx (500, 502, 503, 504).
     """
     cfg = get_langfuse_config()
@@ -284,6 +326,16 @@ def _http_request(
         headers.update(extra_headers)
     data = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
 
+    pool = None if _should_use_urlopen() else _get_http_pool()
+    retryable_excs: Tuple[type, ...] = (urllib.error.URLError, TimeoutError, OSError)
+    if pool is not None:
+        try:
+            import urllib3.exceptions as _u3_exc
+
+            retryable_excs = (urllib.error.URLError, TimeoutError, OSError, _u3_exc.HTTPError)
+        except Exception:
+            pass
+
     last_code = -1
     last_resp: Dict[str, Any] = {}
 
@@ -292,6 +344,29 @@ def _http_request(
             sleep_s = backoff_factor * (2 ** (attempt - 1))
             time.sleep(sleep_s)
         try:
+            if pool is not None:
+                resp = pool.request(
+                    method=method,
+                    url=url,
+                    body=data,
+                    headers=headers,
+                    timeout=timeout,
+                    retries=False,
+                )
+                status = int(resp.status)
+                raw = resp.data.decode("utf-8", errors="replace")
+                if 200 <= status < 300:
+                    return status, json.loads(raw) if raw.strip() else {}
+                try:
+                    parsed_err = json.loads(raw) if raw.strip() else {"raw_error": ""}
+                except Exception:
+                    parsed_err = {"raw_error": raw[:500]}
+                last_code = status
+                last_resp = parsed_err
+                if status in (429, 500, 502, 503, 504) and attempt < max_retries:
+                    continue
+                return status, parsed_err
+
             req = urllib.request.Request(url, data=data, headers=headers, method=method)
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 raw = resp.read().decode("utf-8", errors="replace")
@@ -307,7 +382,7 @@ def _http_request(
             if he.code in (429, 500, 502, 503, 504) and attempt < max_retries:
                 continue
             return he.code, parsed_err
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        except retryable_excs as exc:
             last_code = -1
             last_resp = {"error": str(exc)}
             if attempt < max_retries:

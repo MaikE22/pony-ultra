@@ -76,24 +76,23 @@ class TestSentryTelemetryV36(unittest.TestCase):
                 try:
                     ok = st.init_sentry(component="cli", force=True)
                     self.assertTrue(ok)
-                    fake_sdk.init.assert_called_once_with(
-                        dsn="https://mock@o1.ingest.sentry.io/42",
-                        send_default_pii=False,
-                        traces_sample_rate=0.2,
-                        environment="production",
-                        release=f"pony-ultra@{st.ENGINE_VERSION}",
-                        auto_enabling_integrations=False,
-                        enable_logs=True,
-                        enable_metrics=True,
-                        shutdown_timeout=0.5,
-                    )
+                    fake_sdk.init.assert_called_once()
+                    init_call_kwargs = fake_sdk.init.call_args.kwargs
+                    self.assertEqual(init_call_kwargs["dsn"], "https://mock@o1.ingest.sentry.io/42")
+                    self.assertFalse(init_call_kwargs["send_default_pii"])
+                    self.assertEqual(init_call_kwargs["traces_sample_rate"], 0.2)
+                    self.assertEqual(init_call_kwargs["environment"], "production")
+                    self.assertEqual(init_call_kwargs["release"], f"pony-ultra@{st.ENGINE_VERSION}")
+                    self.assertFalse(init_call_kwargs["auto_enabling_integrations"])
+                    self.assertTrue(init_call_kwargs["enable_logs"])
+                    self.assertTrue(init_call_kwargs["enable_metrics"])
+                    self.assertEqual(init_call_kwargs["shutdown_timeout"], 0.5)
                     with st.start_sentry_span("pony.phase5", "Simulate FT_90"):
                         st.add_sentry_breadcrumb("pipeline", "Simulated", data={"n_sims": 5000})
                         st.log_sentry("info", "pony.run.complete", run_id="run_test")
                         st.record_sentry_metric("gauge", "pony.pipeline.eligibles", 42, unit="none")
                     fake_sdk.start_span.assert_called_once_with(
                         op="pony.phase5",
-                        description="Simulate FT_90",
                         name="Simulate FT_90",
                     )
                     fake_sdk.add_breadcrumb.assert_called_once()
@@ -133,7 +132,6 @@ class TestSentryTelemetryV36(unittest.TestCase):
                     fake_sdk.start_span.assert_called_once_with(
                         op="gen_ai.invoke_agent",
                         name="invoke_agent dir-orchestrator",
-                        description="Orchestrate FT_90",
                     )
                     mock_span.set_data.assert_any_call("gen_ai.operation.name", "invoke_agent")
                     mock_span.set_data.assert_any_call("gen_ai.operation.type", "agent")
@@ -152,7 +150,6 @@ class TestSentryTelemetryV36(unittest.TestCase):
                     fake_sdk.start_span.assert_called_once_with(
                         op="gen_ai.execute_tool",
                         name="execute_tool simulate_fixture_ft90",
-                        description="execute_tool simulate_fixture_ft90",
                     )
                     mock_tool_span.set_data.assert_any_call("gen_ai.tool.name", "simulate_fixture_ft90")
                     mock_tool_span.set_data.assert_any_call("gen_ai.operation.type", "tool")

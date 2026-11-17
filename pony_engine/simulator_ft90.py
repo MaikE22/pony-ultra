@@ -278,11 +278,19 @@ def reconcile_player_profiles_from_context(
                             p["is_pk_taker"] = False
                         mods.append(f"Set-piece audit ({side}): '{matched_k}' marked pk_unverified=True, penalty_taker=False")
                     else:
-                        if "penalty_taker" not in p and "is_pk_taker" not in p:
+                        if not (p.get("penalty_taker") or p.get("is_pk_taker")):
                             p["penalty_taker"] = True
                             mods.append(f"Set-piece audit ({side}): '{matched_k}' -> penalty_taker=True")
-                elif not unverified and "penalty_taker" not in p and "is_pk_taker" not in p:
-                    p["penalty_taker"] = False
+                elif not unverified:
+                    if matched_k and (p.get("penalty_taker") or p.get("is_pk_taker")):
+                        p["penalty_taker"] = False
+                        if "is_pk_taker" in p:
+                            p["is_pk_taker"] = False
+                        mods.append(
+                            f"Set-piece audit ({side}): '{p.get('player')}' -> penalty_taker=False (not in verified {side}_pen_taker)"
+                        )
+                    elif "penalty_taker" not in p and "is_pk_taker" not in p:
+                        p["penalty_taker"] = False
 
         fk_entry = sp.get(f"{side}_fk_taker")
         if isinstance(fk_entry, dict) and (fk_entry.get("player") or fk_entry.get("players")):
@@ -487,9 +495,9 @@ class TeamParams:
             resolved_nm = str(entry.get("player") or entry.get("player_name") or entry.get("name") or default_name).strip()
             if resolved_nm:
                 entry.setdefault("player", resolved_nm)
-            if "shots_per90" in entry and "share" not in entry:
+            if entry.get("shots_per90") is not None and entry.get("share") is None:
                 entry["share"] = max(0.02, float(entry["shots_per90"]) / max(8.0, float(self.expected_shots)))
-            if "sot_per90" in entry and "sot_rate" not in entry and float(entry.get("shots_per90") or 0.0) > 0:
+            if entry.get("sot_per90") is not None and entry.get("sot_rate") is None and float(entry.get("shots_per90") or 0.0) > 0:
                 entry["sot_rate"] = min(0.75, max(0.10, float(entry["sot_per90"]) / float(entry["shots_per90"])))
             if "starter_projected" in entry and "starter_confirmed" not in entry:
                 entry["starter_confirmed"] = bool(entry["starter_projected"])
@@ -812,8 +820,20 @@ def apply_causal_graph_to_params(
             or "FATIGA" in label_u
             or ("BAJAS" in label_u and "DEF" in nid)
         ):
-            m_h = (home_u and home_u in label_u) or any(re.search(rf"\b{re.escape(t)}\b", comb_space) for t in home_toks) or bool(re.search(r"\bHOME\b", comb_space))
-            m_a = (away_u and away_u in label_u) or any(re.search(rf"\b{re.escape(t)}\b", comb_space) for t in away_toks) or bool(re.search(r"\bAWAY\b", comb_space))
+            label_clean = re.sub(r"[^A-Z0-9]+", " ", label_u).strip()
+            nid_label_clean = re.sub(r"[^A-Z0-9]+", " ", f"{nid} {label_u}").strip()
+            home_clean = re.sub(r"[^A-Z0-9]+", " ", home_u).strip()
+            away_clean = re.sub(r"[^A-Z0-9]+", " ", away_u).strip()
+            m_h = (
+                bool(home_clean and re.search(rf"\b{re.escape(home_clean)}\b", label_clean))
+                or any(re.search(rf"\b{re.escape(t)}\b", comb_space) for t in home_toks)
+                or bool(re.search(r"\bHOME\b", nid_label_clean))
+            )
+            m_a = (
+                bool(away_clean and re.search(rf"\b{re.escape(away_clean)}\b", label_clean))
+                or any(re.search(rf"\b{re.escape(t)}\b", comb_space) for t in away_toks)
+                or bool(re.search(r"\bAWAY\b", nid_label_clean))
+            )
             if has_symm_fatigue_kw or (m_h and m_a):
                 modulations.append(
                     f"Graph node '{n.get('node_id')}' symmetric/bilateral rest -> skipped differential fatigue penalty"
@@ -1485,7 +1505,8 @@ def simulate_fixture_ft90(
                 gk_zero_names.append(p_name)
                 continue
             p_shots_p90 = float(p.get("shots_per90", 0.0) or 0.0)
-            base_share = min(0.60, max(0.01, float(p.get("share", 0.18))))
+            raw_share_val = p.get("share")
+            base_share = min(0.60, max(0.01, float(raw_share_val if raw_share_val is not None else 0.18)))
             role_sot_mult = 1.0
             if p_role in ("DM", "CB", "FB", "GK") and p_shots_p90 < 1.8:
                 base_share = min(base_share, 0.14)
@@ -1535,7 +1556,8 @@ def simulate_fixture_ft90(
                 n1, t1 = base_share_norm * bench_f, base_share_trail * bench_f
                 n2, t2 = base_share_norm, base_share_trail
 
-            raw_p_sot = float(p.get("sot_rate", default_sot_p))
+            raw_sot_val = p.get("sot_rate")
+            raw_p_sot = float(raw_sot_val if raw_sot_val is not None else default_sot_p)
             p_sot_rate = min(0.75, max(0.10, raw_p_sot * block_atten * role_sot_mult))
             sot_rates_buf.append(p_sot_rate)
             active_profs.append(

@@ -357,11 +357,11 @@ def _compute_joint_stats(
 def _compute_top3_portfolio_stats(selected: List[Dict[str, Any]]) -> Dict[str, Any]:
     """
     Computes 3-way joint portfolio metrics across Pick 1, Pick 2, Pick 3 in O(1) via 5000-bit POPCNT:
-    - `top3_joint_hit_prob`: P(Pick1 ^ Pick2 ^ Pick3)
+    - `top3_joint_hit_prob`: P(Pick1 ^ Pick2 ^ Pick3) accounting for half_win_mask and non-push proportions
     - `top3_at_least_2_prob`: P(X1 + X2 + X3 >= 2)
     - `top3_all_fail_prob`: P(X1 = 0 ^ X2 = 0 ^ X3 = 0)
-    - `indep_joint_prob`: P(Pick1) * P(Pick2) * P(Pick3)
-    - `joint_3way_lift`: P(Pick1 ^ Pick2 ^ Pick3) / (P(Pick1)*P(Pick2)*P(Pick3))
+    - `indep_joint_prob`: E[Y1] * E[Y2] * E[Y3] (consistent with _compute_joint_stats)
+    - `joint_3way_lift`: top3_joint_hit_prob / indep_joint_prob
     - `portfolio_shannon_entropy`: 8-state joint Shannon entropy H(X1, X2, X3) in bits
     - `portfolio_entropy_efficiency`: H(X1, X2, X3) / sum(H(Xi)) in (0, 1]
     - `pareto_dominance_depth`: mean Pareto 4D dominance depth across selected picks
@@ -380,17 +380,13 @@ def _compute_top3_portfolio_stats(selected: List[Dict[str, Any]]) -> Dict[str, A
             "pareto_dominance_depth": 0.0,
         }
 
-    probs = [max(1e-6, min(1.0 - 1e-6, float(c["probability"]))) for c in selected]
-    indep_joint = 1.0
-    for p in probs:
-        indep_joint *= p
-    marg_entropy = sum(-(p * math.log2(p) + (1.0 - p) * math.log2(1.0 - p)) for p in probs)
     mean_pareto_depth = round(
         sum(float(c.get("pareto_dominance_depth", 0.90)) for c in selected) / k,
         4,
     )
 
-    n_sims = int(selected[0].get("n_sims", 0))
+    n_sims_vals = {int(c.get("n_sims", 0) or 0) for c in selected}
+    n_sims = next(iter(n_sims_vals)) if len(n_sims_vals) == 1 else 0
     masks = [c.get("hit_mask") for c in selected]
     if n_sims <= 0 or not all(isinstance(m, int) for m in masks):
         vecs = [c.get("hit_vector", []) for c in selected]
@@ -404,21 +400,72 @@ def _compute_top3_portfolio_stats(selected: List[Dict[str, Any]]) -> Dict[str, A
                         m_val |= (1 << idx)
                 masks.append(m_val)
 
-    if k == 3 and n_sims > 0 and all(isinstance(m, int) for m in masks):
+    has_masks = n_sims > 0 and all(isinstance(m, int) for m in masks)
+    if has_masks:
         universe = (1 << n_sims) - 1
-        m1, m2, m3 = int(masks[0]) & universe, int(masks[1]) & universe, int(masks[2]) & universe
-        nm1, nm2, nm3 = (~m1) & universe, (~m2) & universe, (~m3) & universe
-        state_masks = [
-            (nm1 & nm2 & nm3),  # 000
-            (nm1 & nm2 & m3),   # 001
-            (nm1 & m2 & nm3),   # 010
-            (nm1 & m2 & m3),    # 011
-            (m1 & nm2 & nm3),   # 100
-            (m1 & nm2 & m3),    # 101
-            (m1 & m2 & nm3),    # 110
-            (m1 & m2 & m3),     # 111
+        full_masks = [int(m) & universe for m in masks]
+        hw_masks = [
+            (int(c.get("half_win_mask", 0)) & universe & (~fm))
+            if isinstance(c.get("half_win_mask"), int)
+            else 0
+            for c, fm in zip(selected, full_masks)
         ]
-        state_probs = [sm.bit_count() / n_sims for sm in state_masks]
+        eff_probs_raw = [
+            (fm.bit_count() + 0.5 * hm.bit_count()) / n_sims
+            for fm, hm in zip(full_masks, hw_masks)
+        ]
+    else:
+        full_masks = []
+        hw_masks = []
+        eff_probs_raw = [
+            float(c["probability"]) * (1.0 - max(0.0, min(1.0, float(c.get("push_probability", 0.0) or 0.0))))
+            for c in selected
+        ]
+
+    eff_probs = [max(1e-6, min(1.0 - 1e-6, p)) for p in eff_probs_raw]
+    indep_joint = 1.0
+    for p in eff_probs_raw:
+        indep_joint *= p
+    marg_entropy = sum(-(p * math.log2(p) + (1.0 - p) * math.log2(1.0 - p)) for p in eff_probs)
+
+    if k == 3 and has_masks:
+        m1, m2, m3 = full_masks
+        h1, h2, h3 = hw_masks
+        z1 = (~(m1 | h1)) & universe
+        z2 = (~(m2 | h2)) & universe
+        z3 = (~(m3 | h3)) & universe
+        if h1 == 0 and h2 == 0 and h3 == 0:
+            state_masks = [
+                (z1 & z2 & z3),  # 000
+                (z1 & z2 & m3),  # 001
+                (z1 & m2 & z3),  # 010
+                (z1 & m2 & m3),  # 011
+                (m1 & z2 & z3),  # 100
+                (m1 & z2 & m3),  # 101
+                (m1 & m2 & z3),  # 110
+                (m1 & m2 & m3),  # 111
+            ]
+            state_probs = [sm.bit_count() / n_sims for sm in state_masks]
+        else:
+            state_probs = []
+            for b1 in (0, 1):
+                opts1 = [(m1 if b1 else z1, 1.0)] + ([(h1, 0.5)] if h1 else [])
+                for b2 in (0, 1):
+                    opts2 = [(m2 if b2 else z2, 1.0)] + ([(h2, 0.5)] if h2 else [])
+                    for b3 in (0, 1):
+                        opts3 = [(m3 if b3 else z3, 1.0)] + ([(h3, 0.5)] if h3 else [])
+                        total_w = 0.0
+                        for mk1, c1 in opts1:
+                            for mk2, c2 in opts2:
+                                mk12 = mk1 & mk2
+                                if not mk12:
+                                    continue
+                                c12 = c1 * c2
+                                for mk3, c3 in opts3:
+                                    cnt = (mk12 & mk3).bit_count()
+                                    if cnt:
+                                        total_w += c12 * c3 * cnt
+                        state_probs.append(total_w / n_sims)
         p_all_fail = state_probs[0]
         p_111 = state_probs[7]
         p_at_least_2 = state_probs[3] + state_probs[5] + state_probs[6] + state_probs[7]
@@ -439,29 +486,59 @@ def _compute_top3_portfolio_stats(selected: List[Dict[str, Any]]) -> Dict[str, A
 
     if k == 2:
         j2 = _compute_joint_stats(selected[0], selected[1])
-        p_ab = j2["p_ab"] if j2 else indep_joint
-        p_10 = max(0.0, probs[0] - p_ab)
-        p_01 = max(0.0, probs[1] - p_ab)
+        if j2 is not None:
+            p_ab = j2["p_ab"]
+            indep_2 = j2["indep_p"]
+            if not has_masks:
+                eff_p0 = (
+                    sum(1 for v in selected[0].get("hit_vector", []) if v == 1) / len(selected[0]["hit_vector"])
+                    if selected[0].get("hit_vector")
+                    else eff_probs_raw[0]
+                )
+                eff_p1 = (
+                    sum(1 for v in selected[1].get("hit_vector", []) if v == 1) / len(selected[1]["hit_vector"])
+                    if selected[1].get("hit_vector")
+                    else eff_probs_raw[1]
+                )
+            else:
+                eff_p0, eff_p1 = eff_probs_raw[0], eff_probs_raw[1]
+        else:
+            eff_p0, eff_p1 = eff_probs_raw[0], eff_probs_raw[1]
+            indep_2 = indep_joint
+            p_ab = indep_2
+
+        p_10 = max(0.0, eff_p0 - p_ab)
+        p_01 = max(0.0, eff_p1 - p_ab)
         p_00 = max(0.0, 1.0 - (p_ab + p_10 + p_01))
         state_probs = [p_00, p_01, p_10, p_ab]
         joint_entropy = -sum(sp * math.log2(sp) for sp in state_probs if sp > 1e-12)
+        eff_m_entropy = sum(
+            -(
+                max(1e-6, min(1.0 - 1e-6, p)) * math.log2(max(1e-6, min(1.0 - 1e-6, p)))
+                + (1.0 - max(1e-6, min(1.0 - 1e-6, p))) * math.log2(1.0 - max(1e-6, min(1.0 - 1e-6, p)))
+            )
+            for p in (eff_p0, eff_p1)
+        )
         return {
             "picks_count": 2,
             "top3_joint_hit_prob": round(p_ab, 4),
             "top3_at_least_2_prob": round(p_ab, 4),
             "top3_all_fail_prob": round(p_00, 4),
-            "indep_joint_prob": round(indep_joint, 4),
-            "joint_3way_lift": round(p_ab / max(1e-9, indep_joint), 3),
+            "indep_joint_prob": round(indep_2, 4),
+            "joint_3way_lift": round(p_ab / max(1e-9, indep_2), 3),
             "portfolio_shannon_entropy": round(joint_entropy, 4),
-            "portfolio_entropy_efficiency": round(min(1.0, joint_entropy / max(1e-9, marg_entropy)), 4),
+            "portfolio_entropy_efficiency": round(min(1.0, joint_entropy / max(1e-9, eff_m_entropy)), 4),
             "pareto_dominance_depth": mean_pareto_depth,
         }
 
+    all_fail_indep = 1.0
+    for p in eff_probs_raw:
+        all_fail_indep *= max(0.0, 1.0 - p)
     return {
         "picks_count": k,
         "top3_joint_hit_prob": round(indep_joint, 4),
-        "top3_at_least_2_prob": round(indep_joint if k >= 2 else probs[0], 4),
-        "top3_all_fail_prob": round(max(0.0, 1.0 - probs[0]) if k == 1 else (1.0 - indep_joint), 4),
+        "top3_at_least_2_prob": round(indep_joint if k >= 2 else eff_probs_raw[0], 4),
+        "top3_all_fail_prob": round(all_fail_indep, 4),
         "indep_joint_prob": round(indep_joint, 4),
         "joint_3way_lift": 1.0,
         "portfolio_shannon_entropy": round(marg_entropy, 4),

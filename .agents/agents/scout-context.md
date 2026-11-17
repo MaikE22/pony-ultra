@@ -37,7 +37,7 @@ Tu misión es ejecutar los **Sistemas A y B** para el partido asignado usando el
    - **Roles Posicionales:** Documentar el `role` real (`FW`, `AM`, `W`, `CM`, `DM`, `FB`, `CB`, `GK`) de todo jugador candidato a Props.
 8. **Tasas Estadísticas Base + Chequeo de Divergencia `xG vs Goles` (B4/B5):**
    - Goles reales (`expected_goals`), `expected_xg` (a favor y `expected_xga` en contra), remates, SOT, córners, faltas, tarjetas en últimos 5/10 partidos bajo el DT actual (`sample_n >= 4`).
-   - **Chequeo Obligatorio `xG vs Goles` (`inst_07_xg_divergence_guard`):** Si `|expected_xg - expected_goals| >= 0.65` (en especial con `sample_n <= 6`), marca explícitamente la alerta de divergencia para que el simulador aplique ponderación adaptativa (`75% xG / 25% Goles`) y no deprima artificialmente `lambda`.
+   - **Chequeo Obligatorio `xG vs Goles` (`inst_07_xg_divergence_guard`):** Si `|expected_xg - expected_goals| >= 0.65` (en especial con `sample_n <= 8`), marca explícitamente la alerta de divergencia para que el simulador aplique ponderación adaptativa (`75% xG / 25% Goles`) y no deprima artificialmente `lambda`.
 
 ## Protocolo de Entrega Compacta (`caveman-compress`)
 Devuelve **exclusivamente un bloque JSON compacto (<120 líneas, cero prosa introductoria)** incluyendo `"sources"` y `"observations"` poblados para la raíz de `input_bundle.json`:
