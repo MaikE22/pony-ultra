@@ -1847,6 +1847,7 @@ class PonyHypergraphDB:
         has_shot_block_duel = False
         has_explicit_block_signal = False
         has_block_collapse_mismatch = False
+        has_def_crisis = False
         player_node_slugs: Dict[str, List[str]] = {}
         player_full_slug: Dict[str, str] = {}
         for n in nodes:
@@ -1876,6 +1877,11 @@ class PonyHypergraphDB:
                 and not any(neg in nid_u or neg in lbl_u for neg in ("NO BLOWOUT", "NO_BLOWOUT", "SIN GOLEADA", "SIN_GOLEADA"))
             ):
                 has_block_collapse_mismatch = True
+            if (
+                any(k in nid_u or k in lbl_u for k in ("DEF_CRISIS", "3_CBS_OUT", "DEFENSIVE_COLLAPSE", "3_CENTRALES"))
+                and not any(neg in nid_u or neg in lbl_u for neg in ("NO_DEF_CRISIS", "SIN_CRISIS"))
+            ):
+                has_def_crisis = True
             if any(neg in nid_u or neg in lbl_u for neg in ("SIN BLOQUE", "SIN_BLOQUE", "NO BLOCK", "NO_BLOCK", "NO SHOT BLOCK")):
                 continue
             explicit_blk = (
@@ -1969,6 +1975,7 @@ class PonyHypergraphDB:
         support: Dict[str, Dict[str, Any]] = {
             "__meta__": {
                 "has_shot_block_duel": has_shot_block_duel,
+                "has_def_crisis": has_def_crisis,
                 "total_edges": len(edges),
                 "tactical_traps": tactical_traps,
                 "graphed_player_cats": sorted(graphed_player_cats),

@@ -557,6 +557,108 @@ class TestV36SimK2Fixes(unittest.TestCase):
         self.assertEqual(sel_d["status"], "COMPLETE_TOP_3")
         self.assertTrue(all("pick_rank" in e for e in elig_d))
 
+    def test_low_block_conversion_cap_and_corner_tempo_cat25_context(self) -> None:
+        from pony_engine.simulator_ft90 import compute_shrunk_and_blended_lambda
+
+        # 1. Low-block rival high expected_xga (2.89) must not drag home lambda to 1.78+
+        gre = TeamParams(
+            name="Greece",
+            expected_goals=1.15,
+            expected_xg=1.37,
+            expected_shots=15.2,
+            sot_accuracy_rate=0.33,
+            opponent_block_rate=0.283,
+            field_tilt=0.55,
+            possession_share=0.56,
+            expected_corners=5.2,
+            sample_n=5,
+            shrinkage_k=3.5,
+            league_prior_goals=1.35,
+        )
+        srb = TeamParams(
+            name="Serbia",
+            expected_goals=0.80,
+            expected_xg=1.03,
+            expected_xga=2.89,
+            expected_shots=8.0,
+            sot_accuracy_rate=0.40,
+            opponent_block_rate=0.256,
+            field_tilt=0.39,
+            possession_share=0.44,
+            expected_corners=2.4,
+            sample_n=5,
+            shrinkage_k=3.5,
+            league_prior_goals=1.05,
+        )
+        lam_gre = compute_shrunk_and_blended_lambda(gre, opponent=srb, def_weight=0.50)
+        self.assertLess(lam_gre, 1.50)
+
+        sim_gs = simulate_fixture_ft90(gre, srb, n_sims=1200, seed=42, dixon_coles_rho=-0.09)
+        self.assertTrue(sim_gs["invariants_ok"])
+        ev_o15 = evaluate_offer_on_simulations(
+            {"selection_key": "mkt_05_total_over_1_5", "category_id": "05", "target": "total", "direction": "OVER", "line": 1.5},
+            sim_gs,
+            gre,
+            srb,
+        )
+        self.assertLess(ev_o15["expected_stat"], 2.55)
+
+        # 2. High-press PPDA & 3_CBS_OUT corner attenuation + tempo-coupled stress drop + Cat 25 rival pressure fields
+        ger = TeamParams(
+            name="Germany",
+            expected_goals=1.20,
+            expected_xg=2.11,
+            expected_shots=20.2,
+            sot_accuracy_rate=0.248,
+            opponent_block_rate=0.248,
+            ppda=9.2,
+            field_tilt=0.64,
+            possession_share=0.69,
+            expected_corners=6.0,
+            trailing_volume_boost=1.18,
+        )
+        ned = TeamParams(
+            name="Netherlands",
+            expected_goals=1.28,
+            expected_xg=1.42,
+            expected_xga=1.55,
+            expected_shots=13.0,
+            sot_accuracy_rate=0.36,
+            opponent_block_rate=0.245,
+            ppda=11.5,
+            field_tilt=0.43,
+            possession_share=0.44,
+            expected_corners=4.9,
+            trailing_volume_boost=1.16,
+        )
+        apply_causal_graph_to_params(
+            ger,
+            ned,
+            nodes=[{"node_id": "N_CTX_AWAY_DEF_CRISIS_3_CBS_OUT", "node_type": "CONTEXT_RISK", "label": "Netherlands 3_CBS_OUT"}],
+            edges=[],
+        )
+        self.assertAlmostEqual(ger.expected_corners, round(6.0 * 0.88, 3), places=3)
+        sim_gn = simulate_fixture_ft90(ger, ned, n_sims=1200, seed=42)
+        ev_c85 = evaluate_offer_on_simulations(
+            {"selection_key": "mkt_07_total_over_8_5", "category_id": "07", "target": "total", "direction": "OVER", "line": 8.5},
+            sim_gn,
+            ger,
+            ned,
+        )
+        self.assertLess(ev_c85["expected_stat"], 11.0)
+        self.assertLess(ev_c85["computed_stress_survival"], ev_c85["probability"])
+
+        ev_gk_h = evaluate_offer_on_simulations(
+            {"selection_key": "mkt_25_home_over_1_5", "category_id": "25", "target": "home", "direction": "OVER", "line": 1.5},
+            sim_gn,
+            ger,
+            ned,
+        )
+        self.assertEqual(ev_gk_h["gk_side"], "home")
+        self.assertIsNotNone(ev_gk_h["rival_effective_shots"])
+        self.assertLess(ev_gk_h["rival_effective_shots"], 13.0)
+        self.assertAlmostEqual(ev_gk_h["rival_field_tilt"], 0.43, places=3)
+
 
 if __name__ == "__main__":
     unittest.main()

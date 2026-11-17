@@ -864,31 +864,37 @@ def apply_causal_graph_to_params(
         # 3b. Defensive line injury crisis / structural block collapse override (inst_08)
         if is_def_crisis_node:
             def_owner = _first_team_mention(nid.replace("_", " ")) or _first_team_mention(comb_u)
+            is_3cbs = ("3_CBS" in comb_u or "3_CB" in comb_u or "3_CENTRALES" in comb_u)
+            corner_atten = 0.88 if is_3cbs else 0.94
             if def_owner == "home" and not applied_def_collapse_home:
                 old_ba = away.opponent_block_rate
                 old_sa = away.sot_accuracy_rate
                 old_ga = away.expected_goals
+                old_ca = away.expected_corners
                 away.opponent_block_rate = max(0.18, round(away.opponent_block_rate - 0.04, 4))
                 away.sot_accuracy_rate = min(0.65, round(away.sot_accuracy_rate + 0.025, 4))
                 away.expected_goals = round(away.expected_goals * 1.04, 4)
+                away.expected_corners = max(1.0, round(away.expected_corners * corner_atten, 3))
                 if not xi_bumped_this_node:
                     home.xi_uncertainty = round(min(0.35, home.xi_uncertainty + 0.015), 4)
                 applied_def_collapse_home = True
                 modulations.append(
-                    f"Graph node '{n.get('node_id')}' (inst_08_def_crisis_home) -> away.block {old_ba}->{away.opponent_block_rate}, away.sot_acc {old_sa}->{away.sot_accuracy_rate}, away.xg_g {old_ga}->{away.expected_goals}"
+                    f"Graph node '{n.get('node_id')}' (inst_08_def_crisis_home) -> away.block {old_ba}->{away.opponent_block_rate}, away.sot_acc {old_sa}->{away.sot_accuracy_rate}, away.xg_g {old_ga}->{away.expected_goals}, away.corners {old_ca}->{away.expected_corners}"
                 )
             elif def_owner == "away" and not applied_def_collapse_away:
                 old_bh = home.opponent_block_rate
                 old_sh_acc = home.sot_accuracy_rate
                 old_gh = home.expected_goals
+                old_ch = home.expected_corners
                 home.opponent_block_rate = max(0.18, round(home.opponent_block_rate - 0.04, 4))
                 home.sot_accuracy_rate = min(0.65, round(home.sot_accuracy_rate + 0.025, 4))
                 home.expected_goals = round(home.expected_goals * 1.04, 4)
+                home.expected_corners = max(1.0, round(home.expected_corners * corner_atten, 3))
                 if not xi_bumped_this_node:
                     away.xi_uncertainty = round(min(0.35, away.xi_uncertainty + 0.015), 4)
                 applied_def_collapse_away = True
                 modulations.append(
-                    f"Graph node '{n.get('node_id')}' (inst_08_def_crisis_away) -> home.block {old_bh}->{home.opponent_block_rate}, home.sot_acc {old_sh_acc}->{home.sot_accuracy_rate}, home.xg_g {old_gh}->{home.expected_goals}"
+                    f"Graph node '{n.get('node_id')}' (inst_08_def_crisis_away) -> home.block {old_bh}->{home.opponent_block_rate}, home.sot_acc {old_sh_acc}->{home.sot_accuracy_rate}, home.xg_g {old_gh}->{home.expected_goals}, home.corners {old_ch}->{home.expected_corners}"
                 )
 
         # 4. High Altitude (>=2000 msnm) aerodynamic shot/goal-kick boost + visitor hypoxic decay
@@ -1117,11 +1123,19 @@ def compute_shrunk_and_blended_lambda(
         raw_target = (1.0 - eff_weight) * raw_target + eff_weight * xg_val
 
     if opponent is not None and getattr(opponent, "expected_xga", None) is not None and float(opponent.expected_xga) > 0:
+        opp_xga_val = float(opponent.expected_xga)
+        block_r = float(getattr(team, "opponent_block_rate", 0.25) or 0.25)
+        if opp_xga_val > raw_target * 1.25:
+            opp_xga_val = min(opp_xga_val, raw_target * (1.28 if block_r >= 0.255 else 1.48))
         dw = min(1.0, max(0.0, float(def_weight)))
-        raw_target = (1.0 - dw) * raw_target + dw * float(opponent.expected_xga)
+        if block_r >= 0.255:
+            dw = min(dw, 0.38)
+        raw_target = (1.0 - dw) * raw_target + dw * opp_xga_val
 
     alpha_prior = k / (n + k)
-    shrunk = (1.0 - alpha_prior) * raw_target + alpha_prior * prior
+    team_tilt = float(getattr(team, "field_tilt", 0.50) or 0.50)
+    prior_eff = min(prior, raw_target * 1.15) if (raw_target < 1.05 and team_tilt < 0.42) else prior
+    shrunk = (1.0 - alpha_prior) * raw_target + alpha_prior * prior_eff
     return max(0.15, shrunk)
 
 
@@ -1313,6 +1327,16 @@ def compute_effective_team_shots(
     if getattr(team, "field_tilt", None) is not None and float(team.field_tilt) < 0.44:
         ctx_mult *= max(0.86, 1.0 - 0.45 * (0.46 - float(team.field_tilt)))
 
+    if (
+        opponent is not None
+        and getattr(opponent, "ppda", None) is not None
+        and getattr(opponent, "possession_share", None) is not None
+        and float(opponent.possession_share) >= 0.60
+        and float(opponent.ppda) <= 10.5
+        and float(getattr(team, "field_tilt", 0.50) or 0.50) <= 0.45
+    ):
+        ctx_mult *= max(0.88, 1.0 - 0.025 * (10.8 - float(opponent.ppda)))
+
     if ctx_mult < 1.0 and adj_shots > 6.5:
         slope = max(0.25, 0.15 + 0.85 * ctx_mult)
         adj_shots = 6.5 + (adj_shots - 6.5) * slope
@@ -1353,12 +1377,20 @@ def simulate_fixture_ft90(
 
     home_expected_sot = max(0.5, eff_shots_home * eff_sot_h)
     away_expected_sot = max(0.5, eff_shots_away * eff_sot_a)
-    p_goal_given_sot_home = min(0.85, max(0.05, lam_goals_h / home_expected_sot))
-    p_goal_given_sot_away = min(0.85, max(0.05, lam_goals_a / away_expected_sot))
+    raw_sot_anchor_h = max(0.8, float(home.expected_shots) * float(home.sot_accuracy_rate))
+    raw_sot_anchor_a = max(0.8, float(away.expected_shots) * float(away.sot_accuracy_rate))
+    use_anchor_h = (float(home.opponent_block_rate) > 0.25) or (eff_shots_home < 9.5)
+    use_anchor_a = (float(away.opponent_block_rate) > 0.25) or (eff_shots_away < 9.5)
+    conv_denom_h = max(0.5, (0.50 * home_expected_sot + 0.50 * raw_sot_anchor_h) if use_anchor_h else home_expected_sot)
+    conv_denom_a = max(0.5, (0.50 * away_expected_sot + 0.50 * raw_sot_anchor_a) if use_anchor_a else away_expected_sot)
+    max_conv_h = 0.40 if (eff_shots_home < 9.5 and float(getattr(home, "field_tilt", 0.50) or 0.50) < 0.43) else (0.52 if use_anchor_h else 0.85)
+    max_conv_a = 0.40 if (eff_shots_away < 9.5 and float(getattr(away, "field_tilt", 0.50) or 0.50) < 0.43) else (0.52 if use_anchor_a else 0.85)
+    p_goal_given_sot_home = min(max_conv_h, max(0.05, lam_goals_h / conv_denom_h))
+    p_goal_given_sot_away = min(max_conv_a, max(0.05, lam_goals_a / conv_denom_a))
     if getattr(away, "gk_save_rate", None) is not None and 0.40 <= float(away.gk_save_rate) <= 0.92:
-        p_goal_given_sot_home = min(0.85, max(0.05, 0.78 * p_goal_given_sot_home + 0.22 * (1.0 - float(away.gk_save_rate))))
+        p_goal_given_sot_home = min(max_conv_h, max(0.05, 0.78 * p_goal_given_sot_home + 0.22 * (1.0 - float(away.gk_save_rate))))
     if getattr(home, "gk_save_rate", None) is not None and 0.40 <= float(home.gk_save_rate) <= 0.92:
-        p_goal_given_sot_away = min(0.85, max(0.05, 0.78 * p_goal_given_sot_away + 0.22 * (1.0 - float(home.gk_save_rate))))
+        p_goal_given_sot_away = min(max_conv_a, max(0.05, 0.78 * p_goal_given_sot_away + 0.22 * (1.0 - float(home.gk_save_rate))))
 
     sp_defl_h = 0.015 if (getattr(home, "set_piece_xg_share", None) is not None and float(home.set_piece_xg_share) >= 0.26) else 0.0
     sp_defl_a = 0.015 if (getattr(away, "set_piece_xg_share", None) is not None and float(away.set_piece_xg_share) >= 0.26) else 0.0
@@ -1446,6 +1478,8 @@ def simulate_fixture_ft90(
 
     h_tvb = home.trailing_volume_boost
     a_tvb = away.trailing_volume_boost
+    h_field_tilt = float(getattr(home, "field_tilt", 0.50) or 0.50)
+    a_field_tilt = float(getattr(away, "field_tilt", 0.50) or 0.50)
     h_exp_corners = home.expected_corners
     a_exp_corners = away.expected_corners
     h_exp_fouls = home.expected_fouls
@@ -1738,6 +1772,7 @@ def simulate_fixture_ft90(
 
         corner_state_mult_h = h_tvb if (goals_h < goals_a or diff_1 < 0) else (0.92 if goals_h >= goals_a + 2 else 1.0)
         corner_state_mult_a = a_tvb if (goals_a < goals_h or diff_1 > 0) else (0.92 if goals_a >= goals_h + 2 else 1.0)
+
         corner_base_h = max(0.5, (h_exp_corners * corner_state_mult_h) - corner_sub_h)
         corner_base_a = max(0.5, (a_exp_corners * corner_state_mult_a) - corner_sub_a)
         corners_h = _fast_poisson(_fast_gamma(12.0, gc_12[1], gc_12[2], gc_12[3], corner_base_h * inv_12, r_rand), r_rand, r_gauss) + shot_corners_h
@@ -3222,6 +3257,8 @@ def evaluate_offer_on_simulations(
 
     # Endogenous stress survival (Sistema H5 — never exceeds baseline prob on low-prob picks)
     p_stress = (stress_hits / stress_trials) if stress_trials >= 20 else prob
+    if cat_id in ("07", "08") and direction == "over":
+        p_stress = min(p_stress, prob * 0.95)
     retention = min(1.0, p_stress / max(0.05, prob))
     computed_stress_survival = min(0.96, max(0.10, min(prob, p_stress) * (0.72 + 0.28 * retention)))
 
@@ -3306,6 +3343,18 @@ def evaluate_offer_on_simulations(
         raw_team_expected_shots = round(float(away.expected_shots), 4)
         effective_team_shots = sim_bundle.get("effective_shots_away")
 
+    gk_side: Optional[str] = None
+    rival_effective_shots: Optional[float] = None
+    rival_field_tilt: Optional[float] = None
+    rival_expected_sot: Optional[float] = None
+    if cat_id == "25" and resolved_side in ("home", "away"):
+        gk_side = resolved_side
+        rival_team = away if resolved_side == "home" else home
+        rival_effective_shots = sim_bundle.get("effective_shots_away" if resolved_side == "home" else "effective_shots_home")
+        rival_field_tilt = round(float(getattr(rival_team, "field_tilt", 0.50) or 0.50), 4)
+        base_r_shots = float(rival_effective_shots if rival_effective_shots is not None else rival_team.expected_shots)
+        rival_expected_sot = round(base_r_shots * float(rival_team.sot_accuracy_rate), 3)
+
     offer_key = str(offer.get("selection_key") or "")
     return {
         "selection_key": offer_key,
@@ -3316,6 +3365,10 @@ def evaluate_offer_on_simulations(
         "target": offer.get("target", ""),
         "raw_team_expected_shots": raw_team_expected_shots,
         "effective_team_shots": effective_team_shots,
+        "gk_side": gk_side,
+        "rival_effective_shots": rival_effective_shots,
+        "rival_field_tilt": rival_field_tilt,
+        "rival_expected_sot": rival_expected_sot,
         "starter_confirmed": starter_confirmed,
         "player_role": player_role,
         "player_status": player_status,

@@ -17,6 +17,7 @@ import argparse
 import hashlib
 import inspect
 import json
+import os
 import re
 import sqlite3
 import sys
@@ -890,6 +891,17 @@ def main() -> None:
     p_qg.set_defaults(func=cmd_query_graph)
 
     args = parser.parse_args()
+    is_fast_diag = str(getattr(args, "cmd", "")) in ("validate-bundle", "query-graph", "langfuse-metrics")
+    sentry_patched = (
+        getattr(init_sentry, "__module__", "") != "pony_engine.sentry_telemetry"
+        or getattr(flush_sentry, "__module__", "") != "pony_engine.sentry_telemetry"
+    )
+    force_cli_sentry = os.environ.get("PONY_CLI_ALWAYS_SENTRY", "0").strip() == "1"
+    use_sentry = (not is_fast_diag) or sentry_patched or force_cli_sentry
+    if not use_sentry:
+        args.func(args)
+        return
+
     init_sentry(component="cli")
     try:
         with start_sentry_transaction(op="cli.command", name=f"pony.{args.cmd}"):

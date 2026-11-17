@@ -568,6 +568,7 @@ def evaluate_universal_eligibility(
     graph_map = graph_support_by_node if isinstance(graph_support_by_node, dict) else {}
     meta_info = graph_map.get("__meta__", {}) if isinstance(graph_map, dict) else {}
     has_shot_block_duel = bool(meta_info.get("has_shot_block_duel", False))
+    has_def_crisis = bool(meta_info.get("has_def_crisis", False))
     tactical_traps = set(meta_info.get("tactical_traps", [])) if isinstance(meta_info.get("tactical_traps"), list) else set()
     has_active_graph = any(k != "__meta__" for k in graph_map.keys())
 
@@ -718,8 +719,9 @@ def evaluate_universal_eligibility(
             tactical_support = raw_tactical_support
             graph_orphan = False
 
-        # Apply inst_06_blocked_shots_split, tactical traps, and player/poacher risk modulations
+        # Apply inst_06_blocked_shots_split, tactical traps, Cat 25 GK asymmetry, and player/poacher risk modulations
         direction = str(offer.get("direction", "OVER")).upper()
+        dir_l = direction.lower()
         starter_confirmed = bool(sim_res.get("starter_confirmed", offer.get("starter_confirmed", True)))
         poacher_isolation_risk = bool(sim_res.get("poacher_isolation_risk", offer.get("poacher_isolation_risk", False)))
         if has_shot_block_duel and direction == "OVER":
@@ -737,6 +739,40 @@ def evaluate_universal_eligibility(
                 tactical_support = max(0.05, tactical_support - 0.025)
             elif cat_id in {"07", "08", "11", "12", "13", "14", "15", "16"}:
                 tactical_support = min(0.98, tactical_support + 0.015)
+        if "HIGH_PRESS_BUILDUP_TRAP" in tactical_traps:
+            if (
+                cat_id in {"01", "02", "03", "11", "13", "14", "16", "18", "20", "21", "23"}
+                and (direction == "OVER" or dir_l in ("1", "1x", "home", "local"))
+            ) or (cat_id == "05" and direction == "OVER"):
+                tactical_support = min(0.98, tactical_support + 0.025)
+            elif cat_id in {"07", "08"} and direction == "OVER":
+                tactical_support = max(0.05, tactical_support - (0.045 if has_def_crisis else 0.025))
+        if "LOW_BLOCK_COUNTER_TRAP" in tactical_traps:
+            if (
+                (cat_id in {"02", "03"} and dir_l in ("1", "1x", "home", "local"))
+                or (cat_id in {"07", "08", "11", "14"} and direction == "OVER")
+                or (cat_id == "05" and direction == "UNDER")
+            ):
+                tactical_support = min(0.98, tactical_support + 0.025)
+            elif (cat_id == "05" and direction == "OVER") or (cat_id == "04" and dir_l in ("yes", "si", "sí")):
+                tactical_support = max(0.05, tactical_support - 0.045)
+
+        gk_low_rival_pressure_penalty = 0.0
+        if cat_id == "25" and direction == "OVER":
+            r_eff_sh = sim_res.get("rival_effective_shots")
+            r_tilt = sim_res.get("rival_field_tilt")
+            r_sot = sim_res.get("rival_expected_sot")
+            is_low_rival_pressure = (
+                (r_eff_sh is not None and float(r_eff_sh) < 10.5)
+                or (r_tilt is not None and float(r_tilt) <= 0.44)
+                or (r_sot is not None and float(r_sot) < 3.45)
+            )
+            if is_low_rival_pressure:
+                tactical_support = max(0.05, tactical_support - (0.075 if "HIGH_PRESS_BUILDUP_TRAP" in tactical_traps else 0.060))
+                tail_safety = max(0.05, tail_safety - 0.040)
+                gk_low_rival_pressure_penalty = 0.030
+            elif r_sot is not None and float(r_sot) >= 4.4:
+                tactical_support = min(0.98, tactical_support + 0.025)
 
         comp_stress = float(sim_res.get("computed_stress_survival", prob))
         if "stress_test_survival" in offer and offer["stress_test_survival"] is not None:
@@ -803,6 +839,7 @@ def evaluate_universal_eligibility(
             - orphan_penalty
             - player_risk_penalty
             - market_divergence_penalty
+            - gk_low_rival_pressure_penalty
         )
 
         seen_canonical_keys.add(dedup_sig)
@@ -817,6 +854,7 @@ def evaluate_universal_eligibility(
                 "poacher_isolation_risk": poacher_isolation_risk,
                 "market_line_divergence_warn": market_line_divergence_warn,
                 "market_divergence_penalty": market_divergence_penalty,
+                "gk_low_rival_pressure_penalty": gk_low_rival_pressure_penalty,
                 "frustration_penalty": round(frustration_penalty, 4),
                 "tactical_support_score": round(tactical_support, 4),
                 "graph_causal_support": round(graph_causal_support, 4),
@@ -1155,7 +1193,47 @@ def generate_comparisons_and_select_top3(
     gk_selected_count = 0
     collective_selected_count = 0
 
-    def _check_conflicts(cand: Dict[str, Any], current_selected: List[Dict[str, Any]]) -> Tuple[bool, Optional[str]]:
+    _PROJECTED_STARTER_STATUSES = {"PROJECTED_STARTER", "STARTER", "PROBABLE_STARTER", "LIKELY_STARTER"}
+    _COLLECTIVE_TARGETS = {"match", "total", "home", "away", "local", "visitante"}
+
+    def _is_gk_starter_gate_exempt(cand: Dict[str, Any]) -> bool:
+        if cand.get("starter_confirmed", True):
+            return True
+        if not bool(cand.get("dnp_rule_verified", False)):
+            return False
+        p_status = str(cand.get("player_status") or cand.get("profile_status") or "").strip().upper()
+        if p_status in ("BENCH", "OUT", "INJURED", "SUSPENDED", "DOUBTFUL", "NOT_IN_SQUAD"):
+            return False
+        if p_status in _PROJECTED_STARTER_STATUSES:
+            return True
+        tgt = str(cand.get("target") or "").strip().lower()
+        return tgt in _COLLECTIVE_TARGETS
+
+    qualifying_families: set[str] = set()
+    for c in pool_source:
+        if (
+            c.get("universal_robustness_score", 0.0) >= min_robustness_threshold
+            and c.get("frustration_penalty", 0.0) < 0.40
+            and not c.get("market_line_divergence_warn", False)
+            and (not c.get("graph_orphan", False) or non_orphan_eligible_count < 3)
+        ):
+            _is_rp = is_individual_player_market(c)
+            _is_gk_c = _is_gk_saves_market(c) and _is_rp
+            _gk_ex = _is_gk_c and _is_gk_starter_gate_exempt(c)
+            if _is_rp and max_player_props == 0:
+                continue
+            if _is_rp and not c.get("starter_confirmed", True) and not _gk_ex and len(robust_collective_candidates) >= 2:
+                continue
+            if _is_rp and c.get("poacher_isolation_risk", False) and len(robust_collective_candidates) >= 2:
+                continue
+            qualifying_families.add(str(c.get("canonical_family") or "other"))
+    enforce_distinct_families = len(qualifying_families) >= 3
+
+    def _check_conflicts(
+        cand: Dict[str, Any],
+        current_selected: List[Dict[str, Any]],
+        enforce_unique_family: bool = False,
+    ) -> Tuple[bool, Optional[str]]:
         cat_c = str(cand.get("category_id", "")).zfill(2)
         spec_c = CATALOG_BY_ID.get(cat_c)
         parent_c = spec_c.parent_category_id if spec_c and spec_c.parent_category_id else cat_c
@@ -1186,6 +1264,9 @@ def generate_comparisons_and_select_top3(
                 return True, f"{cand['selection_key']}: selección incompatible en Cat {cat_c} ({tgt_c}) con {already['selection_key']}"
             if same_subject and dir_c == dir_a:
                 return True, f"{cand['selection_key']}: línea anidada redundante con {already['selection_key']}"
+
+            if enforce_unique_family and fam_c and fam_a == fam_c:
+                return True, f"{cand['selection_key']}: balance de portafolio Top 3 — diversidad de familia canónica '{fam_c}' ya representada por {already['selection_key']}"
 
             # P-01: Prohibit two props on the same player representing coupled attacking volume (shots_player + sot_player)
             if same_player and {fam_a, fam_c} == {"shots_player", "sot_player"}:
@@ -1254,22 +1335,6 @@ def generate_comparisons_and_select_top3(
 
         return False, None
 
-    _PROJECTED_STARTER_STATUSES = {"PROJECTED_STARTER", "STARTER", "PROBABLE_STARTER", "LIKELY_STARTER"}
-    _COLLECTIVE_TARGETS = {"match", "total", "home", "away", "local", "visitante"}
-
-    def _is_gk_starter_gate_exempt(cand: Dict[str, Any]) -> bool:
-        if cand.get("starter_confirmed", True):
-            return True
-        if not bool(cand.get("dnp_rule_verified", False)):
-            return False
-        p_status = str(cand.get("player_status") or cand.get("profile_status") or "").strip().upper()
-        if p_status in ("BENCH", "OUT", "INJURED", "SUSPENDED", "DOUBTFUL", "NOT_IN_SQUAD"):
-            return False
-        if p_status in _PROJECTED_STARTER_STATUSES:
-            return True
-        tgt = str(cand.get("target") or "").strip().lower()
-        return tgt in _COLLECTIVE_TARGETS
-
     for cand in potential_top3:
         if len(selected) == 3:
             break
@@ -1314,7 +1379,7 @@ def generate_comparisons_and_select_top3(
             )
             continue
 
-        is_conflicting, conflict_reason = _check_conflicts(cand, selected)
+        is_conflicting, conflict_reason = _check_conflicts(cand, selected, enforce_unique_family=enforce_distinct_families)
         if is_conflicting:
             if conflict_reason:
                 rejected_frontier_reasons.append(conflict_reason)
@@ -1383,7 +1448,57 @@ def generate_comparisons_and_select_top3(
             if is_outfield_p and total_ind_selected >= effective_max_player:
                 continue
 
-            is_conflicting, conflict_reason = _check_conflicts(cand, selected)
+            is_conflicting, conflict_reason = _check_conflicts(cand, selected, enforce_unique_family=enforce_distinct_families)
+            if is_conflicting:
+                if conflict_reason:
+                    rejected_frontier_reasons.append(conflict_reason)
+                continue
+
+            selected.append(cand)
+            if is_gk:
+                gk_selected_count += 1
+            elif is_outfield_p:
+                player_selected_count += 1
+            else:
+                collective_selected_count += 1
+
+    # Fallback pass if strict 3-family uniqueness still left <3 picks due to cross-family collinearity
+    if len(selected) < 3 and enforce_distinct_families:
+        for cand in list(potential_top3) + [c for c in pool_source if c["selection_key"] not in selected_pool_keys]:
+            if len(selected) == 3:
+                break
+            if any(cand["selection_key"] == s["selection_key"] for s in selected):
+                continue
+            if cand.get("is_not_offered_benchmark") or (exclude_synthetic_benchmarks and cand.get("is_synthetic_benchmark")):
+                continue
+            if cand.get("graph_orphan", False) and non_orphan_eligible_count >= 3:
+                continue
+            if cand["universal_robustness_score"] < min_robustness_threshold:
+                continue
+            if cand["frustration_penalty"] >= 0.40:
+                continue
+            if cand.get("market_line_divergence_warn", False) and non_divergent_eligible_count >= 3:
+                continue
+
+            is_raw_p = is_individual_player_market(cand)
+            is_gk = _is_gk_saves_market(cand) and is_raw_p
+            is_outfield_p = is_raw_p and not is_gk
+            gk_exempt = is_gk and _is_gk_starter_gate_exempt(cand)
+            if is_raw_p and max_player_props == 0:
+                continue
+            if is_raw_p and ((not cand.get("starter_confirmed", True) and not gk_exempt) or cand.get("poacher_isolation_risk", False)) and len(robust_collective_candidates) >= 2:
+                continue
+            total_ind_selected = player_selected_count + gk_selected_count
+            if is_gk and (
+                gk_selected_count >= 1
+                or total_ind_selected >= effective_max_player
+                or not (cand.get("is_pareto_optimal") or cand.get("is_family_pareto_optimal"))
+            ):
+                continue
+            if is_outfield_p and total_ind_selected >= effective_max_player:
+                continue
+
+            is_conflicting, conflict_reason = _check_conflicts(cand, selected, enforce_unique_family=False)
             if is_conflicting:
                 if conflict_reason:
                     rejected_frontier_reasons.append(conflict_reason)

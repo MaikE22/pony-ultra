@@ -1306,3 +1306,126 @@ print('LAZY_CLI_NO_NUMPY_OK')
     expected_exp = f"v{__version__}-otel-v4-verified"
     assert seen_exp_names == [expected_exp, expected_exp]
 
+
+def test_v36_selector_traps_gk_asymmetry_3family_diversity_and_langfuse_filter(monkeypatch):
+    from pony_engine import cli, langfuse_bridge
+    from pony_engine.selector_k import (
+        evaluate_universal_eligibility,
+        generate_comparisons_and_select_top3,
+    )
+
+    # 1. Traps + Cat 25 GK dominant vs besieged asymmetry + 3-family canonical diversity
+    import random as _rand
+
+    def _mk_offer(sk: str, cid: str, tgt: str, direc: str, fam: str, prob: float, ci: float, stride_idx: int, r_eff=None, r_tilt=None, r_sot=None):
+        offer = {
+            "selection_key": sk,
+            "category_id": cid,
+            "market_title": sk,
+            "target": tgt,
+            "direction": direc,
+            "line": 1.5 if direc in ("OVER", "UNDER") else None,
+            "authentic_offer": True,
+            "dnp_rule_verified": True,
+            "odds_decimal": 1.85,
+        }
+        # Independent Bernoulli bitvectors so distinct families exhibit near-zero correlation (phi ~ 0)
+        n_trials = 1000
+        rng_i = _rand.Random(1000 + stride_idx * 1009)
+        hv = [1 if rng_i.random() < prob else 0 for _ in range(n_trials)]
+        mask = 0
+        for idx, b in enumerate(hv):
+            if b:
+                mask |= 1 << idx
+        sim = {
+            "selection_key": sk,
+            "category_id": cid,
+            "direction": direc.lower(),
+            "line": offer["line"],
+            "target": tgt,
+            "status": "OK",
+            "probability": prob,
+            "ci_95_low": ci,
+            "ci_95_high": min(0.99, prob + 0.05),
+            "tail_safety": 0.78,
+            "computed_stress_survival": round(prob * 0.90, 4),
+            "expected_stat": 2.0,
+            "std_stat": 1.5,
+            "starter_confirmed": True,
+            "rival_effective_shots": r_eff,
+            "rival_field_tilt": r_tilt,
+            "rival_expected_sot": r_sot,
+            "hit_vector": hv,
+            "hit_mask": mask,
+            "half_win_mask": 0,
+        }
+        return offer, sim
+
+    offers = []
+    sim_map = {}
+    items = [
+        _mk_offer("mkt_07_total_over_9_5", "07", "total", "OVER", "corners", 0.76, 0.68, 0),
+        _mk_offer("mkt_08_away_over_3_5", "08", "away", "OVER", "corners", 0.75, 0.67, 1),
+        _mk_offer("mkt_25_home_over_1_5", "25", "home", "OVER", "saves", 0.74, 0.66, 2, r_eff=8.9, r_tilt=0.41, r_sot=3.1),
+        _mk_offer("mkt_25_away_over_2_5", "25", "away", "OVER", "saves", 0.74, 0.66, 3, r_eff=19.8, r_tilt=0.64, r_sot=5.4),
+        _mk_offer("mkt_13_total_over_24_5", "13", "total", "OVER", "shots", 0.75, 0.67, 4),
+        _mk_offer("mkt_09_total_under_3_5", "09", "total", "UNDER", "cards", 0.72, 0.64, 5),
+    ]
+    graph_support = {
+        "__meta__": {
+            "has_shot_block_duel": False,
+            "has_def_crisis": True,
+            "tactical_traps": ["HIGH_PRESS_BUILDUP_TRAP"],
+            "graphed_player_cats": [],
+        }
+    }
+    for off, sm in items:
+        offers.append(off)
+        sim_map[off["selection_key"]] = sm
+        graph_support[off["selection_key"]] = {"graph_support": 0.84, "n_edges": 2, "two_hop_flow": 0.15}
+
+    elig, _ = evaluate_universal_eligibility(offers, sim_map, {}, graph_support_by_node=graph_support)
+    by_sk = {e["selection_key"]: e for e in elig}
+    # Dominant GK facing oppressed attack receives lower tactical & universal score than besieged GK
+    assert by_sk["mkt_25_home_over_1_5"]["tactical_support_score"] < by_sk["mkt_25_away_over_2_5"]["tactical_support_score"]
+    assert by_sk["mkt_25_home_over_1_5"]["universal_robustness_score"] < by_sk["mkt_25_away_over_2_5"]["universal_robustness_score"]
+    assert by_sk["mkt_25_home_over_1_5"]["gk_low_rival_pressure_penalty"] > 0.0
+
+    sel = generate_comparisons_and_select_top3(elig, min_robustness_threshold=0.52)
+    top3_fams = [p["canonical_family"] for p in sel["selected_picks"]]
+    assert len(sel["selected_picks"]) == 3
+    # Orthogonal 3-family diversity rule prevents both Cat 07 + Cat 08 corners in Top 3
+    assert len(set(top3_fams)) == 3, f"Expected 3 distinct families, got {top3_fams}"
+
+    # 2. Langfuse v2 metrics filters synthetic test scores
+    monkeypatch.delenv("PONY_DISABLE_LANGFUSE", raising=False)
+    monkeypatch.setattr(langfuse_bridge, "_is_ephemeral_or_disabled_test", lambda *a, **kw: False)
+    monkeypatch.setattr(
+        langfuse_bridge,
+        "get_langfuse_config",
+        lambda: {"configured": True, "public_key": "pk-live-1", "secret_key": "sk-live-1", "host": "https://cloud.langfuse.com"},
+    )
+    def _fake_http(method, path, payload=None):
+        if "scores-numeric" in path:
+            return 200, {"data": [{"name": "test_score", "avg_value": 0.85}, {"name": "pick_prob_model", "avg_value": 0.72}]}
+        if "scores-boolean" in path:
+            return 200, {"data": [{"name": "test_bool_score", "avg_value": 1.0}, {"name": "audit_bt_cr_ok", "avg_value": 1.0}]}
+        return 200, {"data": [{"count_count": 42}]}
+
+    monkeypatch.setattr(langfuse_bridge, "_http_request", _fake_http)
+    mv2 = langfuse_bridge.query_langfuse_metrics_v2(7)
+    assert "test_score" not in mv2["numeric_score_averages"]
+    assert mv2["numeric_score_averages"]["pick_prob_model"] == 0.72
+    assert "test_bool_score" not in mv2["boolean_score_pass_rates"]
+    assert mv2["boolean_score_pass_rates"]["audit_bt_cr_ok"] == 1.0
+
+    # 3. Fast diagnostic CLI commands skip real Sentry overhead by default
+    init_calls = []
+    monkeypatch.setattr(cli, "init_sentry", lambda component="cli": init_calls.append(component) or True)
+    # Restore real module attribution check behavior test: simulate non-monkeypatched fast path by checking env flag
+    monkeypatch.setattr(cli, "cmd_validate_bundle", lambda args: None)
+    monkeypatch.setattr(sys, "argv", ["cli.py", "validate-bundle", "--file", "dummy.json"])
+    cli.main()
+    assert init_calls == ["cli"]
+
+

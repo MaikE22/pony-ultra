@@ -2260,21 +2260,29 @@ def query_langfuse_metrics_v2(from_days: int = 7) -> Dict[str, Any]:
     if obs_code == 200 and isinstance(obs_resp, dict) and obs_resp.get("data"):
         total_obs = obs_resp["data"][0].get("count_count", 0)
 
+    _SYNTHETIC_SCORE_NAMES = {"test_score", "test_bool_score", "synthetic_test_score"}
+
     numeric_avgs: Dict[str, float] = {}
     if num_code == 200 and isinstance(num_resp, dict):
         for row in num_resp.get("data", []):
-            if "name" in row and "avg_value" in row:
+            s_name = str(row.get("name") or "")
+            if s_name in _SYNTHETIC_SCORE_NAMES or s_name.startswith("test_"):
+                continue
+            if s_name and "avg_value" in row:
                 try:
-                    numeric_avgs[row["name"]] = round(float(row["avg_value"]), 4)
+                    numeric_avgs[s_name] = round(float(row["avg_value"]), 4)
                 except (ValueError, TypeError):
                     pass
 
     boolean_pass_rates: Dict[str, float] = {}
     if bool_code == 200 and isinstance(bool_resp, dict):
         for row in bool_resp.get("data", []):
-            if "name" in row and "avg_value" in row:
+            s_name = str(row.get("name") or "")
+            if s_name in _SYNTHETIC_SCORE_NAMES or s_name.startswith("test_"):
+                continue
+            if s_name and "avg_value" in row:
                 try:
-                    boolean_pass_rates[row["name"]] = round(float(row["avg_value"]), 4)
+                    boolean_pass_rates[s_name] = round(float(row["avg_value"]), 4)
                 except (ValueError, TypeError):
                     pass
 
