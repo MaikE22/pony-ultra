@@ -12,13 +12,8 @@ Integrates:
 """
 import json
 import os
-import re
-import shutil
-import sqlite3
 import sys
 import threading
-import unicodedata
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
@@ -26,12 +21,35 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
-try:
-    from pony_engine import __version__
-except Exception:
-    __version__ = "3.6.0"
+__version__ = "3.6.0"
 
 DB_PATH = BASE_DIR / "memory" / "pony_hypergraph.sqlite"
+
+_TRANSLIT_MAP = str.maketrans(
+    {
+        "Ø": "O",
+        "ø": "o",
+        "Ł": "L",
+        "ł": "l",
+        "Æ": "AE",
+        "æ": "ae",
+        "Œ": "OE",
+        "œ": "oe",
+        "ß": "ss",
+        "Đ": "D",
+        "đ": "d",
+        "Þ": "TH",
+        "þ": "th",
+        "İ": "I",
+        "ı": "i",
+        "Ş": "S",
+        "ş": "s",
+        "Ğ": "G",
+        "ğ": "g",
+    }
+)
+
+_FORBIDDEN_MARKET_KEYWORDS = ("1t", "2t", "ht/ft", "1st_half", "2nd_half", "mitad", "descanso")
 
 
 def _get_db_path() -> Path:
@@ -40,18 +58,15 @@ def _get_db_path() -> Path:
 
 
 def _normalize_player_slug(name: str) -> str:
-    """Normalize player name via transliteration + NFKD decomposition (handles Nordic/Polish/German chars)."""
+    """Normalize player name via transliteration + NFKD decomposition (stdlib-only, handles Nordic/Polish/German chars)."""
     if not name:
         return ""
-    try:
-        from pony_engine.team_aliases import fold_identifier
+    import re
+    import unicodedata
 
-        return fold_identifier(name)
-    except Exception:
-        d = unicodedata.normalize("NFKD", str(name))
-        s = "".join(c for c in d if not unicodedata.combining(c))
-        c = re.sub(r"[^\w\s]", " ", s).lower()
-        return " ".join(c.split())
+    raw = str(name).strip().translate(_TRANSLIT_MAP).lower()
+    norm = unicodedata.normalize("NFKD", raw).encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"[^a-z0-9]+", " ", norm).strip()
 
 
 def _resolve_player_target(
@@ -145,6 +160,10 @@ def read_stdin_json(timeout_sec: float = 0.5) -> dict:
 
 
 def get_instincts_summary() -> str:
+    import shutil
+    import sqlite3
+    from datetime import datetime, timezone
+
     now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     local_bin = Path.home() / ".local" / "bin"
     rtk_ok = bool(shutil.which("rtk")) or (local_bin / "rtk.exe").exists() or (local_bin / "rtk").exists()
@@ -163,8 +182,8 @@ def get_instincts_summary() -> str:
         )
     conn = None
     try:
-        from pony_engine.hypergraph_db import open_connection
-        conn = open_connection(str(db_target))
+        db_uri = f"{db_target.resolve().as_uri()}?mode=ro"
+        conn = sqlite3.connect(db_uri, uri=True, timeout=5.0)
         cur = conn.cursor()
         cur.execute("SELECT COUNT(*) FROM runs")
         runs_count = cur.fetchone()[0]
@@ -299,6 +318,14 @@ def _validate_player_profiles_list(
                 if isinstance(p_v, dict):
                     orig_entries.append((str(p_v.get("player") or p_k), p_v))
 
+        confirmed_starters_count = sum(
+            1 for _, orig_d in orig_entries if orig_d.get("starter_confirmed") is True
+        )
+        if confirmed_starters_count > 11:
+            errors.append(
+                f"{side_key}.player_profiles declara {confirmed_starters_count} titulares confirmados (starter_confirmed=True), excediendo el máximo reglamentario de 11."
+            )
+
         rec_list = reconciled_by_side.get(side_key)
         for idx, (p_name, orig_dict) in enumerate(orig_entries):
             p_dict = dict(orig_dict)
@@ -352,6 +379,71 @@ def _validate_player_profiles_list(
     return errors, warnings
 
 
+def _collect_bundle_hygiene_warnings(bundle: Dict[str, Any]) -> List[str]:
+    """Collects non-blocking provenance and epistemic escalation warnings (stdlib-only)."""
+    import re
+
+    warnings: List[str] = []
+    nodes = bundle.get("nodes") or []
+    edges = bundle.get("causal_edges") or []
+    offers = bundle.get("offers") or []
+    sources = bundle.get("sources") or []
+
+    node_epistemic: Dict[str, str] = {}
+    for n in nodes:
+        if isinstance(n, dict) and n.get("node_id"):
+            nid = str(n["node_id"]).strip()
+            ntag = str(n.get("epistemic_tag") or n.get("epistemic_status") or "EXTRACTED").strip().upper()
+            node_epistemic[nid] = ntag
+
+    escalated: List[str] = []
+    for edge in edges:
+        if not isinstance(edge, dict):
+            continue
+        etag = str(edge.get("epistemic_tag") or edge.get("epistemic_status") or "EXTRACTED").strip().upper()
+        src = str(edge.get("source") or edge.get("source_node_id") or "").strip()
+        if etag == "EXTRACTED" and src and node_epistemic.get(src) == "INFERRED":
+            tgt = str(edge.get("target") or edge.get("target_node_id") or "").strip()
+            escalated.append(f"{src}->{tgt}")
+    if escalated:
+        warnings.append(
+            f"{len(escalated)} causal_edge(s) with epistemic_tag='EXTRACTED' connect from INFERRED node(s): {escalated[:4]}"
+        )
+
+    source_providers_exact: Set[str] = set()
+    source_provider_tokens: Set[str] = set()
+    for src in sources:
+        if not isinstance(src, dict):
+            continue
+        prov = str(src.get("provider") or "").strip().lower()
+        if prov:
+            source_providers_exact.add(prov)
+            for tok in re.split(r"[_/,\s]+", prov):
+                if tok:
+                    source_provider_tokens.add(tok)
+
+    missing_providers: List[str] = []
+    seen_missing_prov: Set[str] = set()
+    for offer in offers:
+        if not isinstance(offer, dict):
+            continue
+        if str(offer.get("offer_status", "AVAILABLE")).strip().upper() == "NOT_OFFERED_VERIFIED":
+            continue
+        raw_prov = str(offer.get("provider") or "").strip()
+        if not raw_prov:
+            continue
+        prov_l = raw_prov.lower()
+        if prov_l not in source_providers_exact and prov_l not in source_provider_tokens:
+            if prov_l not in seen_missing_prov:
+                seen_missing_prov.add(prov_l)
+                missing_providers.append(raw_prov)
+    if missing_providers:
+        warnings.append(
+            f"Offer provider(s) absent from sources[]: {missing_providers[:8]}"
+        )
+    return warnings
+
+
 def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
     try:
         bundle = json.loads(raw_content)
@@ -375,7 +467,7 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
     if not isinstance(h_raw, (list, dict)) or not isinstance(a_raw, (list, dict)):
         return False, "home_params/away_params 'player_profiles' debe ser list o dict (recibido tipo inválido)."
 
-    prof_errors, _ = _validate_player_profiles_list(
+    prof_errors, prof_warnings = _validate_player_profiles_list(
         h_raw,
         a_raw,
         nodes=bundle.get("nodes"),
@@ -386,6 +478,7 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
     )
     if prof_errors:
         return False, prof_errors[0]
+    hygiene_warnings = list(prof_warnings) + _collect_bundle_hygiene_warnings(bundle)
     h_profiles = (
         {str(p.get("player") or p.get("player_name") or p.get("name") or "").strip() for p in h_raw if isinstance(p, dict)}
         if isinstance(h_raw, list)
@@ -495,6 +588,8 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
                             f"Invariante de monotonicidad violada (Cat {p_cat} UNDER '{tgt}'): "
                             f"'{k1}' (line={l1}, odds={o1}) vs '{k2}' (line={l2}, odds={o2}).",
                         )
+    if hygiene_warnings:
+        return True, "OK | WARN: " + "; ".join(hygiene_warnings)
     return True, "OK"
 
 
@@ -549,9 +644,8 @@ def handle_pre_tool() -> None:
                 target_str = str(args.get("Target", ""))
                 replacement_raw = str(args.get("Replacement", ""))
                 replacement = replacement_raw.lower()
-                from pony_engine.catalog_40 import FORBIDDEN_MARKET_KEYWORDS
 
-                for kw in FORBIDDEN_MARKET_KEYWORDS:
+                for kw in _FORBIDDEN_MARKET_KEYWORDS:
                     if f'"{kw}"' in replacement or f"_{kw}_" in replacement:
                         print(
                             json.dumps(
@@ -586,6 +680,9 @@ def handle_pre_tool() -> None:
         print(json.dumps({"decision": "allow"}))
     except Exception as exc:
         try:
+            if "site" not in sys.modules:
+                import site
+                site.main()
             from pony_engine.sentry_telemetry import capture_sentry_exception, flush_sentry
 
             capture_sentry_exception(

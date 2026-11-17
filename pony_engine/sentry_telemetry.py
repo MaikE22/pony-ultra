@@ -21,6 +21,69 @@ ENV_PATH = BASE_DIR / ".env"
 
 _INITIALIZED = False
 _ATEXIT_REGISTERED = False
+_NEEDS_FLUSH = False
+
+
+def _has_active_sdk_client() -> bool:
+    """Returns True only if sentry_sdk is already imported and has an active recording client."""
+    sdk = sys.modules.get("sentry_sdk")
+    if sdk is None:
+        return False
+    try:
+        get_client = getattr(sdk, "get_client", None)
+        if callable(get_client):
+            client = get_client()
+            is_active_fn = getattr(client, "is_active", None)
+            if callable(is_active_fn) and is_active_fn() is True:
+                return True
+        is_init_fn = getattr(sdk, "is_initialized", None)
+        if callable(is_init_fn) and is_init_fn() is True:
+            return True
+    except Exception:
+        return False
+    return False
+
+
+def _transport_has_pending(sdk: Any) -> bool:
+    """Checks whether the active Sentry transport worker has unfinished queued events."""
+    if sdk is None:
+        return False
+    try:
+        get_client = getattr(sdk, "get_client", None)
+        if not callable(get_client):
+            return False
+        client = get_client()
+        if client is None:
+            return False
+        transport = getattr(client, "transport", None)
+        worker = getattr(transport, "_worker", None)
+        q = getattr(worker, "_queue", None)
+        if q is not None:
+            unfinished = getattr(q, "unfinished_tasks", None)
+            if isinstance(unfinished, int):
+                return unfinished > 0
+    except Exception:
+        return False
+    return False
+
+
+def _is_initialized() -> bool:
+    """Returns True if initialized, recovering _INITIALIZED across importlib.reload() when SDK is active."""
+    global _INITIALIZED, _ATEXIT_REGISTERED
+    if _INITIALIZED:
+        return True
+    if not _is_sentry_disabled() and _has_active_sdk_client():
+        _INITIALIZED = True
+        sdk = sys.modules.get("sentry_sdk")
+        if sdk is not None and getattr(sdk, "_pony_atexit_registered", False):
+            _ATEXIT_REGISTERED = True
+        return True
+    return False
+
+
+def _atexit_flush_sentry() -> None:
+    if _NEEDS_FLUSH:
+        flush_sentry(timeout=0.5)
 
 
 def _load_dotenv_if_needed() -> None:
@@ -71,6 +134,23 @@ def init_sentry(component: str = "engine", force: bool = False) -> bool:
         return True
     if _is_sentry_disabled(force=force):
         return False
+    if _has_active_sdk_client():
+        sdk = sys.modules["sentry_sdk"]
+        try:
+            sdk.set_tag("pony.component", component)
+        except Exception:
+            pass
+        _INITIALIZED = True
+        if getattr(sdk, "_pony_atexit_registered", False):
+            _ATEXIT_REGISTERED = True
+        elif not _ATEXIT_REGISTERED:
+            atexit.register(_atexit_flush_sentry)
+            _ATEXIT_REGISTERED = True
+            try:
+                setattr(sdk, "_pony_atexit_registered", True)
+            except Exception:
+                pass
+        return True
 
     _load_dotenv_if_needed()
     dsn = os.environ.get("SENTRY_DSN", "").strip()
@@ -100,9 +180,13 @@ def init_sentry(component: str = "engine", force: bool = False) -> bool:
         )
         sentry_sdk.set_tag("pony.component", component)
         _INITIALIZED = True
-        if not _ATEXIT_REGISTERED:
-            atexit.register(flush_sentry)
+        if not _ATEXIT_REGISTERED and not getattr(sentry_sdk, "_pony_atexit_registered", False):
+            atexit.register(_atexit_flush_sentry)
             _ATEXIT_REGISTERED = True
+            try:
+                setattr(sentry_sdk, "_pony_atexit_registered", True)
+            except Exception:
+                pass
         return True
     except Exception:
         return False
@@ -110,11 +194,13 @@ def init_sentry(component: str = "engine", force: bool = False) -> bool:
 
 def start_sentry_transaction(op: str, name: str) -> Any:
     """Starts a Sentry transaction if initialized; otherwise returns a zero-cost nullcontext."""
-    if not _INITIALIZED:
+    global _NEEDS_FLUSH
+    if not _is_initialized():
         return nullcontext()
     try:
         import sentry_sdk
 
+        _NEEDS_FLUSH = True
         return sentry_sdk.start_transaction(op=op, name=name)
     except Exception:
         return nullcontext()
@@ -122,11 +208,13 @@ def start_sentry_transaction(op: str, name: str) -> Any:
 
 def start_sentry_span(op: str, description: str = "", name: Optional[str] = None) -> Any:
     """Starts a child Sentry span if initialized; otherwise returns a zero-cost nullcontext."""
-    if not _INITIALIZED:
+    global _NEEDS_FLUSH
+    if not _is_initialized():
         return nullcontext()
     try:
         import sentry_sdk
 
+        _NEEDS_FLUSH = True
         desc = description or name or op
         return sentry_sdk.start_span(op=op, description=desc, name=name or desc)
     except Exception:
@@ -142,13 +230,15 @@ def start_sentry_agent_span(
     description: str = "",
 ) -> Iterator[Any]:
     """Starts a Sentry AI Agent (`gen_ai.invoke_agent`) span with conversation grouping."""
-    if not _INITIALIZED:
+    global _NEEDS_FLUSH
+    if not _is_initialized():
         yield None
         return
     span_cm: Any = nullcontext()
     try:
         import sentry_sdk
 
+        _NEEDS_FLUSH = True
         desc = description or f"invoke_agent {agent_name}"
         span_cm = sentry_sdk.start_span(
             op="gen_ai.invoke_agent",
@@ -184,13 +274,15 @@ def start_sentry_tool_span(
     description: str = "",
 ) -> Iterator[Any]:
     """Starts a Sentry AI Tool (`gen_ai.execute_tool`) span for AI Agents dashboard visibility."""
-    if not _INITIALIZED:
+    global _NEEDS_FLUSH
+    if not _is_initialized():
         yield None
         return
     span_cm: Any = nullcontext()
     try:
         import sentry_sdk
 
+        _NEEDS_FLUSH = True
         desc = description or f"execute_tool {tool_name}"
         span_cm = sentry_sdk.start_span(
             op="gen_ai.execute_tool",
@@ -224,11 +316,13 @@ def add_sentry_breadcrumb(
     data: Optional[Dict[str, Any]] = None,
 ) -> None:
     """Attaches a structured breadcrumb to the active Sentry scope when initialized."""
-    if not _INITIALIZED:
+    global _NEEDS_FLUSH
+    if not _is_initialized():
         return
     try:
         import sentry_sdk
 
+        _NEEDS_FLUSH = True
         sentry_sdk.add_breadcrumb(
             category=str(category),
             message=str(message),
@@ -241,7 +335,8 @@ def add_sentry_breadcrumb(
 
 def log_sentry(level: str, message: str, **attrs: Any) -> None:
     """Emits a structured Sentry log (v2.75+) when initialized; never throws."""
-    if not _INITIALIZED:
+    global _NEEDS_FLUSH
+    if not _is_initialized():
         return
     try:
         import sentry_sdk
@@ -256,6 +351,7 @@ def log_sentry(level: str, message: str, **attrs: Any) -> None:
         if log_fn is None:
             return
         safe_msg = str(message).replace("{", "{{").replace("}", "}}")
+        _NEEDS_FLUSH = True
         log_fn(safe_msg, **attrs)
     except Exception:
         pass
@@ -269,7 +365,8 @@ def record_sentry_metric(
     attributes: Optional[Dict[str, Any]] = None,
 ) -> None:
     """Records a Sentry metric (`count`, `distribution`, `gauge`) when initialized."""
-    if not _INITIALIZED:
+    global _NEEDS_FLUSH
+    if not _is_initialized():
         return
     try:
         import sentry_sdk
@@ -283,6 +380,7 @@ def record_sentry_metric(
         metric_fn = getattr(sentry_metrics, m_kind, None)
         if metric_fn is None:
             return
+        _NEEDS_FLUSH = True
         metric_fn(
             str(name),
             float(value),
@@ -303,13 +401,15 @@ def capture_sentry_message(
     force: bool = False,
 ) -> Optional[str]:
     """Captures a non-exception diagnostic message in Sentry with isolated tags/context."""
-    if lazy_init and not _INITIALIZED:
+    global _NEEDS_FLUSH
+    if lazy_init and not _is_initialized():
         init_sentry(component=component, force=force)
-    if not _INITIALIZED:
+    if not _is_initialized():
         return None
     try:
         import sentry_sdk
 
+        _NEEDS_FLUSH = True
         with sentry_sdk.new_scope() as scope:
             scope.set_tag("pony.component", component)
             for tk, tv in (tags or {}).items():
@@ -330,13 +430,15 @@ def capture_sentry_exception(
     force: bool = False,
 ) -> Optional[str]:
     """Captures an exception in Sentry with isolated component tags/extras."""
-    if lazy_init and not _INITIALIZED:
+    global _NEEDS_FLUSH
+    if lazy_init and not _is_initialized():
         init_sentry(component=component, force=force)
-    if not _INITIALIZED:
+    if not _is_initialized():
         return None
     try:
         import sentry_sdk
 
+        _NEEDS_FLUSH = True
         with sentry_sdk.new_scope() as scope:
             scope.set_tag("pony.component", component)
             for tk, tv in (tags or {}).items():
@@ -348,13 +450,21 @@ def capture_sentry_exception(
         return None
 
 
-def flush_sentry(timeout: float = 2.0) -> None:
-    """Flushes buffered Sentry events cleanly before CLI/hook exit."""
-    if not _INITIALIZED:
+def flush_sentry(timeout: float = 0.5, force: bool = False) -> None:
+    """Flushes buffered Sentry events cleanly once before CLI/hook exit without redundant sleeps."""
+    global _NEEDS_FLUSH
+    if not _is_initialized():
         return
     try:
         import sentry_sdk
 
+        if not force and not _NEEDS_FLUSH and not _transport_has_pending(sentry_sdk):
+            return
         sentry_sdk.flush(timeout=timeout)
     except Exception:
         pass
+    finally:
+        _NEEDS_FLUSH = False
+
+
+_is_initialized()

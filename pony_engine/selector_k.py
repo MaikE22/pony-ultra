@@ -1104,7 +1104,9 @@ def generate_comparisons_and_select_top3(
 
             same_subject = (same_player and parent_c == parent_a) if (is_p_c or is_p_a) else (parent_c == parent_a and tgt_c == tgt_a)
             if same_subject and dir_c != dir_a:
-                return True, f"{cand['selection_key']}: par opuesto Más/Menos sobre el mismo conteo que {already['selection_key']}"
+                if {dir_c, dir_a} <= {"over", "under"} or {dir_c, dir_a} <= {"yes", "no", "si", "sí"}:
+                    return True, f"{cand['selection_key']}: par opuesto Más/Menos sobre el mismo conteo que {already['selection_key']}"
+                return True, f"{cand['selection_key']}: selección incompatible en Cat {cat_c} ({tgt_c}) con {already['selection_key']}"
             if same_subject and dir_c == dir_a:
                 return True, f"{cand['selection_key']}: línea anidada redundante con {already['selection_key']}"
 
@@ -1175,6 +1177,22 @@ def generate_comparisons_and_select_top3(
 
         return False, None
 
+    _PROJECTED_STARTER_STATUSES = {"PROJECTED_STARTER", "STARTER", "PROBABLE_STARTER", "LIKELY_STARTER"}
+    _COLLECTIVE_TARGETS = {"match", "total", "home", "away", "local", "visitante"}
+
+    def _is_gk_starter_gate_exempt(cand: Dict[str, Any]) -> bool:
+        if cand.get("starter_confirmed", True):
+            return True
+        if not bool(cand.get("dnp_rule_verified", False)):
+            return False
+        p_status = str(cand.get("player_status") or cand.get("profile_status") or "").strip().upper()
+        if p_status in ("BENCH", "OUT", "INJURED", "SUSPENDED", "DOUBTFUL", "NOT_IN_SQUAD"):
+            return False
+        if p_status in _PROJECTED_STARTER_STATUSES:
+            return True
+        tgt = str(cand.get("target") or "").strip().lower()
+        return tgt in _COLLECTIVE_TARGETS
+
     for cand in potential_top3:
         if len(selected) == 3:
             break
@@ -1202,12 +1220,13 @@ def generate_comparisons_and_select_top3(
         is_raw_p = is_individual_player_market(cand)
         is_gk = _is_gk_saves_market(cand) and is_raw_p
         is_outfield_p = is_raw_p and not is_gk
+        gk_exempt = is_gk and _is_gk_starter_gate_exempt(cand)
         if is_raw_p and max_player_props == 0:
             rejected_frontier_reasons.append(
                 f"{cand['selection_key']}: vetado por max_player_props=0"
             )
             continue
-        if is_raw_p and not cand.get("starter_confirmed", True) and len(robust_collective_candidates) >= 2:
+        if is_raw_p and not cand.get("starter_confirmed", True) and not gk_exempt and len(robust_collective_candidates) >= 2:
             rejected_frontier_reasons.append(
                 f"{cand['selection_key']}: vetado del Top 3 por titularidad no confirmada (starter_confirmed=False)"
             )
@@ -1256,7 +1275,7 @@ def generate_comparisons_and_select_top3(
                 break
             if any(cand["selection_key"] == s["selection_key"] for s in selected):
                 continue
-            if cand in potential_top3:
+            if cand["selection_key"] in selected_pool_keys:
                 continue
             if cand.get("is_not_offered_benchmark") or (exclude_synthetic_benchmarks and cand.get("is_synthetic_benchmark")):
                 continue
@@ -1272,9 +1291,10 @@ def generate_comparisons_and_select_top3(
             is_raw_p = is_individual_player_market(cand)
             is_gk = _is_gk_saves_market(cand) and is_raw_p
             is_outfield_p = is_raw_p and not is_gk
+            gk_exempt = is_gk and _is_gk_starter_gate_exempt(cand)
             if is_raw_p and max_player_props == 0:
                 continue
-            if is_raw_p and (not cand.get("starter_confirmed", True) or cand.get("poacher_isolation_risk", False)) and len(robust_collective_candidates) >= 2:
+            if is_raw_p and ((not cand.get("starter_confirmed", True) and not gk_exempt) or cand.get("poacher_isolation_risk", False)) and len(robust_collective_candidates) >= 2:
                 continue
             total_ind_selected = player_selected_count + gk_selected_count
             if is_gk and (
@@ -1323,9 +1343,10 @@ def generate_comparisons_and_select_top3(
             is_raw_p = is_individual_player_market(cand)
             is_gk = _is_gk_saves_market(cand) and is_raw_p
             is_outfield_p = is_raw_p and not is_gk
+            gk_exempt = is_gk and _is_gk_starter_gate_exempt(cand)
             if is_raw_p and max_player_props == 0:
                 continue
-            if is_raw_p and (not cand.get("starter_confirmed", True) or cand.get("poacher_isolation_risk", False)) and len(robust_collective_candidates) >= 2:
+            if is_raw_p and ((not cand.get("starter_confirmed", True) and not gk_exempt) or cand.get("poacher_isolation_risk", False)) and len(robust_collective_candidates) >= 2:
                 continue
             if is_gk and (gk_selected_count >= 1 or not (cand.get("is_pareto_optimal") or cand.get("is_family_pareto_optimal"))):
                 continue
@@ -1379,6 +1400,10 @@ def generate_comparisons_and_select_top3(
                 )
 
     portfolio_metrics = _compute_top3_portfolio_stats(selected)
+
+    rank_by_key = {s["selection_key"]: idx for idx, s in enumerate(selected, start=1)}
+    for c in eligible_candidates:
+        c["pick_rank"] = rank_by_key.get(c["selection_key"])
 
     clean_selected = []
     for idx, s in enumerate(selected, start=1):

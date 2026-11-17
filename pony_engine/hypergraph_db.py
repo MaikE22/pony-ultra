@@ -163,10 +163,32 @@ def _detect_tactical_traps(
         raw_nid = str(n["node_id"] if isinstance(n, (dict, sqlite3.Row)) else "")
         if raw_nid in inhibited_ids:
             continue
+        raw_lbl = str(n["label"] if isinstance(n, (dict, sqlite3.Row)) else "")
         nid_u = _slugify_ascii(raw_nid).upper()
-        lbl_u = _slugify_ascii(str(n["label"] if isinstance(n, (dict, sqlite3.Row)) else "")).upper()
+        lbl_u = _slugify_ascii(raw_lbl).upper()
         combined = f"{nid_u} {lbl_u}"
-        if any(k in combined for k in ("POSSESSION", "POSESION", "STERILE", "ESTERIL", "BUILDUP", "CONTROL_DE_POSESION")) and not any(neg in combined for neg in ("NO_POSSESSION", "SIN_POSESION")):
+        raw_lbl_ascii = unicodedata.normalize("NFKD", raw_lbl).encode("ascii", "ignore").decode("ascii").upper()
+        raw_comb = f"{raw_nid.upper()} {raw_lbl_ascii}"
+        is_low_possession_desc = (
+            any(
+                neg in combined
+                for neg in (
+                    "NO_POSSESSION",
+                    "SIN_POSESION",
+                    "BAJA_POSESION",
+                    "LOW_POSSESSION",
+                    "WITHOUT_POSSESSION",
+                    "MENOS_DE_50_POSESION",
+                    "UNDER_50_POSSESSION",
+                )
+            )
+            or bool(re.search(r"<\s*(?:50|[1-4]?\d)\s*%", raw_comb))
+            or bool(re.search(r"\b(?:[1-4]?\d)\s*(?:-\s*[1-4]?\d)?\s*%\s*(?:DE\s+)?(?:POSESION|POSSESSION)\b", raw_comb))
+            or bool(re.search(r"\bPESE\s+A\b[^.;]*?\b(?:POSESION|POSSESSION)\b", raw_comb))
+        )
+        if not is_low_possession_desc and any(
+            k in combined for k in ("POSSESSION", "POSESION", "STERILE", "ESTERIL", "BUILDUP", "CONTROL_DE_POSESION")
+        ):
             has_possession_loop = True
         if any(k in combined for k in ("LOW_BLOCK", "BLOQUE_BAJO", "CENTRAL_BLOCK", "SHOT_BLOCK", "MURO", "LINEA_DE_5", "5_ATRAS", "REPLIEGUE")) and not any(neg in combined for neg in ("SIN_BLOQUE", "NO_BLOCK", "NO_SHOT_BLOCK")):
             has_low_or_central_block = True
@@ -223,12 +245,15 @@ def _assign_tactical_communities(
         away_team_toks = (a_raw | a_alias) - (h_raw | h_alias)
 
     # Pass 1: Classify explicit context and market nodes, plus lexical home/away tactical nodes
+    node_meta: Dict[str, Tuple[str, str, str, set[str]]] = {}
     for n in g_nodes:
         nid = str(n.get("id", ""))
         nid_l = nid.lower()
         ntype_l = str(n.get("node_type", "")).lower()
         lbl_l = _slugify_ascii(str(n.get("label", "")))
-        toks_in_node = set(nid_l.split("_")) | set(lbl_l.split("_"))
+        lbl_match = re.sub(r"_(?:vs|contra)_.*", "", lbl_l)
+        toks_in_node = set(nid_l.split("_")) | set(lbl_match.split("_"))
+        node_meta[nid] = (nid_l, ntype_l, lbl_match, toks_in_node)
 
         if nid_l.startswith(("mkt_", "cat_")) or "market" in ntype_l:
             m = re.match(r"^(?:mkt|cat)_(\d{2})(?:_|\b)", nid_l)
@@ -239,9 +264,9 @@ def _assign_tactical_communities(
                 comm_by_id[nid] = 4
         elif any(k in ntype_l for k in ("context", "referee", "weather", "environment", "venue")) or nid_l.startswith(("n_ctx", "n_ref", "n_context", "n_weather", "n_altitude")):
             comm_by_id[nid] = 0
-        elif re.search(r"\b(?:away|visitante)\b", nid_l.replace("_", " ")) or re.search(r"\b(?:away|visitante)\b", lbl_l.replace("_", " ")) or (away_team_toks and (toks_in_node & away_team_toks) and not (toks_in_node & home_team_toks)):
+        elif re.search(r"\b(?:away|visitante)\b", nid_l.replace("_", " ")) or re.search(r"\b(?:away|visitante)\b", lbl_match.replace("_", " ")) or (away_team_toks and (toks_in_node & away_team_toks) and not (toks_in_node & home_team_toks)):
             comm_by_id[nid] = 2
-        elif re.search(r"\b(?:home|local)\b", nid_l.replace("_", " ")) or re.search(r"\b(?:home|local)\b", lbl_l.replace("_", " ")) or (home_team_toks and (toks_in_node & home_team_toks) and not (toks_in_node & away_team_toks)):
+        elif re.search(r"\b(?:home|local)\b", nid_l.replace("_", " ")) or re.search(r"\b(?:home|local)\b", lbl_match.replace("_", " ")) or (home_team_toks and (toks_in_node & home_team_toks) and not (toks_in_node & away_team_toks)):
             comm_by_id[nid] = 1
 
     # Pass 2: Topology propagation (outgoing + incoming neighbors) for remaining tactical/coach/player nodes
@@ -253,22 +278,85 @@ def _assign_tactical_communities(
         out_targets.setdefault(src, []).append(tgt)
         in_sources.setdefault(tgt, []).append(src)
 
-    for _pass in range(2):
+    home_only_cats = {"11", "14", "18", "21", "27", "32", "35", "38"}
+    away_only_cats = {"12", "15", "19", "22", "28", "33", "36", "39"}
+
+    def _context_team_hint(ref_id: str) -> Optional[int]:
+        c_existing = comm_by_id.get(ref_id)
+        if c_existing in (1, 2):
+            return c_existing
+        ref_l = ref_id.lower()
+        if re.search(r"\b(?:away|visitante)\b", ref_l.replace("_", " ")):
+            return 2
+        if re.search(r"\b(?:home|local)\b", ref_l.replace("_", " ")):
+            return 1
+        meta = node_meta.get(ref_id)
+        if meta:
+            _, _, _, ref_toks = meta
+            is_a = bool(away_team_toks and (ref_toks & away_team_toks))
+            is_h = bool(home_team_toks and (ref_toks & home_team_toks))
+            if is_a and not is_h:
+                return 2
+            if is_h and not is_a:
+                return 1
+        return None
+
+    def _is_gk_node(nid: str) -> bool:
+        meta = node_meta.get(nid)
+        if not meta:
+            return False
+        nid_l, _, lbl_match, _ = meta
+        text = f"{nid_l.replace('_', ' ')} {lbl_match.replace('_', ' ')}"
+        return bool(re.search(r"\b(?:gk|goalkeeper|portero|arquero|atajadas|saves)\b", text))
+
+    def _is_opposing_attack_chain(src_id: str) -> bool:
+        meta = node_meta.get(src_id)
+        src_u = src_id.upper()
+        lbl_u = meta[2].upper() if meta else ""
+        comb = f"{src_u} {lbl_u}"
+        if any(d in comb for d in ("LOW_BLOCK", "BLOQUE_BAJO", "DEF_CRISIS", "DEF_PATCH", "ZAGA", "CONCEDE", "BLOCK")):
+            return False
+        return any(k in comb for k in ("PRESS", "GEGENPRESS", "ATTACK", "ATAQUE", "COUNTER", "CONTRA", "TRANSITION", "TRANSICION", "WIDE_FUNNEL", "FUNNEL", "SIEGE", "ASEDIO", "OFFENSIVE", "CONTROL"))
+
+    for _pass in range(3):
         for n in g_nodes:
             nid = str(n.get("id", ""))
             if nid in comm_by_id:
                 continue
-            neighbors = out_targets.get(nid, []) + in_sources.get(nid, [])
-            away_votes = sum(
-                1
-                for t in neighbors
-                if re.search(r"\baway\b", t.lower().replace("_", " ")) or comm_by_id.get(t) == 2
-            )
-            home_votes = sum(
-                1
-                for t in neighbors
-                if re.search(r"\bhome\b", t.lower().replace("_", " ")) or comm_by_id.get(t) == 1
-            )
+            away_votes = 0
+            home_votes = 0
+            is_gk = _is_gk_node(nid)
+
+            for t in out_targets.get(nid, []):
+                m_cat = re.match(r"^(?:mkt|cat)_(\d{2})(?:_|\b)", t.lower())
+                if m_cat:
+                    c_code = m_cat.group(1)
+                    if c_code in home_only_cats:
+                        home_votes += 2
+                        continue
+                    if c_code in away_only_cats:
+                        away_votes += 2
+                        continue
+                t_hint = _context_team_hint(t)
+                if t_hint == 2:
+                    away_votes += 1
+                elif t_hint == 1:
+                    home_votes += 1
+
+            for s in in_sources.get(nid, []):
+                s_hint = _context_team_hint(s)
+                if s_hint in (1, 2):
+                    if is_gk and _is_opposing_attack_chain(s):
+                        if s_hint == 1:
+                            away_votes += 1
+                        else:
+                            home_votes += 1
+                    else:
+                        if s_hint == 2:
+                            away_votes += 1
+                        else:
+                            home_votes += 1
+
             if away_votes > home_votes:
                 comm_by_id[nid] = 2
             elif home_votes > away_votes:
@@ -356,18 +444,127 @@ def compute_temporal_context(as_of_utc: str, kickoff_utc: Optional[str] = None) 
     }
 
 
+_FOUNDATIONAL_INSTINCTS: Tuple[Tuple[str, str, str, float], ...] = (
+    (
+        "inst_01_sot_thinning",
+        "sot_bounded_by_shots",
+        "Nunca estimar SOT con Poisson independiente de Remates; usar Binomial Thinning SOT | Shots ~ Bin(Shots, p_sot) para garantizar SOT <= Shots.",
+        0.98,
+    ),
+    (
+        "inst_02_corners_state_dep",
+        "corners_depend_on_game_state",
+        "Los córners de un favorito suben en estado 0-0 o perdiendo y caen tras ponerse +2; ponderar el kernel de transición de estados H3.",
+        0.91,
+    ),
+    (
+        "inst_03_coach_regime",
+        "filter_by_current_coach_tenure",
+        "Prohibido mezclar estadísticas de un entrenador anterior con el técnico actual sin penalización por cambio de régimen (Sistema B4/C1).",
+        0.95,
+    ),
+    (
+        "inst_04_multicomp_rest",
+        "calendar_all_competitions_21d",
+        "El descanso efectivo se mide en todas las competiciones (Liga + Copa + Continental) en ventana de 21 días, nunca solo en Liga (Sistema A3).",
+        0.96,
+    ),
+    (
+        "inst_05_saves_opponent_sot",
+        "saves_conditioned_on_rival_sot",
+        "Las atajadas del arquero A dependen directamente de los tiros al arco (SOT) generados por el equipo rival B y la tasa de bloqueo defensivo.",
+        0.94,
+    ),
+    (
+        "inst_06_blocked_shots_split",
+        "blocked_shots_count_in_17_not_24",
+        "Ante defensas centrales de alto bloqueo frontal, priorizar Remates Totales (11-17) y Córners (07-08) sobre Tiros al Arco (18-24) porque Opta/Betano contabiliza los tiros bloqueados en Remates pero no en SOT.",
+        0.95,
+    ),
+    (
+        "inst_07_xg_divergence_guard",
+        "xg_vs_goals_small_sample_divergence",
+        "Cuando |expected_xg - expected_goals| >= 0.65 en muestras cortas (sample_n <= 8), ponderar 75% xG / 25% Goles para evitar subestimar la tasa latente de creación por varianza de definición.",
+        0.94,
+    ),
+    (
+        "inst_08_early_goal_block_collapse",
+        "early_goal_invalidates_low_block",
+        "Un gol temprano (0-20') o ventaja >=2 al descanso rompe el guion de bloque bajo pasivo, elevando transiciones abiertas, SOT y tarjetas por frustración.",
+        0.93,
+    ),
+    (
+        "inst_09_referee_card_dispersion",
+        "referee_card_overdispersion_and_script_collapse",
+        "Las tarjetas siguen distribución Gamma-Poisson sobredispersa (k~4.5) y caen cuando no hay fricción táctica temprana; nunca usar Binomial pura sobre faltas sin sobredispersión.",
+        0.93,
+    ),
+    (
+        "inst_10_blowout_throttle_sot_shift",
+        "blowout_mercy_throttle_and_sot_efficiency",
+        "Con ventaja >=3 al descanso (guion BLOWOUT_MERCY_THROTTLE), el favorito reduce su volumen bruto de remates en el 2T (~0.78x) pero incrementa su precisión SOT por colapso estructural del bloque rival.",
+        0.94,
+    ),
+    (
+        "inst_11_market_line_divergence_guard",
+        "inst_11_market_line_divergence_guard",
+        "Penalizar/vetar en K1/K2 cuando el promedio crudo de remates de equipo sufrió compresión física significativa por defensa rival/muestra corta (shot_comp_ratio >= 0.14) sobre líneas elevadas, o cuando exista divergencia z extrema.",
+        0.90,
+    ),
+)
+
+_EXPECTED_TABLES = {
+    "fixtures",
+    "runs",
+    "source_registry",
+    "nodes",
+    "causal_edges",
+    "observations",
+    "predictions",
+    "comparisons",
+    "pick_decisions",
+    "actuals_evaluations",
+    "instincts",
+    "prompt_cache",
+}
+_EXPECTED_INDEXES = {
+    "idx_nodes_fixture",
+    "idx_nodes_fixture_run",
+    "idx_edges_fixture_run",
+    "idx_predictions_run",
+    "idx_comparisons_run",
+    "idx_source_registry_run",
+}
+
+
 class PonyHypergraphDB:
-    def __init__(self, db_path: Optional[Any] = None) -> None:
+    def __init__(self, db_path: Optional[Any] = None, read_only: bool = False) -> None:
         self.db_path = Path(db_path) if db_path else get_default_db_path()
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        self._init_schema()
+        self.read_only = bool(read_only)
+        if not self.read_only:
+            self.db_path.parent.mkdir(parents=True, exist_ok=True)
+            self._init_schema()
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
+        if self.read_only:
+            uri = f"{self.db_path.resolve().as_uri()}?mode=ro"
+            conn = sqlite3.connect(uri, uri=True, timeout=5.0)
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA query_only=ON;")
+            conn.execute("PRAGMA busy_timeout=5000;")
+            conn.execute("PRAGMA temp_store=MEMORY;")
+            try:
+                yield conn
+            finally:
+                conn.close()
+            return
+
         conn = sqlite3.connect(str(self.db_path), timeout=5.0)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA journal_mode=WAL;")
         conn.execute("PRAGMA synchronous=NORMAL;")
+        conn.execute("PRAGMA busy_timeout=5000;")
         conn.execute("PRAGMA foreign_keys=ON;")
         conn.execute("PRAGMA temp_store=MEMORY;")
         try:
@@ -379,7 +576,57 @@ class PonyHypergraphDB:
         finally:
             conn.close()
 
+    def _is_schema_ready(self) -> bool:
+        """Lightweight read-only check so opening an already migrated DB performs zero DDL/seed writes."""
+        try:
+            if not self.db_path.exists() or self.db_path.stat().st_size == 0:
+                return False
+            uri = f"{self.db_path.resolve().as_uri()}?mode=ro"
+            conn = sqlite3.connect(uri, uri=True, timeout=2.0)
+            try:
+                jm = conn.execute("PRAGMA journal_mode").fetchone()
+                if not jm or str(jm[0]).lower() != "wal":
+                    return False
+                tables = {
+                    r[0]
+                    for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+                }
+                if not _EXPECTED_TABLES.issubset(tables):
+                    return False
+                indexes = {
+                    r[0]
+                    for r in conn.execute("SELECT name FROM sqlite_master WHERE type='index'").fetchall()
+                }
+                if not _EXPECTED_INDEXES.issubset(indexes):
+                    return False
+
+                node_cols = conn.execute("PRAGMA table_info('nodes')").fetchall()
+                node_pk = [r[1] for r in sorted(node_cols, key=lambda x: int(x[5])) if int(r[5]) > 0]
+                if node_pk != ["fixture_id", "run_id", "node_id"]:
+                    return False
+
+                src_cols = conn.execute("PRAGMA table_info('source_registry')").fetchall()
+                src_pk = [r[1] for r in sorted(src_cols, key=lambda x: int(x[5])) if int(r[5]) > 0]
+                if src_pk != ["run_id", "source_id"]:
+                    return False
+
+                inst_ids = [item[0] for item in _FOUNDATIONAL_INSTINCTS]
+                placeholders = ",".join("?" for _ in inst_ids)
+                cnt_row = conn.execute(
+                    f"SELECT COUNT(DISTINCT instinct_id) FROM instincts WHERE instinct_id IN ({placeholders})",
+                    inst_ids,
+                ).fetchone()
+                if not cnt_row or int(cnt_row[0]) < len(inst_ids):
+                    return False
+                return True
+            finally:
+                conn.close()
+        except Exception:
+            return False
+
     def _init_schema(self) -> None:
+        if self._is_schema_ready():
+            return
         with self._connect() as conn:
             conn.executescript(
                 """
@@ -410,7 +657,7 @@ class PonyHypergraphDB:
                 );
 
                 CREATE TABLE IF NOT EXISTS source_registry (
-                    source_id TEXT PRIMARY KEY,
+                    source_id TEXT NOT NULL,
                     run_id TEXT NOT NULL,
                     url TEXT NOT NULL,
                     provider TEXT NOT NULL,
@@ -418,7 +665,8 @@ class PonyHypergraphDB:
                     captured_at_utc TEXT NOT NULL,
                     as_of_valid INTEGER NOT NULL DEFAULT 1,
                     content_sha256 TEXT NOT NULL,
-                    epistemic_tag TEXT NOT NULL DEFAULT 'EXTRACTED'
+                    epistemic_tag TEXT NOT NULL DEFAULT 'EXTRACTED',
+                    PRIMARY KEY (run_id, source_id)
                 );
 
                 CREATE TABLE IF NOT EXISTS nodes (
@@ -593,79 +841,50 @@ class PonyHypergraphDB:
                 conn.execute("ALTER TABLE nodes_v36_mig RENAME TO nodes")
                 conn.execute("CREATE INDEX IF NOT EXISTS idx_nodes_fixture ON nodes(fixture_id)")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_nodes_fixture_run ON nodes(fixture_id, run_id)")
+
+            # Idempotent v3.6.2 migration: upgrade source_registry PK to (run_id, source_id) preserving all rows
+            src_cols = conn.execute("PRAGMA table_info('source_registry')").fetchall()
+            src_pk_cols = [r[1] for r in sorted(src_cols, key=lambda x: int(x[5])) if int(r[5]) > 0]
+            if src_pk_cols != ["run_id", "source_id"]:
+                conn.execute("DROP TABLE IF EXISTS source_registry_v36_mig")
+                conn.execute(
+                    """
+                    CREATE TABLE source_registry_v36_mig (
+                        source_id TEXT NOT NULL,
+                        run_id TEXT NOT NULL,
+                        url TEXT NOT NULL,
+                        provider TEXT NOT NULL,
+                        published_at_utc TEXT,
+                        captured_at_utc TEXT NOT NULL,
+                        as_of_valid INTEGER NOT NULL DEFAULT 1,
+                        content_sha256 TEXT NOT NULL,
+                        epistemic_tag TEXT NOT NULL DEFAULT 'EXTRACTED',
+                        PRIMARY KEY (run_id, source_id)
+                    )
+                    """
+                )
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO source_registry_v36_mig
+                        (source_id, run_id, url, provider, published_at_utc, captured_at_utc, as_of_valid, content_sha256, epistemic_tag)
+                    SELECT source_id, COALESCE(run_id, ''), url, provider, published_at_utc, captured_at_utc, as_of_valid, content_sha256, epistemic_tag
+                    FROM source_registry
+                    """
+                )
+                conn.execute("DROP TABLE source_registry")
+                conn.execute("ALTER TABLE source_registry_v36_mig RENAME TO source_registry")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_source_registry_run ON source_registry(run_id)")
             self._seed_foundational_instincts(conn)
 
     def _seed_foundational_instincts(self, conn: sqlite3.Connection) -> None:
+        existing_ids = {
+            r[0] for r in conn.execute("SELECT instinct_id FROM instincts").fetchall()
+        }
+        missing = [item for item in _FOUNDATIONAL_INSTINCTS if item[0] not in existing_ids]
+        if not missing:
+            return
         now = datetime.now(timezone.utc).isoformat()
-        defaults = [
-            (
-                "inst_01_sot_thinning",
-                "sot_bounded_by_shots",
-                "Nunca estimar SOT con Poisson independiente de Remates; usar Binomial Thinning SOT | Shots ~ Bin(Shots, p_sot) para garantizar SOT <= Shots.",
-                0.98,
-            ),
-            (
-                "inst_02_corners_state_dep",
-                "corners_depend_on_game_state",
-                "Los córners de un favorito suben en estado 0-0 o perdiendo y caen tras ponerse +2; ponderar el kernel de transición de estados H3.",
-                0.91,
-            ),
-            (
-                "inst_03_coach_regime",
-                "filter_by_current_coach_tenure",
-                "Prohibido mezclar estadísticas de un entrenador anterior con el técnico actual sin penalización por cambio de régimen (Sistema B4/C1).",
-                0.95,
-            ),
-            (
-                "inst_04_multicomp_rest",
-                "calendar_all_competitions_21d",
-                "El descanso efectivo se mide en todas las competiciones (Liga + Copa + Continental) en ventana de 21 días, nunca solo en Liga (Sistema A3).",
-                0.96,
-            ),
-            (
-                "inst_05_saves_opponent_sot",
-                "saves_conditioned_on_rival_sot",
-                "Las atajadas del arquero A dependen directamente de los tiros al arco (SOT) generados por el equipo rival B y la tasa de bloqueo defensivo.",
-                0.94,
-            ),
-            (
-                "inst_06_blocked_shots_split",
-                "blocked_shots_count_in_17_not_24",
-                "Ante defensas centrales de alto bloqueo frontal, priorizar Remates Totales (11-17) y Córners (07-08) sobre Tiros al Arco (18-24) porque Opta/Betano contabiliza los tiros bloqueados en Remates pero no en SOT.",
-                0.95,
-            ),
-            (
-                "inst_07_xg_divergence_guard",
-                "xg_vs_goals_small_sample_divergence",
-                "Cuando |expected_xg - expected_goals| >= 0.65 en muestras cortas (sample_n <= 8), ponderar 75% xG / 25% Goles para evitar subestimar la tasa latente de creación por varianza de definición.",
-                0.94,
-            ),
-            (
-                "inst_08_early_goal_block_collapse",
-                "early_goal_invalidates_low_block",
-                "Un gol temprano (0-20') o ventaja >=2 al descanso rompe el guion de bloque bajo pasivo, elevando transiciones abiertas, SOT y tarjetas por frustración.",
-                0.93,
-            ),
-            (
-                "inst_09_referee_card_dispersion",
-                "referee_card_overdispersion_and_script_collapse",
-                "Las tarjetas siguen distribución Gamma-Poisson sobredispersa (k~4.5) y caen cuando no hay fricción táctica temprana; nunca usar Binomial pura sobre faltas sin sobredispersión.",
-                0.93,
-            ),
-            (
-                "inst_10_blowout_throttle_sot_shift",
-                "blowout_mercy_throttle_and_sot_efficiency",
-                "Con ventaja >=3 al descanso (guion BLOWOUT_MERCY_THROTTLE), el favorito reduce su volumen bruto de remates en el 2T (~0.78x) pero incrementa su precisión SOT por colapso estructural del bloque rival.",
-                0.94,
-            ),
-            (
-                "inst_11_market_line_divergence_guard",
-                "inst_11_market_line_divergence_guard",
-                "Penalizar/vetar en K1/K2 cuando el promedio crudo de remates de equipo sufrió compresión física significativa por defensa rival/muestra corta (shot_comp_ratio >= 0.14) sobre líneas elevadas, o cuando exista divergencia z extrema.",
-                0.90,
-            ),
-        ]
-        for iid, key, rule, conf in defaults:
+        for iid, key, rule, conf in missing:
             conn.execute(
                 """
                 INSERT OR IGNORE INTO instincts (instinct_id, pattern_key, rule_text, confidence, evidence_count, active, updated_at_utc)
@@ -1077,6 +1296,8 @@ class PonyHypergraphDB:
 
         home_outcome_nodes: List[Tuple[str, float, Optional[float]]] = []
         away_outcome_nodes: List[Tuple[str, float, Optional[float]]] = []
+        btts_yes_nodes: List[Tuple[str, float]] = []
+        btts_no_nodes: List[Tuple[str, float]] = []
         totals_over_nodes: List[Tuple[str, float, Optional[float]]] = []
         totals_under_nodes: List[Tuple[str, float, Optional[float]]] = []
 
@@ -1088,6 +1309,11 @@ class PonyHypergraphDB:
                     home_outcome_nodes.append((tid, pw, ln))
                 elif any(tok in tl for tok in ("_away_", "_visitante_", "_x2")) or tl.endswith(("_2", "_away", "_visitante")):
                     away_outcome_nodes.append((tid, pw, ln))
+            elif tl.startswith(("mkt_04", "cat_04")):
+                if re.search(r"(?:^|_)(?:yes|si|btts_yes|ambos_si)(?:_|$)", tl):
+                    btts_yes_nodes.append((tid, pw))
+                elif re.search(r"(?:^|_)(?:no|btts_no|ambos_no)(?:_|$)", tl):
+                    btts_no_nodes.append((tid, pw))
             elif tl.startswith(("mkt_05", "cat_05")):
                 if re.search(r"(?:_over\b|_o(?=\d|$|_))", tl):
                     totals_over_nodes.append((tid, pw, ln))
@@ -1144,6 +1370,29 @@ class PonyHypergraphDB:
                                 [x[0] for x in home_outcome_nodes],
                                 "Soporte causal pro-visitante incompatible con cobertura local en el mismo grafo.",
                             )
+
+        # Incompatible Yes vs No on BTTS (Cat 04)
+        if btts_yes_nodes and btts_no_nodes:
+            tot_yes_mass = sum(w for _, w in btts_yes_nodes)
+            tot_no_mass = sum(w for _, w in btts_no_nodes)
+            for y_id, y_w in btts_yes_nodes:
+                for n_id, n_w in btts_no_nodes:
+                    if tot_no_mass <= tot_yes_mass:
+                        _emit_cross_conflict(
+                            n_id,
+                            n_w,
+                            tot_yes_mass,
+                            [x[0] for x in btts_yes_nodes],
+                            f"Soporte causal BTTS Sí ({', '.join(x[0] for x in btts_yes_nodes)}) contradice BTTS No ({n_id}) en el mismo grafo.",
+                        )
+                    else:
+                        _emit_cross_conflict(
+                            y_id,
+                            y_w,
+                            tot_no_mass,
+                            [x[0] for x in btts_no_nodes],
+                            f"Soporte causal BTTS No ({', '.join(x[0] for x in btts_no_nodes)}) contradice BTTS Sí ({y_id}) en el mismo grafo.",
+                        )
 
         # Incompatible Over vs Under on Goal Totals (Cat 05)
         if totals_over_nodes and totals_under_nodes:
@@ -1574,6 +1823,7 @@ class PonyHypergraphDB:
         in_neg: Dict[str, float] = {}
         incoming_edges_by_target: Dict[str, List[Tuple[str, float, int]]] = {}
         n_edges: Dict[str, int] = {}
+        edge_tuples: List[Tuple[str, str, float, int]] = []
         for e in edges:
             v = str(e["target_node_id"])
             u = str(e["source_node_id"])
@@ -1585,6 +1835,7 @@ class PonyHypergraphDB:
                 sample_n=int(e["sample_n"] or 0),
                 counter_hypothesis=str(e["counter_hypothesis"] or ""),
             )
+            edge_tuples.append((u, v, w, pol))
             n_edges[v] = n_edges.get(v, 0) + 1
             incoming_edges_by_target.setdefault(v, []).append((u, w, pol))
             if pol > 0:
@@ -1594,29 +1845,60 @@ class PonyHypergraphDB:
 
         inhibited_nodes = {nid for nid in (set(in_pos) | set(in_neg)) if in_neg.get(nid, 0.0) > in_pos.get(nid, 0.0) + 1e-6}
         has_shot_block_duel = False
+        has_explicit_block_signal = False
         has_block_collapse_mismatch = False
+        player_node_slugs: Dict[str, List[str]] = {}
+        player_full_slug: Dict[str, str] = {}
         for n in nodes:
             raw_nid = str(n["node_id"])
+            ntype_u = str(n["node_type"]).upper()
+            raw_lbl = str(n["label"])
+            if raw_nid.upper().startswith("N_PLAYER_") or ntype_u in ("PLAYER", "PLAYER_ROLE"):
+                slugs: List[str] = []
+                lbl_head = re.split(r"\s*(?:\(|:|,|\[|\s-\s)", raw_lbl, maxsplit=1)[0].strip()
+                lbl_slug = _slugify_ascii(lbl_head)
+                if lbl_slug:
+                    slugs.append(lbl_slug)
+                    player_full_slug[raw_nid] = lbl_slug
+                nid_body = re.sub(r"^N_PLAYER_", "", raw_nid, flags=re.IGNORECASE)
+                nid_slug = _slugify_ascii(nid_body)
+                if nid_slug and nid_slug not in slugs:
+                    slugs.append(nid_slug)
+                if slugs:
+                    player_node_slugs[raw_nid] = slugs
+
             if raw_nid in inhibited_nodes:
                 continue
             nid_u = raw_nid.upper()
-            lbl_u = str(n["label"]).upper()
+            lbl_u = raw_lbl.upper()
             if (
-                any(k in nid_u or k in lbl_u for k in ("BLOWOUT", "DEFENSIVE_COLLAPSE", "DEF_CRISIS", "3_CBS_OUT", "CRISIS_DEFENS", "GOLEADA"))
+                any(k in nid_u or k in lbl_u for k in ("BLOWOUT", "DEFENSIVE_COLLAPSE", "GOLEADA"))
                 and not any(neg in nid_u or neg in lbl_u for neg in ("NO BLOWOUT", "NO_BLOWOUT", "SIN GOLEADA", "SIN_GOLEADA"))
             ):
                 has_block_collapse_mismatch = True
             if any(neg in nid_u or neg in lbl_u for neg in ("SIN BLOQUE", "SIN_BLOQUE", "NO BLOCK", "NO_BLOCK", "NO SHOT BLOCK")):
                 continue
-            if (
-                "BLOCK" in nid_u
-                or "BLOQUEO" in lbl_u
-                or "BLOQUE BAJO" in lbl_u
+            explicit_blk = (
+                "LOW_BLOCK" in nid_u
+                or "LOW_BLOCK" in lbl_u
                 or "LOW BLOCK" in lbl_u
+                or "SHOT_BLOCK" in nid_u
+                or "SHOT_BLOCK" in lbl_u
+                or "SHOT BLOCK" in lbl_u
+                or "BLOQUE BAJO" in lbl_u
+                or "BLOQUE_BAJO" in nid_u
+                or "BLOQUE_BAJO" in lbl_u
+                or "BLOQUEO" in lbl_u
+            )
+            if explicit_blk:
+                has_explicit_block_signal = True
+                has_shot_block_duel = True
+            elif (
+                "BLOCK" in nid_u
                 or ("BLOQUE" in lbl_u and any(w in lbl_u for w in ("SHOT", "REMAT", "TIRO", "BAJO", "COMPACT")))
             ):
                 has_shot_block_duel = True
-        if has_block_collapse_mismatch:
+        if has_block_collapse_mismatch and not has_explicit_block_signal:
             has_shot_block_duel = False
 
         tactical_traps = _detect_tactical_traps(nodes, edges)
@@ -1635,36 +1917,99 @@ class PonyHypergraphDB:
                 if abs(net_1hop_map.get(u, 0.0)) > 1e-9
             )
 
+        # Player-specific causal support under player_cat:<cid>:<norm_slug> for player categories (17, 24, 25)
+        graphed_player_cats: set[str] = set()
+        player_cat_direct_edges: Dict[Tuple[str, str], List[Tuple[str, float, int]]] = {}
+        player_cat_mkt_edges: Dict[Tuple[str, str], List[Tuple[str, float, int]]] = {}
+        for u, v, w, pol in edge_tuples:
+            if u not in player_node_slugs:
+                continue
+            vl = v.lower()
+            m_pcat = re.match(r"^(?:cat|mkt)_(\d{2})(?:_|\b)", vl)
+            if m_pcat and m_pcat.group(1) in ("17", "24", "25"):
+                pcid = m_pcat.group(1)
+                graphed_player_cats.add(pcid)
+                if vl in (f"cat_{pcid}", f"mkt_{pcid}"):
+                    player_cat_direct_edges.setdefault((pcid, u), []).append((u, w, pol))
+                else:
+                    player_cat_mkt_edges.setdefault((pcid, u), []).append((u, w, pol))
+
+        player_cat_all_edges: Dict[Tuple[str, str], List[Tuple[str, float, int]]] = {}
+        for key_cu in set(player_cat_direct_edges) | set(player_cat_mkt_edges):
+            player_cat_all_edges[key_cu] = player_cat_direct_edges.get(key_cu) or player_cat_mkt_edges.get(key_cu, [])
+
+        def _score_edge_subset(inc_subset: List[Tuple[str, float, int]]) -> Dict[str, Any]:
+            pos = sum(w_uv for _, w_uv, pol_uv in inc_subset if pol_uv > 0)
+            neg = sum(w_uv for _, w_uv, pol_uv in inc_subset if pol_uv < 0)
+            two_h = 0.50 * sum(
+                pol_uv * w_uv * math.tanh(0.60 * net_1hop_map.get(u, 0.0))
+                for u, w_uv, pol_uv in inc_subset
+                if abs(net_1hop_map.get(u, 0.0)) > 1e-9
+            )
+            three_h = 0.25 * sum(
+                pol_uv * w_uv * math.tanh(0.50 * two_hop_map.get(u, 0.0))
+                for u, w_uv, pol_uv in inc_subset
+                if abs(two_hop_map.get(u, 0.0)) > 1e-9
+            )
+            raw_sig = pos + two_h + three_h - neg
+            if raw_sig >= 0.0:
+                g_sup_val = min(0.98, max(0.05, 0.55 + 0.43 * math.tanh(0.85 * raw_sig)))
+            else:
+                g_sup_val = min(0.55, max(0.05, 0.55 * math.exp(1.15 * raw_sig)))
+            return {
+                "graph_support": round(g_sup_val, 4),
+                "direct_pos": round(pos, 4),
+                "direct_neg": round(neg, 4),
+                "two_hop_flow": round(two_h, 4),
+                "three_hop_flow": round(three_h, 4),
+                "raw_signal": round(raw_sig, 4),
+                "n_edges": len(inc_subset),
+            }
+
         support: Dict[str, Dict[str, Any]] = {
             "__meta__": {
                 "has_shot_block_duel": has_shot_block_duel,
                 "total_edges": len(edges),
                 "tactical_traps": tactical_traps,
+                "graphed_player_cats": sorted(graphed_player_cats),
             }
         }
+
+        # Populate player_cat:<cid>:<norm_slug> without summing teammates
+        slug_collisions: Dict[Tuple[str, str], int] = {}
+        for (pcid, u) in player_cat_all_edges:
+            for sl in player_node_slugs.get(u, []):
+                slug_collisions[(pcid, sl)] = slug_collisions.get((pcid, sl), 0) + 1
+
+        for (pcid, u), inc_sub in player_cat_all_edges.items():
+            entry = _score_edge_subset(inc_sub)
+            entry["player_node_id"] = u
+            if u in player_full_slug:
+                entry["player_label_slug"] = player_full_slug[u]
+            slugs_u = player_node_slugs.get(u, [])
+            for idx_s, sl in enumerate(slugs_u):
+                # Always keep primary label slug; skip colliding secondary short node_id aliases
+                if idx_s > 0 and slug_collisions.get((pcid, sl), 0) > 1:
+                    continue
+                support[f"player_cat:{pcid}:{sl}"] = dict(entry)
+
         for v, count in n_edges.items():
-            pos = in_pos.get(v, 0.0)
-            neg = in_neg.get(v, 0.0)
-            two_hop = two_hop_map.get(v, 0.0)
-            three_hop = 0.25 * sum(
-                pol_uv * w_uv * math.tanh(0.50 * two_hop_map.get(u, 0.0))
-                for u, w_uv, pol_uv in incoming_edges_by_target.get(v, [])
-                if abs(two_hop_map.get(u, 0.0)) > 1e-9
-            )
-            raw = pos + two_hop + three_hop - neg
-            if raw >= 0.0:
-                g_sup = min(0.98, max(0.05, 0.55 + 0.43 * math.tanh(0.85 * raw)))
-            else:
-                g_sup = min(0.55, max(0.05, 0.55 * math.exp(1.15 * raw)))
-            support[v] = {
-                "graph_support": round(g_sup, 4),
-                "direct_pos": round(pos, 4),
-                "direct_neg": round(neg, 4),
-                "two_hop_flow": round(two_hop, 4),
-                "three_hop_flow": round(three_hop, 4),
-                "raw_signal": round(raw, 4),
-                "n_edges": count,
-            }
+            vl = v.lower()
+            m_cat_v = re.match(r"^(?:cat|mkt)_(\d{2})$", vl)
+            if m_cat_v and m_cat_v.group(1) in graphed_player_cats:
+                cid_v = m_cat_v.group(1)
+                inc_v = incoming_edges_by_target.get(v, [])
+                player_inc = [item for item in inc_v if item[0] in player_node_slugs]
+                non_player_inc = [item for item in inc_v if item[0] not in player_node_slugs]
+                if player_inc:
+                    # Average across distinct player nodes instead of summing all teammates into cat_24/17/25
+                    n_players_v = max(1, len({item[0] for item in player_inc}))
+                    avg_player_inc = [(u_i, w_i / n_players_v, p_i) for u_i, w_i, p_i in player_inc]
+                    entry_v = _score_edge_subset(avg_player_inc + non_player_inc)
+                    entry_v["n_edges"] = count
+                    support[v] = entry_v
+                    continue
+            support[v] = _score_edge_subset(incoming_edges_by_target.get(v, []))
         return support
 
     def resolve_market_graph_support(
@@ -1676,6 +2021,7 @@ class PonyHypergraphDB:
         family: str,
         graph_map: Dict[str, Any],
         line: Optional[Any] = None,
+        player_name: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
         return resolve_market_graph_support(
             sel_key=sel_key,
@@ -1685,6 +2031,7 @@ class PonyHypergraphDB:
             family=family,
             graph_map=graph_map,
             line=line,
+            player_name=player_name,
         )
 
     def export_graphify_json(
@@ -1934,6 +2281,93 @@ class PonyHypergraphDB:
         return [dict(r) for r in rows]
 
 
+def _is_subsequence(short: str, long: str) -> bool:
+    it = iter(long)
+    return all(ch in it for ch in short)
+
+
+def _player_slug_matches(q_slug: str, c_slug: str, c_full_slug: str = "") -> bool:
+    if not q_slug or not c_slug:
+        return False
+    if q_slug == c_slug:
+        return True
+    qt = [t for t in q_slug.split("_") if t]
+    ct = [t for t in c_slug.split("_") if t]
+    ft = [t for t in c_full_slug.split("_") if t] if c_full_slug else ct
+    if not qt or not ct:
+        return False
+
+    # Check compatibility of first names whenever both full names have >= 2 tokens
+    def _first_name_compatible(a_first: str, b_first: str) -> bool:
+        if a_first == b_first:
+            return True
+        if a_first.startswith(b_first) or b_first.startswith(a_first):
+            return True
+        if len(a_first) >= 4 and len(b_first) >= 4:
+            if _is_subsequence(a_first, b_first) or _is_subsequence(b_first, a_first):
+                return True
+        return False
+
+    if len(qt) >= 2 and len(ft) >= 2:
+        # Surname must align (either exact last token or multi-word surname suffix match)
+        if qt[-1] != ft[-1]:
+            return False
+        if len(qt[-1]) < 4:
+            return False
+        return _first_name_compatible(qt[0], ft[0])
+
+    # Single-token query or single-token candidate (e.g. "haaland" vs "erling_haaland" or "tzolis" vs "christos_tzolis")
+    if len(qt) == 1 and len(qt[0]) >= 4:
+        return qt[0] in ct or qt[0] in ft
+    if len(ct) == 1 and len(ct[0]) >= 4 and len(qt) >= 2:
+        if ct[0] != qt[-1]:
+            return False
+        if len(ft) >= 2:
+            return _first_name_compatible(qt[0], ft[0])
+        return True
+    return False
+
+
+def _extract_player_query_slug(
+    sel_key: str,
+    cat_id: str,
+    target: str,
+    player_name: Optional[str] = None,
+) -> Tuple[str, bool]:
+    generic_targets = {
+        "",
+        "home",
+        "away",
+        "local",
+        "visitante",
+        "match",
+        "total",
+        "player",
+        "team",
+        "over",
+        "under",
+        "shots",
+        "sot",
+        "saves",
+    }
+    if player_name and str(player_name).strip():
+        p_slug = _slugify_ascii(str(player_name))
+        if p_slug and p_slug not in generic_targets:
+            return p_slug, True
+    tgt_slug = _slugify_ascii(str(target or ""))
+    if tgt_slug and tgt_slug not in generic_targets:
+        return tgt_slug, True
+    s_raw = _slugify_ascii(str(sel_key or ""))
+    if s_raw.startswith((f"mkt_{cat_id}_", f"cat_{cat_id}_")):
+        body = re.sub(rf"^(?:mkt|cat)_{re.escape(cat_id)}_(?:player_)?(?:shots_|sot_|saves_)?", "", s_raw)
+        body = re.sub(r"(?:^|_)(?:over|under|o|u)(?:_\d+(?:_\d+)?)?(?:_(?:shots|sot|saves))?$", "", body)
+        body = re.sub(r"_(?:shots|sot|saves)$", "", body)
+        body = body.strip("_")
+        if body and body not in generic_targets:
+            return body, True
+    return "", False
+
+
 def resolve_market_graph_support(
     sel_key: str,
     cat_id: str,
@@ -1942,6 +2376,7 @@ def resolve_market_graph_support(
     family: str,
     graph_map: Dict[str, Any],
     line: Optional[Any] = None,
+    player_name: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """
     Hierarchical causal support resolution (Sistema K / Graphify / Feature 5):
@@ -1951,14 +2386,15 @@ def resolve_market_graph_support(
     3. cat_{cat_id}_{target}_{direction}_{line}
     4. mkt_{cat_id}_{target}_{direction}
     5. cat_{cat_id}_{target}_{direction}
-    6. cat_{cat_id}_{direction}
-    7. cat_{cat_id}_{target}
-    8. cat_{cat_id}
-    9. mkt_{cat_id}
-    10. fam_{family}_{direction}
-    11. fam_{family}
-    Also checks syntactic variants (dots vs underscores, lowercase, family name aliases).
-    Returns support dict with graph_support, causal_support, flow_bridge_score, two_hop_flow, n_edges, etc., or None.
+    6. player_cat:{cat_id}:{norm_player} (for Cat 17/24 or Cat 25 with explicit player)
+    7. cat_{cat_id}_{direction}
+    8. cat_{cat_id}_{target}
+    9. cat_{cat_id}
+    10. mkt_{cat_id}
+    11. fam_{family}_{direction}
+    12. fam_{family}
+    When `cat_id` is present in `__meta__.graphed_player_cats`, Cat 17/24 (and Cat 25 with explicit player)
+    will NOT leak teammates' generic `cat_{cid}` support; un-graphed players return None (`graph_orphan=True`).
     """
     if not graph_map or not isinstance(graph_map, dict):
         return None
@@ -1967,6 +2403,20 @@ def resolve_market_graph_support(
     tgt = str(target or "").strip().lower()
     direc = str(direction or "").strip().lower()
     fam = str(family or "").strip().lower()
+
+    meta_obj = graph_map.get("__meta__")
+    graphed_player_cats: set[str] = set()
+    if isinstance(meta_obj, dict):
+        raw_gpc = meta_obj.get("graphed_player_cats")
+        if isinstance(raw_gpc, (list, tuple, set)):
+            graphed_player_cats = {str(x).zfill(2) for x in raw_gpc}
+
+    player_slug, has_explicit_player = _extract_player_query_slug(
+        sel_key=sel_key,
+        cat_id=cid,
+        target=tgt,
+        player_name=player_name,
+    )
 
     # Determine line string (either from explicit argument or extracted from sel_key)
     l_raw: Optional[str] = str(line).strip() if line is not None else None
@@ -1982,22 +2432,132 @@ def resolve_market_graph_support(
     l_str = l_raw.replace(".", "_") if l_raw else None
     l_dot = l_raw.replace("_", ".") if l_raw else None
 
-    candidates: List[str] = []
+    exact_candidates: List[str] = []
     if sel_key:
-        candidates.append(str(sel_key).strip())
+        exact_candidates.append(str(sel_key).strip())
 
     # Line-specific candidates
     if cid and tgt and direc and l_raw:
-        candidates.append(f"mkt_{cid}_{tgt}_{direc}_{l_str}")
-        candidates.append(f"cat_{cid}_{tgt}_{direc}_{l_str}")
+        exact_candidates.append(f"mkt_{cid}_{tgt}_{direc}_{l_str}")
+        exact_candidates.append(f"cat_{cid}_{tgt}_{direc}_{l_str}")
         if l_dot != l_str:
-            candidates.append(f"mkt_{cid}_{tgt}_{direc}_{l_dot}")
-            candidates.append(f"cat_{cid}_{tgt}_{direc}_{l_dot}")
+            exact_candidates.append(f"mkt_{cid}_{tgt}_{direc}_{l_dot}")
+            exact_candidates.append(f"cat_{cid}_{tgt}_{direc}_{l_dot}")
 
     # Market & Category with target and direction
     if cid and tgt and direc:
-        candidates.append(f"mkt_{cid}_{tgt}_{direc}")
-        candidates.append(f"cat_{cid}_{tgt}_{direc}")
+        exact_candidates.append(f"mkt_{cid}_{tgt}_{direc}")
+        exact_candidates.append(f"cat_{cid}_{tgt}_{direc}")
+
+    def _package_support(val: Any) -> Optional[Dict[str, Any]]:
+        if not isinstance(val, dict):
+            return None
+        n_edges = int(val.get("n_edges") or 0)
+        if n_edges <= 0:
+            return None
+        res = dict(val)
+        sup = res.get("graph_support")
+        if sup is None:
+            sup = res.get("causal_support", 0.70)
+        res["graph_support"] = float(sup)
+        res["causal_support"] = float(sup)
+
+        flow = res.get("flow_bridge_score")
+        if flow is None:
+            flow = res.get("two_hop_flow", 0.0)
+        res["flow_bridge_score"] = float(flow)
+        res["two_hop_flow"] = float(flow)
+        res.setdefault("has_contradiction", bool(res.get("has_contradiction", False)))
+        res.setdefault("n_edges", n_edges)
+        res.setdefault("support_source", "direct")
+        return res
+
+    def _norm(s: Any) -> str:
+        return str(s or "").strip().lower().replace(".", "_")
+
+    # Normalized lookup map for case- and delimiter-insensitive matching
+    norm_map: Dict[str, Dict[str, Any]] = {}
+    for k, v in graph_map.items():
+        if isinstance(v, dict):
+            nk = _norm(k)
+            if nk not in norm_map or int(v.get("n_edges") or 0) > int(norm_map[nk].get("n_edges") or 0):
+                norm_map[nk] = v
+
+    def _lookup_cand(cand: str) -> Optional[Dict[str, Any]]:
+        if not cand:
+            return None
+        val = graph_map.get(cand)
+        res = _package_support(val)
+        if res is not None:
+            return res
+        cand_alt = cand.replace(".", "_") if "." in cand else cand.replace("_", ".")
+        val_alt = graph_map.get(cand_alt)
+        res = _package_support(val_alt)
+        if res is not None:
+            return res
+        val_norm = norm_map.get(_norm(cand))
+        res = _package_support(val_norm)
+        if res is not None:
+            res.setdefault("support_source", "direct")
+            return res
+        return None
+
+    def _lookup_player_cat(target_cid: str, p_slug: str) -> Optional[Dict[str, Any]]:
+        if not p_slug:
+            return None
+        direct_key = f"player_cat:{target_cid}:{p_slug}"
+        direct_res = _package_support(graph_map.get(direct_key) or norm_map.get(_norm(direct_key)))
+        if direct_res is not None:
+            direct_res["support_source"] = "player_specific"
+            return direct_res
+        prefix = f"player_cat:{target_cid}:"
+        matched: List[Tuple[str, Dict[str, Any]]] = []
+        matched_nodes: set[str] = set()
+        for gk, gv in graph_map.items():
+            if not isinstance(gk, str) or not gk.startswith(prefix) or not isinstance(gv, dict):
+                continue
+            cand_slug = gk[len(prefix):]
+            c_full = str(gv.get("player_label_slug") or "")
+            if _player_slug_matches(p_slug, cand_slug, c_full):
+                pkg = _package_support(gv)
+                if pkg is not None:
+                    matched.append((gk, pkg))
+                    nid_ref = str(gv.get("player_node_id") or c_full or cand_slug)
+                    matched_nodes.add(nid_ref)
+        if len(matched_nodes) == 1 and matched:
+            best = matched[0][1]
+            best["support_source"] = "player_specific"
+            return best
+        return None
+
+    # 1. Exact mkt_* / sel_key lookup first
+    for cand in exact_candidates:
+        hit = _lookup_cand(cand)
+        if hit is not None:
+            return hit
+
+    # 2. Player-specific lookup (Cat 17, Cat 24, or Cat 25 with explicit player)
+    enforce_player_specificity = (cid in ("17", "24")) or (cid == "25" and has_explicit_player)
+    if enforce_player_specificity and player_slug:
+        p_hit = _lookup_player_cat(cid, player_slug)
+        if p_hit is not None:
+            return p_hit
+
+    # If graph has explicit N_PLAYER_* edges for this player category, never leak teammates' cat_XX support!
+    if enforce_player_specificity and cid in graphed_player_cats:
+        sibling_p_cands = {"17": ["24"], "24": ["17"], "25": []}.get(cid, [])
+        if player_slug:
+            for sib_cid in sibling_p_cands:
+                sib_p_hit = _lookup_player_cat(sib_cid, player_slug)
+                if sib_p_hit is not None:
+                    sib_p_hit["graph_support"] = round(float(sib_p_hit["graph_support"]) * 0.90, 4)
+                    sib_p_hit["causal_support"] = round(float(sib_p_hit["causal_support"]) * 0.90, 4)
+                    sib_p_hit["support_source"] = "family_inherited"
+                    sib_p_hit["inherited_from_category"] = sib_cid
+                    return sib_p_hit
+        return None
+
+    candidates: List[str] = []
 
     # Category with direction or target
     if cid and direc:
@@ -2040,62 +2600,10 @@ def resolve_market_graph_support(
     if fam:
         candidates.append(fam)
 
-    def _package_support(val: Any) -> Optional[Dict[str, Any]]:
-        if not isinstance(val, dict):
-            return None
-        n_edges = int(val.get("n_edges") or 0)
-        if n_edges <= 0:
-            return None
-        res = dict(val)
-        sup = res.get("graph_support")
-        if sup is None:
-            sup = res.get("causal_support", 0.70)
-        res["graph_support"] = float(sup)
-        res["causal_support"] = float(sup)
-
-        flow = res.get("flow_bridge_score")
-        if flow is None:
-            flow = res.get("two_hop_flow", 0.0)
-        res["flow_bridge_score"] = float(flow)
-        res["two_hop_flow"] = float(flow)
-        res.setdefault("has_contradiction", bool(res.get("has_contradiction", False)))
-        res.setdefault("n_edges", n_edges)
-        res.setdefault("support_source", "direct")
-        return res
-
-    def _norm(s: Any) -> str:
-        return str(s or "").strip().lower().replace(".", "_")
-
-    # Normalized lookup map for case- and delimiter-insensitive matching
-    norm_map: Dict[str, Dict[str, Any]] = {}
-    for k, v in graph_map.items():
-        if isinstance(v, dict):
-            nk = _norm(k)
-            if nk not in norm_map or int(v.get("n_edges") or 0) > int(norm_map[nk].get("n_edges") or 0):
-                norm_map[nk] = v
-
     for cand in candidates:
-        if not cand:
-            continue
-        # Direct key lookup
-        val = graph_map.get(cand)
-        res = _package_support(val)
-        if res is not None:
-            return res
-
-        # Direct dot vs underscore alternation
-        cand_alt = cand.replace(".", "_") if "." in cand else cand.replace("_", ".")
-        val_alt = graph_map.get(cand_alt)
-        res = _package_support(val_alt)
-        if res is not None:
-            return res
-
-        # Normalized lookup (case-insensitive + delimiter agnostic)
-        val_norm = norm_map.get(_norm(cand))
-        res = _package_support(val_norm)
-        if res is not None:
-            res.setdefault("support_source", "direct")
-            return res
+        hit = _lookup_cand(cand)
+        if hit is not None:
+            return hit
 
     # Post-family sibling inheritance (*0.90 discount, marked 'family_inherited', strictly intra-domain)
     FAMILY_SIBLINGS: Dict[str, List[str]] = {
@@ -2142,6 +2650,16 @@ def resolve_market_graph_support(
     }
     sibling_cands: List[Tuple[str, str]] = []
     for sib_cid in FAMILY_SIBLINGS.get(cid, []):
+        if sib_cid in graphed_player_cats and enforce_player_specificity:
+            if player_slug:
+                sib_p_hit = _lookup_player_cat(sib_cid, player_slug)
+                if sib_p_hit is not None:
+                    sib_p_hit["graph_support"] = round(float(sib_p_hit["graph_support"]) * 0.90, 4)
+                    sib_p_hit["causal_support"] = round(float(sib_p_hit["causal_support"]) * 0.90, 4)
+                    sib_p_hit["support_source"] = "family_inherited"
+                    sib_p_hit["inherited_from_category"] = sib_cid
+                    return sib_p_hit
+            continue
         sib_spec = CATALOG_BY_ID.get(sib_cid)
         sib_fam = str(sib_spec.family).strip().lower() if sib_spec else ""
         if tgt and direc:
@@ -2159,8 +2677,7 @@ def resolve_market_graph_support(
             sibling_cands.append((sib_cid, f"fam_{sib_fam}"))
 
     for sib_cid, s_cand in sibling_cands:
-        val = graph_map.get(s_cand) or graph_map.get(s_cand.replace(".", "_") if "." in s_cand else s_cand.replace("_", ".")) or norm_map.get(_norm(s_cand))
-        sib_res = _package_support(val)
+        sib_res = _lookup_cand(s_cand)
         if sib_res is not None:
             sib_res["graph_support"] = round(float(sib_res["graph_support"]) * 0.90, 4)
             sib_res["causal_support"] = round(float(sib_res["causal_support"]) * 0.90, 4)

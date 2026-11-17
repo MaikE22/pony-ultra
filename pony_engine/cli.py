@@ -15,11 +15,15 @@ Integra y conecta extremo a extremo:
 """
 import argparse
 import hashlib
+import inspect
 import json
+import re
+import sqlite3
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Tuple
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 if str(BASE_DIR) not in sys.path:
@@ -79,7 +83,7 @@ def format_rtk_compact_digest(master: Dict[str, Any]) -> str:
     lf_info = master.get("langfuse_telemetry", {})
     lf_tag = f" | LF_TRACE={(lf_info.get('trace_id') or 'LOCAL')[:8]}({'SYNCED' if lf_info.get('synced') else 'LOCAL'})" if lf_info else ""
     mods_list = g_mod.get("modulations", [])
-    mods_short = "; ".join(str(m) for m in mods_list[:4]) if mods_list else "NONE"
+    mods_short = "; ".join(str(m) for m in mods_list) if mods_list else "NONE"
     p_depth = cert.get("pareto_dominance_depth", p_met.get("pareto_dominance_depth", 0.90))
     lines = [
         f"=== [RTK COMPACT DIGEST | PONY-ULTRA 3.6] run_id={master['run_id']} | fixture={master['fixture_id']}{lf_tag} ===",
@@ -131,6 +135,68 @@ def format_rtk_compact_digest(master: Dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _open_hypergraph_db_ro() -> PonyHypergraphDB:
+    """Opens PonyHypergraphDB in read-only mode when supported, with safe fallback."""
+    try:
+        sig = inspect.signature(PonyHypergraphDB.__init__)
+        if "read_only" in sig.parameters:
+            return PonyHypergraphDB(read_only=True)
+    except (TypeError, ValueError, FileNotFoundError, sqlite3.OperationalError):
+        pass
+    try:
+        return PonyHypergraphDB(read_only=True)
+    except (TypeError, FileNotFoundError, sqlite3.OperationalError):
+        return PonyHypergraphDB()
+
+
+def _extract_venue_and_referee(
+    bundle: Dict[str, Any],
+    fix_meta: Dict[str, Any],
+    nodes_list: List[Any],
+) -> Tuple[Optional[str], Optional[str]]:
+    """Extracts venue and referee from bundle, 0_fixture.json, or referee context nodes."""
+    invalid_vals = {"", "NONE", "NULL", "UNSPECIFIED", "VENUE_UNCONFIRMED", "REFEREE_UNCONFIRMED", "UNCONFIRMED"}
+
+    venue_val: Optional[str] = None
+    for cand_v in (bundle.get("venue"), fix_meta.get("venue")):
+        if isinstance(cand_v, str) and cand_v.strip().upper() not in invalid_vals:
+            venue_val = cand_v.strip()
+            break
+
+    referee_val: Optional[str] = None
+    for cand_r in (bundle.get("referee"), fix_meta.get("referee")):
+        if isinstance(cand_r, dict):
+            r_name = str(cand_r.get("name") or cand_r.get("referee") or "").strip()
+            if r_name and r_name.upper() not in invalid_vals:
+                referee_val = r_name
+                break
+        elif isinstance(cand_r, str) and cand_r.strip().upper() not in invalid_vals:
+            referee_val = cand_r.strip()
+            break
+
+    if not referee_val and nodes_list:
+        ref_pat = re.compile(
+            r"(?:Árbitro|Arbitro|Referee)\s*[:\-]?\s*([A-ZÁÉÍÓÚÑÜ][A-Za-zÀ-ÿ'\-]+(?:\s+[A-ZÁÉÍÓÚÑÜ][A-Za-zÀ-ÿ'\-]+){1,3})"
+        )
+        for n in nodes_list:
+            if not isinstance(n, dict):
+                continue
+            nid_u = str(n.get("node_id") or "").upper()
+            ntype_u = str(n.get("node_type") or "").upper()
+            lbl = str(n.get("label") or "")
+            if (
+                "REFEREE" in ntype_u
+                or nid_u.startswith(("N_CTX_REF", "N_REF", "CONTEXT_REFEREE"))
+                or any(k in lbl.upper() for k in ("ÁRBITRO", "ARBITRO", "REFEREE"))
+            ):
+                m = ref_pat.search(lbl)
+                if m:
+                    referee_val = m.group(1).strip()
+                    break
+
+    return venue_val, referee_val
+
+
 def cmd_init_run(args: argparse.Namespace) -> None:
     db = PonyHypergraphDB()
     info = db.init_fixture_and_run(
@@ -149,6 +215,7 @@ def cmd_init_run(args: argparse.Namespace) -> None:
 
 
 def cmd_run_pipeline(args: argparse.Namespace) -> None:
+    t_pipeline_start = time.perf_counter()
     db = PonyHypergraphDB()
     run_dir = BASE_DIR / "runs" / args.run_id
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -170,8 +237,10 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
     seed = int(bundle.get("seed", 42))
     n_sims = int(bundle.get("n_sims", 5000))
     dc_rho = float(bundle.get("dixon_coles_rho", -0.07))
+    nodes_list = bundle.get("nodes", [])
 
     # 0. Temporal-Core integration: load 0_fixture.json if present & compute temporal floor
+    t_p0 = time.perf_counter()
     fixture_file = run_dir / "0_fixture.json"
     as_of_utc = bundle.get("as_of_utc")
     kickoff_utc = bundle.get("kickoff_utc")
@@ -192,9 +261,11 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
     if fix_meta and kickoff_utc and (fix_meta.get("temporal_core") or {}).get("kickoff_utc") == "UNSPECIFIED":
         fix_meta["temporal_core"] = temporal_ctx
         fixture_file.write_text(json.dumps(fix_meta, indent=2, ensure_ascii=False), encoding="utf-8")
-    if kickoff_utc or bundle.get("competition"):
+
+    venue_val, referee_val = _extract_venue_and_referee(bundle, fix_meta, nodes_list)
+    comp_val = str(bundle.get("competition") or "").strip()
+    if kickoff_utc or (comp_val and comp_val != "PENDING_VERIFICATION") or venue_val or referee_val:
         try:
-            comp_val = str(bundle.get("competition") or "").strip()
             with db._connect() as f_conn:
                 if kickoff_utc:
                     f_conn.execute(
@@ -205,6 +276,16 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
                     f_conn.execute(
                         "UPDATE fixtures SET competition = ? WHERE fixture_id = ? AND competition IN ('PENDING_VERIFICATION', 'OFFICIALLY_VERIFIED', '')",
                         (comp_val, fixture_id),
+                    )
+                if venue_val:
+                    f_conn.execute(
+                        "UPDATE fixtures SET venue = ? WHERE fixture_id = ? AND (venue IS NULL OR TRIM(venue) = '' OR UPPER(venue) IN ('NONE', 'NULL', 'UNSPECIFIED', 'VENUE_UNCONFIRMED'))",
+                        (venue_val, fixture_id),
+                    )
+                if referee_val:
+                    f_conn.execute(
+                        "UPDATE fixtures SET referee = ? WHERE fixture_id = ? AND (referee IS NULL OR TRIM(referee) = '' OR UPPER(referee) IN ('REFEREE_UNCONFIRMED', 'UNCONFIRMED', 'NONE', 'NULL'))",
+                        (referee_val, fixture_id),
                     )
         except Exception:
             pass
@@ -219,9 +300,9 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
     cat_ok, cat_errors = validate_catalog_exact_40()
     if not cat_ok:
         raise ValueError(f"Catalog validation failed: {cat_errors}")
+    phase0_temporal_ms = round((time.perf_counter() - t_p0) * 1000.0, 3)
 
     # 2. Populate Hypergraph Nodes, Causal Edges, Sources & Observations in a single transaction + export Graphify JSON
-    nodes_list = bundle.get("nodes", [])
     edges_list = bundle.get("causal_edges", [])
     sources_list = bundle.get("sources", []) or []
     observations_list = list(bundle.get("observations", []) or [])
@@ -278,11 +359,18 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
                     }
                 )
                 seen_obs.add((subj, m_k))
+    phase4b_graphify_ms = 0.0
+    phase5a_params_ms = 0.0
+    phase5b_simulate_ms = 0.0
+    phase5c_inventory_ms = 0.0
+    phase6a_selector_ms = 0.0
+
     with start_sentry_agent_span(
         agent_name="dir-orchestrator",
         conversation_id=run_id,
         description=f"PONY-ULTRA FT_90 pipeline for {fixture_id}",
     ):
+        t_p4b = time.perf_counter()
         with start_sentry_span("pony.phase4.hypergraph", "Load Hypergraph, Sheaf & Graphify"):
             with start_sentry_tool_span(
                 "load_graph_and_graphify",
@@ -304,15 +392,20 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
                 contradictions_map = {c["target_node_id"]: c for c in contradictions}
                 graph_support_map = db.compute_market_graph_support(fixture_id, run_id)
 
-                # Export native Graphify-Labs/graphify graph.json in a single SQLite pass to both run_dir and workspace
+                # Export native Graphify-Labs/graphify graph.json in a single SQLite pass to run_dir and latest_match_graph.json
+                extra_graph_paths = [BASE_DIR / "runs" / "latest_match_graph.json"]
+                if bool(getattr(args, "update_workspace_graph", False)):
+                    extra_graph_paths.append(BASE_DIR / "graphify-out" / "graph.json")
                 graphify_stats = db.export_graphify_json(
                     fixture_id,
                     run_id,
                     run_dir / "graphify-out" / "graph.json",
-                    extra_out_paths=[BASE_DIR / "graphify-out" / "graph.json"],
+                    extra_out_paths=extra_graph_paths,
                 )
+        phase4b_graphify_ms = round((time.perf_counter() - t_p4b) * 1000.0, 3)
 
         # 3. Build TeamParams, apply Temporal-Core XI floor + Causal Graph & Instinct physical modulations
+        t_p5a = time.perf_counter()
         with start_sentry_span("pony.phase5a.params", "Graph -> TeamParams Modulation"):
             home_params, h_unknown = team_params_from_config(bundle["home_params"])
             away_params, a_unknown = team_params_from_config(bundle["away_params"])
@@ -328,7 +421,9 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
                 active_instincts=active_instincts,
                 set_piece_info=bundle.get("set_piece_gate") or bundle.get("set_piece_audit"),
             )
+        phase5a_params_ms = round((time.perf_counter() - t_p5a) * 1000.0, 3)
 
+        t_p5b = time.perf_counter()
         with start_sentry_span("pony.phase5b.simulate", f"Simulate {n_sims} FT_90"):
             with start_sentry_tool_span(
                 "simulate_fixture_ft90",
@@ -339,8 +434,10 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
                 sim_bundle = simulate_fixture_ft90(home_params, away_params, n_sims=n_sims, seed=seed, dixon_coles_rho=dc_rho)
                 if not sim_bundle["invariants_ok"]:
                     raise RuntimeError(f"Simulation invariants violated: {sim_bundle['invariant_errors']}")
+        phase5b_simulate_ms = round((time.perf_counter() - t_p5b) * 1000.0, 3)
 
         # 4. Build 40-Market Inventory & Evaluate 100% of Active Offers with Benchmark Generation (Feature 4)
+        t_p5c = time.perf_counter()
         offers: List[Dict[str, Any]] = list(bundle.get("offers", []))
 
         # Discover categories lacking non-colliding commercial offers to generate canonical benchmark lines
@@ -372,16 +469,16 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
         )
         not_offered_set = {str(c).zfill(2) for c in not_offered_cats if str(c).strip()}
 
-        missing_cat_ids = [m.category_id for m in CANONICAL_40_MARKETS if m.category_id not in offered_non_colliding_cats]
+        missing_cat_ids = [
+            m.category_id
+            for m in CANONICAL_40_MARKETS
+            if m.category_id not in offered_non_colliding_cats and m.category_id not in not_offered_set
+        ]
         benchmark_offers = generate_canonical_benchmark_offers(
             sim_bundle["records"],
             missing_cat_ids,
             existing_offers=offers,
         )
-        for b_off in benchmark_offers:
-            if str(b_off.get("category_id", "")).zfill(2) in not_offered_set:
-                b_off["is_not_offered_benchmark"] = True
-                b_off["offer_status"] = "NOT_OFFERED_VERIFIED"
 
         all_offers = offers + benchmark_offers
         inventory_offers = [
@@ -400,6 +497,9 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
             if str(o.get("offer_status", "AVAILABLE")).strip().upper() != "NOT_OFFERED_VERIFIED"
             and not o.get("is_not_offered_benchmark")
         ]
+        phase5c_inventory_ms = round((time.perf_counter() - t_p5c) * 1000.0, 3)
+
+        t_p6a = time.perf_counter()
         with start_sentry_span("pony.phase5c.selector", "Evaluate 40 Markets & K2 Selector"):
             with start_sentry_tool_span(
                 "selector_k2_top3",
@@ -431,8 +531,23 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
                     max_player_props=max_p,
                     min_collective_props=min_c,
                 )
+        phase6a_selector_ms = round((time.perf_counter() - t_p6a) * 1000.0, 3)
 
     # 6. Write Auditable Stage Outputs & Immutable SHA256 Receipt
+    t_pers = time.perf_counter()
+    selected_rank_by_key = {
+        str(p.get("selection_key")): p.get("pick_rank")
+        for p in selection_result.get("selected_picks", [])
+        if p.get("selection_key") is not None
+    }
+    eligible_rows = []
+    for e in eligible:
+        row = {k: v for k, v in e.items() if k not in ("hit_vector", "hit_mask", "half_win_mask")}
+        s_key = str(e.get("selection_key", ""))
+        rank_val = selected_rank_by_key.get(s_key, e.get("pick_rank"))
+        row["pick_rank"] = rank_val if rank_val in (1, 2, 3) else None
+        eligible_rows.append(row)
+
     (run_dir / "1_market_inventory_40.json").write_text(
         json.dumps(inventory_40, indent=2, ensure_ascii=False), encoding="utf-8"
     )
@@ -456,10 +571,7 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
                 "eligible_count": len(eligible),
                 "rejected_count": len(rejected),
                 "rejected": rejected,
-                "eligible": [
-                    {k: v for k, v in e.items() if k not in ("hit_vector", "hit_mask")}
-                    for e in eligible
-                ],
+                "eligible": eligible_rows,
             },
             indent=2,
             ensure_ascii=False,
@@ -535,6 +647,17 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
         dependency_matrix=selection_result["dependency_matrix"],
         receipt_sha256=receipt_sha256,
     )
+    sqlite_persist_ms = round((time.perf_counter() - t_pers) * 1000.0, 3)
+    master_output["pipeline_timings_ms"] = {
+        "phase0_temporal_ms": phase0_temporal_ms,
+        "phase4b_graphify_ms": phase4b_graphify_ms,
+        "phase5a_params_ms": phase5a_params_ms,
+        "phase5b_simulate_ms": phase5b_simulate_ms,
+        "phase5c_inventory_ms": phase5c_inventory_ms,
+        "phase6a_selector_ms": phase6a_selector_ms,
+        "sqlite_persist_ms": sqlite_persist_ms,
+        "total_cpu_ms": round((time.perf_counter() - t_pipeline_start) * 1000.0, 3),
+    }
 
     # Sync run trace + spans + pick spans + 21 scores to Langfuse Pro Cloud (unless --no-langfuse)
     if not getattr(args, "no_langfuse", False):
@@ -663,7 +786,7 @@ def cmd_validate_bundle(args: argparse.Namespace) -> None:
 
 
 def cmd_query_graph(args: argparse.Namespace) -> None:
-    db = PonyHypergraphDB()
+    db = _open_hypergraph_db_ro()
     out: Dict[str, Any] = {
         "active_instincts": db.get_active_instincts(),
         "recent_runs": db.list_runs(limit=5),
@@ -712,6 +835,7 @@ def main() -> None:
     p_run.add_argument("--input-bundle", default=None)
     p_run.add_argument("--full-json", action="store_true", help="Print full JSON instead of RTK compact digest")
     p_run.add_argument("--no-langfuse", action="store_true", help="Skip Langfuse Cloud ingestion")
+    p_run.add_argument("--update-workspace-graph", action="store_true", help="Also overwrite workspace graphify-out/graph.json")
     p_run.set_defaults(func=cmd_run_pipeline)
 
     p_pm = sub.add_parser("post-mortem", help="Run Knowledge-Dream calibration, instinct update & Langfuse empirical scores")
@@ -751,10 +875,9 @@ def main() -> None:
             args.func(args)
     except Exception as exc:
         capture_sentry_exception(exc, component="cli", tags={"cli.cmd": str(args.cmd)})
-        flush_sentry(timeout=2.0)
         raise
     finally:
-        flush_sentry(timeout=0.4)
+        flush_sentry(timeout=0.5)
 
 
 if __name__ == "__main__":

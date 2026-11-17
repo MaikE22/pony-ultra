@@ -19,8 +19,8 @@ Tu misión es ejecutar los **Sistemas A y B** para el partido asignado usando el
 ## Checklist Obligatorio de Extracción
 1. **Identidad, `kickoff_utc` y Clasificación Oficial (A1/A2):** Fecha y hora UTC exactas (`kickoff_utc`), torneo, posición, puntos e incentivo reglamentario real. Verifica el régimen temporal con `pony_temporal_check` MCP.
 2. **Calendario Multicompetición 21 días y Descanso Obligatorio (A3):**
-   - Evalúa todos los partidos jugados en Liga + Copa + Continental + Selecciones en ventana de 21 días.
-   - Es OBLIGATORIO incluir los campos numéricos `rest_days` (días efectivos desde el último partido, float/int) y `matches_21d` (total de partidos en 21 días, int) dentro de `home_params` y `away_params`. Esto garantiza que la compuerta de 5 pilares `rest_21d_ok` sea `True`.
+   - Evalúa todos los partidos reales jugados en Liga + Copa + Continental + Selecciones en la ventana estricta de los últimos 21 días calendario (ej. en parón FIFA internacional normalmente son `1–2` partidos, PROHIBIDO confundir o copiar `sample_n` de torneo hacia `matches_21d`).
+   - Es OBLIGATORIO incluir los campos numéricos `rest_days` (días efectivos desde el último partido, float/int) y `matches_21d` (total de partidos reales en 21 días, int) dentro de `home_params` y `away_params`. Esto garantiza que la compuerta de 5 pilares `rest_21d_ok` sea `True`.
 3. **Compuerta Estricta Anti-Alucinaciones de Entrenador (DT / Manager):**
    - **PROHIBIDO TERMINANTEMENTE** asignar DTs por memoria entrenada, asociación antigua o historia pasada (ej. Zinedine Zidane, Roberto Mancini, Slaven Bilić, Mark van Bommel, etc.).
    - Se EXIGE validación en tiempo real con fuentes oficiales actuales (sitio oficial del club, web de la liga, Transfermarkt o noticias de prensa recientes).

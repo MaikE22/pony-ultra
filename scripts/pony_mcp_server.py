@@ -50,7 +50,6 @@ from pony_engine.langfuse_bridge import (
 
 _ENGINE_RELOAD_ORDER = (
     "pony_engine",
-    "pony_engine.sentry_telemetry",
     "pony_engine.catalog_40",
     "pony_engine.team_aliases",
     "pony_engine.hypergraph_db",
@@ -135,6 +134,12 @@ def _ensure_fresh_engine_modules(force: bool = False) -> bool:
         sync_skills_to_langfuse = lf_mod.sync_skills_to_langfuse
 
     _LAST_ENGINE_MTIME_NS = current_mtime
+    try:
+        from pony_engine.sentry_telemetry import init_sentry as _reassert_init_sentry
+
+        _reassert_init_sentry(component="mcp_server")
+    except Exception:
+        pass
     return True
 
 
@@ -342,7 +347,11 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
             break
     if not explicit_roles_present:
         warnings.append("One or more player_profiles omitted explicit 'role'; reconciled from graph/lineup where possible")
-    from scripts.hook_gate import _resolve_player_target, _validate_player_profiles_list
+    from scripts.hook_gate import (
+        _collect_bundle_hygiene_warnings,
+        _resolve_player_target,
+        _validate_player_profiles_list,
+    )
     prof_errors, prof_warnings = _validate_player_profiles_list(
         h_raw,
         a_raw,
@@ -354,6 +363,7 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
     )
     errors.extend(prof_errors)
     warnings.extend(prof_warnings)
+    warnings.extend(_collect_bundle_hygiene_warnings(bundle))
     h_profiles = (
         {str(p.get("player") or p.get("player_name") or p.get("name") or "").strip() for p in h_raw if isinstance(p, dict)}
         if isinstance(h_raw, list)
@@ -636,6 +646,21 @@ def handle_tool_call(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
             _db_instance = PonyHypergraphDB()
         return _db_instance
 
+    def _open_db_ro() -> PonyHypergraphDB:
+        import inspect
+        import sqlite3
+
+        try:
+            sig = inspect.signature(PonyHypergraphDB.__init__)
+            if "read_only" in sig.parameters:
+                return PonyHypergraphDB(read_only=True)
+        except (TypeError, ValueError, FileNotFoundError, sqlite3.OperationalError):
+            pass
+        try:
+            return PonyHypergraphDB(read_only=True)
+        except (TypeError, FileNotFoundError, sqlite3.OperationalError):
+            return PonyHypergraphDB()
+
     if name == "pony_init_run":
         info = get_db().init_fixture_and_run(
             home_team=args["home"],
@@ -666,7 +691,7 @@ def handle_tool_call(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
         rid = args.get("run_id")
         nid = args.get("node_id")
         top_k = int(args.get("top_k", 5))
-        db = get_db()
+        db = _open_db_ro()
         out: Dict[str, Any] = {
             "active_instincts": db.get_active_instincts(),
             "recent_runs": db.list_runs(limit=5),
@@ -695,6 +720,7 @@ def handle_tool_call(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
             input_bundle=str(bundle_path),
             full_json=False,
             no_langfuse=bool(args.get("no_langfuse", False)),
+            update_workspace_graph=False,
         )
         with redirect_stdout(buf):
             cmd_run_pipeline(ns)
@@ -825,6 +851,7 @@ def main() -> None:
                 params = req.get("params", {})
                 t_name = params.get("name", "")
                 t_args = params.get("arguments", {}) or {}
+                should_flush = t_name in ("pony_run_pipeline", "pony_post_mortem", "pony_langfuse_sync_run")
                 try:
                     conv_id = str(
                         t_args.get("run_id")
@@ -845,6 +872,8 @@ def main() -> None:
                                 description=f"MCP tool {t_name}",
                             ):
                                 res_obj = handle_tool_call(t_name, t_args)
+                    if should_flush:
+                        flush_sentry(timeout=0.35)
                     text_out = res_obj["rtk_compact_digest"] if isinstance(res_obj, dict) and "rtk_compact_digest" in res_obj else json.dumps(res_obj, indent=2, ensure_ascii=False)
                     resp = {
                         "jsonrpc": "2.0",
@@ -856,6 +885,7 @@ def main() -> None:
                     }
                 except Exception as exc:
                     capture_sentry_exception(exc, component="mcp_server", tags={"mcp.tool": str(t_name)})
+                    flush_sentry(timeout=0.35)
                     resp = {
                         "jsonrpc": "2.0",
                         "id": req_id,
@@ -874,6 +904,7 @@ def main() -> None:
                 }
         except Exception as exc:
             capture_sentry_exception(exc, component="mcp_server", tags={"mcp.method": str(method)})
+            flush_sentry(timeout=0.35)
             resp = {
                 "jsonrpc": "2.0",
                 "id": req_id,
@@ -883,7 +914,7 @@ def main() -> None:
         sys.stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
         sys.stdout.flush()
 
-    flush_sentry(timeout=1.5)
+    flush_sentry(timeout=0.5)
 
 
 if __name__ == "__main__":

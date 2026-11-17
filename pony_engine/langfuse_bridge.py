@@ -17,11 +17,13 @@ Connects:
 10. Offline Outbox JSONL fallback & auto-flush (`D:\\GOAL\\memory\\langfuse_outbox.jsonl`) with exponential backoff on 429/5xx.
 """
 import base64
+import concurrent.futures
 import hashlib
 import json
 import os
 import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -171,22 +173,50 @@ PONY_SCORE_CONFIGS: Dict[str, Dict[str, Any]] = {
 
 _SCORE_CONFIG_CACHE: Dict[str, str] = {}
 _PROJECT_ID: Optional[str] = None
+_SCORE_CONFIG_CACHE_BY_CONTEXT: Dict[Tuple[str, str], Dict[str, str]] = {}
+_PROJECT_ID_BY_CONTEXT: Dict[Tuple[str, str], Optional[str]] = {}
+_SCORE_CONFIG_ACTIVE_CONTEXT: Optional[Tuple[str, str]] = None
+_ENV_LOCK = threading.Lock()
+_CACHE_LOCK = threading.Lock()
+
+
+def _sync_score_config_context(cfg: Dict[str, Any]) -> Tuple[str, str]:
+    """Scopes in-process _SCORE_CONFIG_CACHE per (host, public_key) while preserving flat dict API."""
+    global _PROJECT_ID, _SCORE_CONFIG_ACTIVE_CONTEXT
+    ctx = (str(cfg.get("host", "")), str(cfg.get("public_key", "")))
+    with _CACHE_LOCK:
+        if _SCORE_CONFIG_ACTIVE_CONTEXT == ctx:
+            if not _SCORE_CONFIG_CACHE:
+                _SCORE_CONFIG_CACHE_BY_CONTEXT.pop(ctx, None)
+                _PROJECT_ID_BY_CONTEXT.pop(ctx, None)
+            return ctx
+        if _SCORE_CONFIG_ACTIVE_CONTEXT is not None and _SCORE_CONFIG_CACHE:
+            _SCORE_CONFIG_CACHE_BY_CONTEXT[_SCORE_CONFIG_ACTIVE_CONTEXT] = dict(_SCORE_CONFIG_CACHE)
+            _PROJECT_ID_BY_CONTEXT[_SCORE_CONFIG_ACTIVE_CONTEXT] = _PROJECT_ID
+        _SCORE_CONFIG_CACHE.clear()
+        saved = _SCORE_CONFIG_CACHE_BY_CONTEXT.get(ctx)
+        if saved:
+            _SCORE_CONFIG_CACHE.update(saved)
+        _PROJECT_ID = _PROJECT_ID_BY_CONTEXT.get(ctx)
+        _SCORE_CONFIG_ACTIVE_CONTEXT = ctx
+        return ctx
 
 
 def _load_dotenv_if_needed() -> None:
     if ENV_PATH.exists():
-        try:
-            for raw_line in ENV_PATH.read_text(encoding="utf-8").splitlines():
-                line = raw_line.strip()
-                if not line or line.startswith("#") or "=" not in line:
-                    continue
-                k, v = line.split("=", 1)
-                k = k.strip()
-                v = v.strip().strip('"').strip("'")
-                if k and k not in os.environ:
-                    os.environ[k] = v
-        except Exception:
-            pass
+        with _ENV_LOCK:
+            try:
+                for raw_line in ENV_PATH.read_text(encoding="utf-8").splitlines():
+                    line = raw_line.strip()
+                    if not line or line.startswith("#") or "=" not in line:
+                        continue
+                    k, v = line.split("=", 1)
+                    k = k.strip()
+                    v = v.strip().strip('"').strip("'")
+                    if k and k not in os.environ:
+                        os.environ[k] = v
+            except Exception:
+                pass
 
 
 def get_langfuse_config() -> Dict[str, Any]:
@@ -303,7 +333,7 @@ def _get_project_id() -> Optional[str]:
 def ensure_score_configs(force: bool = False) -> Dict[str, Any]:
     """
     Ensures all 21 PONY-ULTRA Score Configs (15 pre-match + 6 post-mortem) exist in Langfuse Pro Cloud.
-    Populates in-memory cache and returns mapping of score_name -> config_id.
+    Populates in-memory cache scoped per (host, public_key) and returns mapping of score_name -> config_id.
     """
     global _SCORE_CONFIG_CACHE, _PROJECT_ID
     cfg = get_langfuse_config()
@@ -311,6 +341,8 @@ def ensure_score_configs(force: bool = False) -> Dict[str, Any]:
         return {"status": "SKIPPED_DISABLED", "configs": {}}
     if not cfg["configured"]:
         return {"status": "SKIPPED_NO_CREDENTIALS", "configs": {}}
+
+    ctx = _sync_score_config_context(cfg)
 
     if not force and len(_SCORE_CONFIG_CACHE) >= len(PONY_SCORE_CONFIGS):
         return {
@@ -366,6 +398,10 @@ def ensure_score_configs(force: bool = False) -> Dict[str, Any]:
     for name, cid in existing.items():
         if name not in _SCORE_CONFIG_CACHE:
             _SCORE_CONFIG_CACHE[name] = cid
+
+    with _CACHE_LOCK:
+        _SCORE_CONFIG_CACHE_BY_CONTEXT[ctx] = dict(_SCORE_CONFIG_CACHE)
+        _PROJECT_ID_BY_CONTEXT[ctx] = _PROJECT_ID
 
     return {
         "status": "OK" if not errors else "PARTIAL",
@@ -704,6 +740,142 @@ def _make_otel_span(
     return span_dict
 
 
+def _resolve_span_windows_ns(
+    base_ns: int,
+    timings_ms: Optional[Dict[str, Any]] = None,
+    n_picks: int = 3,
+) -> Dict[str, Any]:
+    """
+    Computes OTLP span [start_ns, end_ns] windows using real measured `pipeline_timings_ms`
+    when available, falling back cleanly to deterministic offsets when absent.
+    """
+    ms = 1_000_000
+    if not isinstance(timings_ms, dict) or not any(
+        isinstance(timings_ms.get(k), (int, float)) and not isinstance(timings_ms.get(k), bool)
+        for k in (
+            "phase0_temporal_ms",
+            "phase4b_graphify_ms",
+            "phase5a_params_ms",
+            "phase5b_simulate_ms",
+            "phase6a_selector_ms",
+            "total_cpu_ms",
+        )
+    ):
+        return {
+            "timing_source": "deterministic_fallback",
+            "root": (base_ns, base_ns + 1450 * ms),
+            "phase0": (base_ns + 20 * ms, base_ns + 90 * ms),
+            "phase1": (base_ns + 100 * ms, base_ns + 360 * ms),
+            "phase2": (base_ns + 110 * ms, base_ns + 410 * ms),
+            "phase4a": (base_ns + 120 * ms, base_ns + 470 * ms),
+            "phase4b": (base_ns + 480 * ms, base_ns + 620 * ms),
+            "phase5a": (base_ns + 630 * ms, base_ns + 730 * ms),
+            "phase5b": (base_ns + 740 * ms, base_ns + 1040 * ms),
+            "phase6a": (base_ns + 1050 * ms, base_ns + 1380 * ms),
+            "phase6b": (base_ns + 1150 * ms, base_ns + 1350 * ms),
+            "picks": {
+                r: (base_ns + (1200 + r * 40) * ms, base_ns + (1260 + r * 40) * ms)
+                for r in range(1, max(4, n_picks + 1))
+            },
+        }
+
+    def _dur_ns(key: str, default_ms: float, min_ns: int = 1_000) -> int:
+        raw_v = timings_ms.get(key)
+        try:
+            fval = float(raw_v) if raw_v is not None else default_ms
+        except (TypeError, ValueError):
+            fval = default_ms
+        return max(min_ns, round(max(0.001, fval) * ms))
+
+    cur = base_ns
+    p0_s = cur
+    p0_e = p0_s + _dur_ns("phase0_temporal_ms", 2.0)
+    cur = p0_e
+
+    p1_s = cur
+    p1_e = p1_s + _dur_ns("phase5c_inventory_ms" if "phase1_ms" not in timings_ms else "phase1_ms", 2.0)
+    p2_s = cur
+    p2_e = p2_s + _dur_ns("phase2_ms", 1.0)
+    p4a_s = cur
+    p4a_e = p4a_s + _dur_ns("phase4a_ms", 1.0)
+    cur = max(p1_e, p2_e, p4a_e)
+
+    p4b_s = cur
+    p4b_e = p4b_s + _dur_ns("phase4b_graphify_ms", 20.0)
+    cur = p4b_e
+
+    p5a_s = cur
+    p5a_e = p5a_s + _dur_ns("phase5a_params_ms", 10.0)
+    cur = p5a_e
+
+    p5b_s = cur
+    p5b_e = p5b_s + _dur_ns("phase5b_simulate_ms", 100.0)
+    cur = p5b_e
+
+    p6a_s = cur
+    p6a_dur = _dur_ns("phase6a_selector_ms", 50.0, min_ns=10_000)
+    p6a_e = p6a_s + p6a_dur
+
+    p6b_s = p6a_s
+    p6b_e = p6a_s + max(2_000, p6a_dur // 2)
+    rem_ns = max(3_000, p6a_e - p6b_e)
+    slot_cnt = max(1, n_picks)
+    step_ns = max(1_000, rem_ns // slot_cnt)
+    picks_win: Dict[int, Tuple[int, int]] = {}
+    for r in range(1, max(4, n_picks + 1)):
+        ps = min(p6a_e - 1_000, p6b_e + (r - 1) * step_ns)
+        pe = min(p6a_e, ps + step_ns)
+        if pe <= ps:
+            pe = ps + 1_000
+        picks_win[r] = (ps, pe)
+
+    root_total_ns = _dur_ns("total_cpu_ms", 10.0)
+    root_e = max(p6a_e, base_ns + root_total_ns)
+
+    return {
+        "timing_source": "perf_counter",
+        "root": (base_ns, root_e),
+        "phase0": (p0_s, p0_e),
+        "phase1": (p1_s, p1_e),
+        "phase2": (p2_s, p2_e),
+        "phase4a": (p4a_s, p4a_e),
+        "phase4b": (p4b_s, p4b_e),
+        "phase5a": (p5a_s, p5a_e),
+        "phase5b": (p5b_s, p5b_e),
+        "phase6a": (p6a_s, p6a_e),
+        "phase6b": (p6b_s, p6b_e),
+        "picks": picks_win,
+    }
+
+
+def _build_otlp_payload(
+    spans: List[Dict[str, Any]],
+    v_tag: str,
+    release_tag: str,
+) -> Dict[str, Any]:
+    """Wraps OTLP v4 spans in the canonical OpenTelemetry resourceSpans envelope."""
+    return {
+        "resourceSpans": [
+            {
+                "resource": {
+                    "attributes": [
+                        _otel_attr_str("service.name", "pony-ultra-engine"),
+                        _otel_attr_str("langfuse.environment", _langfuse_env()),
+                        _otel_attr_str("langfuse.version", v_tag),
+                        _otel_attr_str("langfuse.release", release_tag),
+                    ]
+                },
+                "scopeSpans": [
+                    {
+                        "scope": {"name": "pony.ultra.otel.tracer", "version": v_tag},
+                        "spans": spans,
+                    }
+                ],
+            }
+        ]
+    }
+
+
 def build_run_ingestion_batch(
     master_output: Dict[str, Any],
     bundle: Optional[Dict[str, Any]] = None,
@@ -752,7 +924,6 @@ def build_run_ingestion_batch(
         digest_seed = hashlib.sha256(f"{run_id}:{master_output.get('receipt_sha256', '')}".encode("utf-8")).hexdigest()[:8]
         # Deterministic timestamp anchored cleanly within v3.6 window (prevents duplicate spans on re-sync)
         base_ns = (1_763_000_000 + (int(digest_seed, 16) % 86_400)) * 1_000_000_000
-    ms = 1_000_000
 
     h_name = (bundle or {}).get("home_params", {}).get("name") or fixture_id.split("_vs_")[0].replace("fix_", "")
     a_name = (bundle or {}).get("away_params", {}).get("name") or (
@@ -805,6 +976,23 @@ def build_run_ingestion_batch(
     ]
 
     spans: List[Dict[str, Any]] = []
+    timings_ms = master_output.get("pipeline_timings_ms")
+    win = _resolve_span_windows_ns(base_ns, timings_ms, n_picks=len(selected_picks))
+    root_metadata: Dict[str, Any] = {
+        "schema_version": master_output.get("schema_version", f"pony-{v_tag}"),
+        "run_id": run_id,
+        "historical_as_of_utc": t_core.get("as_of_utc", ""),
+        "kickoff_utc": t_core.get("kickoff_utc", ""),
+        "invariants_ok": master_output.get("invariants_ok", True),
+        "god_nodes_top3": [g.get("node_id") for g in god_nodes[:3]],
+        "modulations_applied": g_mods.get("modulations", []),
+        "coverage_verified": cert.get("coverage_verified", True),
+        "total_elegibles": cert.get("total_elegibles", 0),
+        "evaluadas_universalmente": cert.get("evaluadas_universalmente", 0),
+        "timing_source": win["timing_source"],
+    }
+    if isinstance(timings_ms, dict) and timings_ms:
+        root_metadata["pipeline_timings_ms"] = timings_ms
 
     # 1. Root Agent Span (dir-orchestrator)
     spans.append(
@@ -814,8 +1002,8 @@ def build_run_ingestion_batch(
             parent_span_id_hex=None,
             name=f"PONY-ULTRA {v_tag} | {h_name} vs {a_name}",
             obs_type="agent",
-            start_ns=base_ns,
-            end_ns=base_ns + 1450 * ms,
+            start_ns=win["root"][0],
+            end_ns=win["root"][1],
             input_obj={
                 "run_id": run_id,
                 "fixture_id": fixture_id,
@@ -859,18 +1047,7 @@ def build_run_ingestion_batch(
             model_name=f"pony-dir-orchestrator-{v_tag}",
             level="WARNING" if (not master_output.get("invariants_ok", True) or not cert.get("coverage_verified", True)) else "DEFAULT",
             status_message=("INVARIANT_OR_COVERAGE_WARNING" if (not master_output.get("invariants_ok", True) or not cert.get("coverage_verified", True)) else ""),
-            metadata_map={
-                "schema_version": master_output.get("schema_version", f"pony-{v_tag}"),
-                "run_id": run_id,
-                "historical_as_of_utc": t_core.get("as_of_utc", ""),
-                "kickoff_utc": t_core.get("kickoff_utc", ""),
-                "invariants_ok": master_output.get("invariants_ok", True),
-                "god_nodes_top3": [g.get("node_id") for g in god_nodes[:3]],
-                "modulations_applied": g_mods.get("modulations", []),
-                "coverage_verified": cert.get("coverage_verified", True),
-                "total_elegibles": cert.get("total_elegibles", 0),
-                "evaluadas_universalmente": cert.get("evaluadas_universalmente", 0),
-            },
+            metadata_map=root_metadata,
             is_root=True,
         )
     )
@@ -883,8 +1060,8 @@ def build_run_ingestion_batch(
             parent_span_id_hex=root_span_id_hex,
             name="Phase 0 — Temporal-Core & XI Uncertainty Floor",
             obs_type="tool",
-            start_ns=base_ns + 20 * ms,
-            end_ns=base_ns + 90 * ms,
+            start_ns=win["phase0"][0],
+            end_ns=win["phase0"][1],
             input_obj={"as_of_utc": t_core.get("as_of_utc"), "kickoff_utc": t_core.get("kickoff_utc")},
             output_obj=t_core,
             fixture_id=fixture_id,
@@ -918,8 +1095,8 @@ def build_run_ingestion_batch(
             parent_span_id_hex=root_span_id_hex,
             name="Phase 1 — mkt-scanner-40 (Betano 40 Catalog & Nutmeg FT_90)",
             obs_type="generation",
-            start_ns=base_ns + 100 * ms,
-            end_ns=base_ns + 360 * ms,
+            start_ns=win["phase1"][0],
+            end_ns=win["phase1"][1],
             input_obj={"catalog_size": 40, "settlement_period": "FT_90", "fixture_id": fixture_id},
             output_obj={
                 "offers_count": len(offers_list),
@@ -955,8 +1132,8 @@ def build_run_ingestion_batch(
             parent_span_id_hex=root_span_id_hex,
             name="Phase 2-3 — scout-context (21d Calendar, Referee, Weather & xG)",
             obs_type="generation",
-            start_ns=base_ns + 110 * ms,
-            end_ns=base_ns + 410 * ms,
+            start_ns=win["phase2"][0],
+            end_ns=win["phase2"][1],
             input_obj={"home_team": h_name, "away_team": a_name, "competition": competition},
             output_obj={
                 "shrunk_lambda_home": master_output.get("shrunk_lambda_home"),
@@ -989,8 +1166,8 @@ def build_run_ingestion_batch(
             parent_span_id_hex=root_span_id_hex,
             name="Phase 4A — tac-22-graph (22 Players, 5 Lanes & Causal Edges)",
             obs_type="generation",
-            start_ns=base_ns + 120 * ms,
-            end_ns=base_ns + 470 * ms,
+            start_ns=win["phase4a"][0],
+            end_ns=win["phase4a"][1],
             input_obj={"home_team": h_name, "away_team": a_name, "nodes_declared": len(nodes_list)},
             output_obj={
                 "nodes_loaded": len(nodes_list),
@@ -1016,8 +1193,8 @@ def build_run_ingestion_batch(
             parent_span_id_hex=root_span_id_hex,
             name="Phase 4B — Graphify Hypergraph, God Nodes & Sheaf H^1",
             obs_type="tool",
-            start_ns=base_ns + 480 * ms,
-            end_ns=base_ns + 620 * ms,
+            start_ns=win["phase4b"][0],
+            end_ns=win["phase4b"][1],
             input_obj={"graphify_export": master_output.get("graphify_export", {})},
             output_obj={"god_nodes": god_nodes[:5], "sheaf_contradictions": contradictions},
             fixture_id=fixture_id,
@@ -1035,8 +1212,8 @@ def build_run_ingestion_batch(
             parent_span_id_hex=root_span_id_hex,
             name="Phase 5A — Causal Graph -> Simulator Parameter Modulation",
             obs_type="tool",
-            start_ns=base_ns + 630 * ms,
-            end_ns=base_ns + 730 * ms,
+            start_ns=win["phase5a"][0],
+            end_ns=win["phase5a"][1],
             input_obj={"nodes_inspected": g_mods.get("nodes_inspected", 0)},
             output_obj=g_mods,
             fixture_id=fixture_id,
@@ -1054,8 +1231,8 @@ def build_run_ingestion_batch(
             parent_span_id_hex=root_span_id_hex,
             name="Phase 5B — quant-mod (Joint 2-Phase FT_90 Simulation, 5,000 Runs)",
             obs_type="generation",
-            start_ns=base_ns + 740 * ms,
-            end_ns=base_ns + 1040 * ms,
+            start_ns=win["phase5b"][0],
+            end_ns=win["phase5b"][1],
             input_obj={"n_sims": master_output.get("n_sims", 5000), "dixon_coles_rho": master_output.get("dixon_coles_rho")},
             output_obj={
                 "shrunk_lambda_home": master_output.get("shrunk_lambda_home"),
@@ -1083,8 +1260,8 @@ def build_run_ingestion_batch(
             parent_span_id_hex=root_span_id_hex,
             name="Phase 6A — Selector K2 (Pareto 4D, Bradley-Terry MLE & POPCNT Phi)",
             obs_type="evaluator",
-            start_ns=base_ns + 1050 * ms,
-            end_ns=base_ns + 1380 * ms,
+            start_ns=win["phase6a"][0],
+            end_ns=win["phase6a"][1],
             input_obj={"total_eligibles": cert.get("total_elegibles", 0)},
             output_obj={
                 "pareto_frontier_top8": frontier_top8,
@@ -1162,7 +1339,10 @@ def build_run_ingestion_batch(
             if all(
                 (str(p.get("category_id", "")).zfill(2) not in ("01", "02", "03") or float(p.get("probability", 0.0)) <= 0.89)
                 and float(p.get("probability", 0.0)) < 0.999
-                and bool(p.get("starter_confirmed", True))
+                and (
+                    bool(p.get("starter_confirmed", True))
+                    or (str(p.get("category_id", "")).zfill(2) == "25" and bool(p.get("dnp_rule_verified", False)))
+                )
                 and not bool(p.get("poacher_isolation_risk", False))
                 for p in selected_picks
             )
@@ -1177,6 +1357,7 @@ def build_run_ingestion_batch(
     red_judge_verdict_score = round(
         (round1_regime_nutmeg_ok + round2_graph_support_ok + round3_stress_portfolio_ok) / 3.0, 4
     )
+    eval_stage = str(master_output.get("evaluation_stage") or "automated_pre_grill")
 
     spans.append(
         _make_otel_span(
@@ -1185,8 +1366,8 @@ def build_run_ingestion_batch(
             parent_span_id_hex=selector_span_id_hex,
             name="Phase 6B — red-judge-grill (3-Round Frontier Grill-Me Audit)",
             obs_type="generation",
-            start_ns=base_ns + 1150 * ms,
-            end_ns=base_ns + 1350 * ms,
+            start_ns=win["phase6b"][0],
+            end_ns=win["phase6b"][1],
             input_obj={"frontier_candidates": [c.get("selection_key") for c in frontier_top8]},
             output_obj={
                 "selected_top3": [p.get("selection_key") for p in selected_picks],
@@ -1199,6 +1380,7 @@ def build_run_ingestion_batch(
                     "round2_graph_support_ok": bool(round2_graph_support_ok),
                     "round3_stress_portfolio_ok": bool(round3_stress_portfolio_ok),
                     "verdict_score": red_judge_verdict_score,
+                    "evaluation_stage": eval_stage,
                 },
                 "portfolio_metrics": {
                     "top3_joint_hit_prob": top3_joint_hit_prob,
@@ -1214,6 +1396,7 @@ def build_run_ingestion_batch(
             prompt_name="pony-agent-red-judge-grill",
             prompt_version=1,
             model_name=f"pony-red-judge-{v_tag}",
+            metadata_map={"evaluation_stage": eval_stage},
             level="WARNING" if (orphans_in_top3 > 0 or red_judge_verdict_score < 1.0) else "DEFAULT",
             status_message=("RED_JUDGE_DEGRADED" if (orphans_in_top3 > 0 or red_judge_verdict_score < 1.0) else ""),
         )
@@ -1221,10 +1404,11 @@ def build_run_ingestion_batch(
 
     # 11. Pick-Level Spans & 9 Pick-Level Scores (3 per pick)
     score_events: List[Dict[str, Any]] = []
-    for p in selected_picks:
-        rank = p.get("pick_rank", 1)
+    for p_idx, p in enumerate(selected_picks, start=1):
+        rank = p.get("pick_rank", p_idx)
         p_span_id_hex = deterministic_span_id_hex(f"{trace_id_hex}:pick:{rank}")
         target_name = p.get("target") or p.get("player_name") or "match"
+        p_win = win["picks"].get(p_idx) or win["picks"].get(rank) or win["phase6b"]
         spans.append(
             _make_otel_span(
                 trace_id_hex=trace_id_hex,
@@ -1232,8 +1416,8 @@ def build_run_ingestion_batch(
                 parent_span_id_hex=selector_span_id_hex,
                 name=f"Pick #{rank} — {p.get('selection_key')} (Cat {p.get('category_id')})",
                 obs_type="span",
-                start_ns=base_ns + (1200 + rank * 40) * ms,
-                end_ns=base_ns + (1260 + rank * 40) * ms,
+                start_ns=p_win[0],
+                end_ns=p_win[1],
                 input_obj={
                     "selection_key": p.get("selection_key"),
                     "category_id": p.get("category_id"),
@@ -1351,26 +1535,7 @@ def build_run_ingestion_batch(
             }
         )
 
-    otlp_payload = {
-        "resourceSpans": [
-            {
-                "resource": {
-                    "attributes": [
-                        _otel_attr_str("service.name", "pony-ultra-engine"),
-                        _otel_attr_str("langfuse.environment", _langfuse_env()),
-                        _otel_attr_str("langfuse.version", v_tag),
-                        _otel_attr_str("langfuse.release", release_tag),
-                    ]
-                },
-                "scopeSpans": [
-                    {
-                        "scope": {"name": "pony.ultra.otel.tracer", "version": v_tag},
-                        "spans": spans,
-                    }
-                ],
-            }
-        ]
-    }
+    otlp_payload = _build_otlp_payload(spans, v_tag, release_tag)
 
     return {
         "trace_id": trace_id_hex,
@@ -1430,7 +1595,8 @@ def sync_run_to_langfuse(
     if _is_ephemeral_or_disabled_test(run_id_str, cfg, force_live=force_live):
         t_hex = trace_id_override or deterministic_trace_id_hex(f"trace:{run_id_str}")
         return {"synced": False, "status": "SKIPPED_EPHEMERAL_TEST", "run_id": run_id_str, "trace_id": t_hex}
-    if cfg["configured"] and not _SCORE_CONFIG_CACHE:
+    _sync_score_config_context(cfg)
+    if cfg["configured"] and len(_SCORE_CONFIG_CACHE) < len(PONY_SCORE_CONFIGS):
         try:
             ensure_score_configs()
         except Exception:
@@ -1537,7 +1703,8 @@ def ingest_post_mortem_scores(
             "run_id": run_id,
             "trace_id": deterministic_trace_id_hex(f"trace:{run_id}"),
         }
-    if cfg["configured"] and not _SCORE_CONFIG_CACHE:
+    _sync_score_config_context(cfg)
+    if cfg["configured"] and len(_SCORE_CONFIG_CACHE) < len(PONY_SCORE_CONFIGS):
         try:
             ensure_score_configs()
         except Exception:
@@ -1985,7 +2152,6 @@ def query_langfuse_metrics_v2(from_days: int = 7) -> Dict[str, Any]:
         "toTimestamp": to_iso,
     }
     obs_enc = urllib.parse.quote(json.dumps(obs_query))
-    obs_code, obs_resp = _http_request("GET", f"/api/public/v2/metrics?query={obs_enc}")
 
     # 2. Numeric Scores Averages
     num_query = {
@@ -1996,7 +2162,6 @@ def query_langfuse_metrics_v2(from_days: int = 7) -> Dict[str, Any]:
         "toTimestamp": to_iso,
     }
     num_enc = urllib.parse.quote(json.dumps(num_query))
-    num_code, num_resp = _http_request("GET", f"/api/public/v2/metrics?query={num_enc}")
 
     # 3. Boolean Scores Averages
     bool_query = {
@@ -2007,7 +2172,14 @@ def query_langfuse_metrics_v2(from_days: int = 7) -> Dict[str, Any]:
         "toTimestamp": to_iso,
     }
     bool_enc = urllib.parse.quote(json.dumps(bool_query))
-    bool_code, bool_resp = _http_request("GET", f"/api/public/v2/metrics?query={bool_enc}")
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        f_obs = pool.submit(_http_request, "GET", f"/api/public/v2/metrics?query={obs_enc}")
+        f_num = pool.submit(_http_request, "GET", f"/api/public/v2/metrics?query={num_enc}")
+        f_bool = pool.submit(_http_request, "GET", f"/api/public/v2/metrics?query={bool_enc}")
+        obs_code, obs_resp = f_obs.result()
+        num_code, num_resp = f_num.result()
+        bool_code, bool_resp = f_bool.result()
 
     total_obs = 0
     if obs_code == 200 and isinstance(obs_resp, dict) and obs_resp.get("data"):
@@ -2047,21 +2219,41 @@ def query_langfuse_metrics_v2(from_days: int = 7) -> Dict[str, Any]:
 def query_langfuse_metrics(limit: int = 15) -> Dict[str, Any]:
     """
     Queries live OTLP v4 observations (v2), scores (v3), datasets (v2), prompts (v2), skills (BETA),
-    score configs, and ClickHouse metrics (v2) from Langfuse Pro Cloud v4.78.
+    score configs, and ClickHouse metrics (v2) concurrently from Langfuse Pro Cloud v4.78.
     Zero deprecated endpoints called.
     """
-    o_code, o_resp = _http_request(
-        "GET",
-        f"/api/public/v2/observations?fields=core,basic,time,io,metadata,model,usage,prompt,metrics&limit={int(limit)}",
-    )
-    s_code, s_resp = _http_request("GET", f"/api/public/v3/scores?fields=core,details,subject,annotation&limit={int(limit)}")
-    d_code, d_resp = _http_request("GET", "/api/public/v2/datasets/pony-ultra-golden-fixtures")
-    p_code, p_resp = _http_request("GET", "/api/public/v2/prompts?limit=20")
-    sk_code, sk_resp = _http_request("GET", "/api/public/skills?limit=20")
-    sc_code, sc_resp = _http_request("GET", "/api/public/score-configs?limit=50")
+    get_langfuse_config()
     exp_from = (datetime.now(timezone.utc) - timedelta(days=14)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    exp_code, exp_resp = _http_request("GET", f"/api/public/experiments?fromStartTime={urllib.parse.quote(exp_from)}&limit=10")
-    m2_res = query_langfuse_metrics_v2(from_days=7)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        f_o = pool.submit(
+            _http_request,
+            "GET",
+            f"/api/public/v2/observations?fields=core,basic,time,model,prompt&limit={int(limit)}",
+        )
+        f_s = pool.submit(
+            _http_request,
+            "GET",
+            f"/api/public/v3/scores?fields=core,details,subject,annotation&limit={int(limit)}",
+        )
+        f_d = pool.submit(_http_request, "GET", "/api/public/v2/datasets/pony-ultra-golden-fixtures")
+        f_p = pool.submit(_http_request, "GET", "/api/public/v2/prompts?limit=20")
+        f_sk = pool.submit(_http_request, "GET", "/api/public/skills?limit=20")
+        f_sc = pool.submit(_http_request, "GET", "/api/public/score-configs?limit=50")
+        f_exp = pool.submit(
+            _http_request,
+            "GET",
+            f"/api/public/experiments?fromStartTime={urllib.parse.quote(exp_from)}&limit=10",
+        )
+        f_m2 = pool.submit(query_langfuse_metrics_v2, 7)
+
+        o_code, o_resp = f_o.result()
+        s_code, s_resp = f_s.result()
+        d_code, d_resp = f_d.result()
+        p_code, p_resp = f_p.result()
+        sk_code, sk_resp = f_sk.result()
+        sc_code, sc_resp = f_sc.result()
+        exp_code, exp_resp = f_exp.result()
+        m2_res = f_m2.result()
 
     observations = o_resp.get("data", []) if isinstance(o_resp, dict) else []
     scores = s_resp.get("data", []) if isinstance(s_resp, dict) else []
