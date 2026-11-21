@@ -274,7 +274,7 @@ def test_sentry_spans_no_deprecation_warning_and_disable_atexit(monkeypatch):
     # Real sentry_sdk spans must emit zero DeprecationWarning (no deprecated description= kwarg)
     check_code = r"""
 import sys, warnings
-sys.path.insert(0, r'D:\GOAL')
+sys.path.insert(0, __BASE_DIR__)
 import sentry_sdk
 from pony_engine import sentry_telemetry
 
@@ -289,7 +289,7 @@ with sentry_telemetry.start_sentry_transaction(op='test.tx', name='tx'):
     with sentry_telemetry.start_sentry_tool_span('pony_run_pipeline', agent_name='dir-orchestrator', description='tool desc'):
         pass
 print('NO_DEPRECATION_OK')
-"""
+""".replace("__BASE_DIR__", repr(str(BASE_DIR)))
     res = subprocess.run(
         [sys.executable, "-W", "error::DeprecationWarning", "-c", check_code],
         cwd=str(BASE_DIR),
@@ -463,8 +463,8 @@ def test_mcp_query_hypergraph_opens_read_only_with_fallback(monkeypatch):
 def test_hook_fast_paths_stdlib_only_no_pony_engine():
     check_code = r"""
 import io, json, sys
-sys.path.insert(0, r'D:\GOAL')
-sys.path.insert(0, r'D:\GOAL\scripts')
+sys.path.insert(0, __BASE_DIR__)
+sys.path.insert(0, __SCRIPTS_DIR__)
 import hook_gate
 
 for payload in (
@@ -486,7 +486,7 @@ for payload in (
     pe = [m for m in sys.modules if m == 'pony_engine' or m.startswith('pony_engine.')]
     assert pe == [], f'pony_engine imported on fast path: {pe}'
 print('FAST_PATH_OK')
-"""
+""".replace("__BASE_DIR__", repr(str(BASE_DIR))).replace("__SCRIPTS_DIR__", repr(str(BASE_DIR / "scripts")))
     res = subprocess.run(
         [sys.executable, "-S", "-c", check_code],
         cwd=str(BASE_DIR),
