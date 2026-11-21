@@ -31,15 +31,6 @@ if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
 from pony_engine import __version__
-
-from pony_engine.catalog_40 import (
-    CANONICAL_40_MARKETS,
-    CATALOG_BY_ID,
-    build_default_40_inventory_status,
-    generate_canonical_benchmark_offers,
-    validate_catalog_exact_40,
-)
-from pony_engine.hypergraph_db import PonyHypergraphDB, compute_temporal_context
 from pony_engine.sentry_telemetry import (
     add_sentry_breadcrumb,
     capture_sentry_exception,
@@ -53,6 +44,59 @@ from pony_engine.sentry_telemetry import (
     start_sentry_tool_span,
     start_sentry_transaction,
 )
+
+_CATALOG_40_ATTRS = frozenset(
+    {
+        "CANONICAL_40_MARKETS",
+        "CATALOG_BY_ID",
+        "build_default_40_inventory_status",
+        "generate_canonical_benchmark_offers",
+        "validate_catalog_exact_40",
+    }
+)
+_HYPERGRAPH_DB_ATTRS = frozenset({"PonyHypergraphDB", "compute_temporal_context"})
+
+
+def __getattr__(name: str) -> Any:
+    if name in _CATALOG_40_ATTRS:
+        from pony_engine import catalog_40 as _cat40
+
+        for attr_name in _CATALOG_40_ATTRS:
+            globals().setdefault(attr_name, getattr(_cat40, attr_name))
+        return globals()[name]
+    if name in _HYPERGRAPH_DB_ATTRS:
+        from pony_engine import hypergraph_db as _hgdb
+
+        for attr_name in _HYPERGRAPH_DB_ATTRS:
+            globals().setdefault(attr_name, getattr(_hgdb, attr_name))
+        return globals()[name]
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def _cli_attr(name: str) -> Any:
+    if name in globals():
+        return globals()[name]
+    return __getattr__(name)
+
+
+def _ensure_site_packages_paths() -> None:
+    """Appends standard site-packages paths when invoked with `python -S` without running .pth hooks."""
+    if not getattr(sys.flags, "no_site", 0):
+        return
+    candidates = [
+        Path(sys.prefix) / "Lib" / "site-packages",
+        Path(sys.base_prefix) / "Lib" / "site-packages",
+    ]
+    appdata = os.environ.get("APPDATA")
+    if appdata:
+        py_ver = f"Python{sys.version_info.major}{sys.version_info.minor}"
+        candidates.append(Path(appdata) / "Python" / py_ver / "site-packages")
+    existing = set(sys.path)
+    for cand in candidates:
+        cand_str = str(cand)
+        if cand_str not in existing and cand.is_dir():
+            sys.path.append(cand_str)
+            existing.add(cand_str)
 
 
 def format_rtk_compact_digest(master: Dict[str, Any]) -> str:
@@ -69,10 +113,22 @@ def format_rtk_compact_digest(master: Dict[str, Any]) -> str:
     mods_list = g_mod.get("modulations", [])
     mods_short = "; ".join(str(m) for m in mods_list) if mods_list else "NONE"
     p_depth = cert.get("pareto_dominance_depth", p_met.get("pareto_dominance_depth", 0.90))
+    real_el = cert.get("real_elegibles")
+    synth_el = cert.get("synthetic_benchmarks")
+    elig_str = f"{cert['total_elegibles']}/{cert['evaluadas_universalmente']}"
+    if synth_el:
+        elig_str += f" (real={real_el}, synth={synth_el})"
+    r_aud = master.get("reasoning_audit") or {}
+    r_tag = ""
+    if "reasoning_coefficient" in r_aud:
+        r_tag = (
+            f" | REASONING={r_aud['reasoning_coefficient']:.4f}"
+            f"({r_aud.get('reasoning_grade', 'NA')},lazy={len(r_aud.get('lazy_agent_flags') or [])})"
+        )
     lines = [
         f"=== [RTK COMPACT DIGEST | PONY-ULTRA 3.6] run_id={master['run_id']} | fixture={master['fixture_id']}{lf_tag} ===",
-        f"SIMS={master['n_sims']} (2-Phase 45'+45') | INVARIANTS_OK={master['invariants_ok']} | LAMBDA_SHRUNK=({master['shrunk_lambda_home']}, {master['shrunk_lambda_away']}) | DC_RHO={master['dixon_coles_rho']} | TEMPORAL={t_core.get('temporal_regime', 'STANDARD')} (xi_floor={t_core.get('recommended_xi_uncertainty_floor', 0.065)})",
-        f"K2_CERT: eligibles={cert['total_elegibles']}/{cert['evaluadas_universalmente']} | pareto_opt={cert['pareto_optimal_count']} (depth={p_depth}) | frontier={cert['potenciales_top3']} | pairs={cert['pairwise_comparisons_count']} | BT_CR={cert['bradley_terry_consistency_ratio']} | unresolved={cert['no_resueltas']} | VERIFIED={cert['coverage_verified']}",
+        f"SIMS={master['n_sims']} (2-Phase 45'+45') | INVARIANTS_OK={master['invariants_ok']} | LAMBDA_SHRUNK=({master['shrunk_lambda_home']}, {master['shrunk_lambda_away']}) | DC_RHO={master['dixon_coles_rho']} | TEMPORAL={t_core.get('temporal_regime', 'STANDARD')} (xi_floor={t_core.get('recommended_xi_uncertainty_floor', 0.065)}){r_tag}",
+        f"K2_CERT: eligibles={elig_str} | pareto_opt={cert['pareto_optimal_count']} (depth={p_depth}) | frontier={cert['potenciales_top3']} | pairs={cert['pairwise_comparisons_count']} | BT_CR={cert['bradley_terry_consistency_ratio']} | unresolved={cert['no_resueltas']} | VERIFIED={cert['coverage_verified']}",
         f"GRAPH->SIM_MODS: actions={g_mod.get('applied_count', 0)} [{mods_short}] | RECEIPT_SHA256={master['receipt_sha256']}",
     ]
     script_dist = master.get("script_distribution")
@@ -134,18 +190,36 @@ def format_rtk_compact_digest(master: Dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def _open_hypergraph_db_ro() -> PonyHypergraphDB:
+def _open_hypergraph_db_ro() -> Any:
     """Opens PonyHypergraphDB in read-only mode when supported, with safe fallback."""
+    db_cls = _cli_attr("PonyHypergraphDB")
     try:
-        sig = inspect.signature(PonyHypergraphDB.__init__)
+        sig = inspect.signature(db_cls.__init__)
         if "read_only" in sig.parameters:
-            return PonyHypergraphDB(read_only=True)
+            return db_cls(read_only=True)
     except (TypeError, ValueError, FileNotFoundError, sqlite3.OperationalError):
         pass
     try:
-        return PonyHypergraphDB(read_only=True)
+        return db_cls(read_only=True)
     except (TypeError, FileNotFoundError, sqlite3.OperationalError):
-        return PonyHypergraphDB()
+        return db_cls()
+
+
+def _parse_utc_iso(ts: Any) -> Optional[datetime]:
+    if not isinstance(ts, str):
+        return None
+    s = ts.strip()
+    if not s or s.upper() in ("NONE", "NULL", "UNSPECIFIED"):
+        return None
+    try:
+        if s.endswith("Z"):
+            s = s[:-1] + "+00:00"
+        dt = datetime.fromisoformat(s)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except ValueError:
+        return None
 
 
 def _extract_venue_and_referee(
@@ -153,19 +227,110 @@ def _extract_venue_and_referee(
     fix_meta: Dict[str, Any],
     nodes_list: List[Any],
 ) -> Tuple[Optional[str], Optional[str]]:
-    """Extracts venue and referee from bundle, 0_fixture.json, or referee context nodes."""
-    invalid_vals = {"", "NONE", "NULL", "UNSPECIFIED", "VENUE_UNCONFIRMED", "REFEREE_UNCONFIRMED", "UNCONFIRMED"}
+    """Extracts venue and referee from bundle, 0_fixture.json, or context/referee/venue nodes."""
+    invalid_vals = {
+        "",
+        "NONE",
+        "NULL",
+        "UNSPECIFIED",
+        "VENUE_UNCONFIRMED",
+        "REFEREE_UNCONFIRMED",
+        "UNCONFIRMED",
+        "NO_DISPONIBLE",
+        "TBD",
+        "UNKNOWN",
+    }
+    b_meta = bundle.get("fixture_meta") if isinstance(bundle.get("fixture_meta"), dict) else {}
 
     venue_val: Optional[str] = None
-    for cand_v in (bundle.get("venue"), fix_meta.get("venue")):
-        if isinstance(cand_v, str) and cand_v.strip().upper() not in invalid_vals:
+    for cand_v in (
+        bundle.get("venue"),
+        bundle.get("stadium"),
+        fix_meta.get("venue"),
+        fix_meta.get("stadium"),
+        b_meta.get("venue"),
+        b_meta.get("stadium"),
+    ):
+        if isinstance(cand_v, dict):
+            v_name = str(cand_v.get("name") or cand_v.get("venue") or cand_v.get("stadium") or "").strip()
+            if v_name and v_name.upper() not in invalid_vals:
+                venue_val = v_name
+                break
+        elif isinstance(cand_v, str) and cand_v.strip().upper() not in invalid_vals:
             venue_val = cand_v.strip()
             break
+    if venue_val is None:
+        for cand_dict in (
+            bundle.get("venue_weather"),
+            bundle.get("stadium_weather"),
+            bundle.get("weather"),
+            bundle.get("context"),
+            bundle.get("match_context"),
+            bundle.get("environment"),
+            fix_meta.get("venue_weather"),
+            fix_meta.get("stadium_weather"),
+            fix_meta.get("weather"),
+            b_meta.get("venue_weather"),
+            b_meta.get("stadium_weather"),
+            b_meta.get("weather"),
+        ):
+            if isinstance(cand_dict, dict):
+                v_name = str(cand_dict.get("name") or cand_dict.get("venue") or cand_dict.get("stadium") or "").strip()
+                if v_name and v_name.upper() not in invalid_vals:
+                    venue_val = v_name
+                    break
+
+    if not venue_val and nodes_list:
+        venue_pat = re.compile(r"(?:Estadio|Venue|Stadium|Sede)\s*[:\-]\s*([^|;\n\(\)]+)", re.IGNORECASE)
+        named_venue_pat = re.compile(
+            r"\b((?:Estadio|Stade|Stadion|Stadio)\s+[A-ZÁÉÍÓÚÑÜ][A-Za-zÀ-ÿ0-9'\-\. ]{2,45}?)(?=[,;:\(\)\|]|\s+\d|\s*$)"
+            r"|\b([A-ZÁÉÍÓÚÑÜ][A-Za-zÀ-ÿ'\-\.]+(?:\s+[A-ZÁÉÍÓÚÑÜ][A-Za-zÀ-ÿ'\-\.]+){0,3}\s+(?:Stadium|Arena|Park))\b"
+        )
+        for n in nodes_list:
+            if not isinstance(n, dict):
+                continue
+            for vk in ("venue", "stadium"):
+                nv = n.get(vk)
+                if isinstance(nv, str) and nv.strip().upper() not in invalid_vals:
+                    venue_val = nv.strip()
+                    break
+            if venue_val:
+                break
+            nid_u = str(n.get("node_id") or "").upper()
+            ntype_u = str(n.get("node_type") or "").upper()
+            lbl = str(n.get("label") or "")
+            if (
+                "VENUE" in ntype_u
+                or "STADIUM" in ntype_u
+                or "CONTEXT" in ntype_u
+                or "TACTICAL_SYSTEM" in ntype_u
+                or nid_u.startswith(("N_CTX", "N_VENUE", "N_STADIUM", "CONTEXT_", "N_COACH"))
+            ):
+                mv = venue_pat.search(lbl)
+                if mv:
+                    cand_vs = mv.group(1).strip().rstrip(",.")
+                    if cand_vs and cand_vs.upper() not in invalid_vals:
+                        venue_val = cand_vs
+                        break
+                mv2 = named_venue_pat.search(lbl)
+                if mv2:
+                    cand_vs2 = (mv2.group(1) or mv2.group(2) or "").strip().rstrip(",.")
+                    if cand_vs2 and cand_vs2.upper() not in invalid_vals:
+                        venue_val = cand_vs2
+                        break
 
     referee_val: Optional[str] = None
-    for cand_r in (bundle.get("referee"), fix_meta.get("referee")):
+    for cand_r in (
+        bundle.get("referee"),
+        bundle.get("referee_name"),
+        bundle.get("context_referee"),
+        fix_meta.get("referee"),
+        fix_meta.get("referee_name"),
+        b_meta.get("referee"),
+        b_meta.get("context_referee"),
+    ):
         if isinstance(cand_r, dict):
-            r_name = str(cand_r.get("name") or cand_r.get("referee") or "").strip()
+            r_name = str(cand_r.get("name") or cand_r.get("referee") or cand_r.get("full_name") or "").strip()
             if r_name and r_name.upper() not in invalid_vals:
                 referee_val = r_name
                 break
@@ -175,11 +340,19 @@ def _extract_venue_and_referee(
 
     if not referee_val and nodes_list:
         ref_pat = re.compile(
-            r"(?:Árbitro|Arbitro|Referee)\s*[:\-]?\s*([A-ZÁÉÍÓÚÑÜ][A-Za-zÀ-ÿ'\-]+(?:\s+[A-ZÁÉÍÓÚÑÜ][A-Za-zÀ-ÿ'\-]+){1,3})"
+            r"(?:Árbitro|Arbitro|Referee)\s*(?:principal|central|designado|oficial)?\s*[:\-]?\s*"
+            r"([A-ZÁÉÍÓÚÑÜ][A-Za-zÀ-ÿ'\-.]+(?:\s+(?:de\s+|del\s+|da\s+|dos\s+|van\s+|von\s+)?[A-ZÁÉÍÓÚÑÜ][A-Za-zÀ-ÿ'\-.]+){1,4})"
         )
         for n in nodes_list:
             if not isinstance(n, dict):
                 continue
+            for rk in ("referee_name", "referee"):
+                nr = n.get(rk)
+                if isinstance(nr, str) and nr.strip().upper() not in invalid_vals:
+                    referee_val = nr.strip()
+                    break
+            if referee_val:
+                break
             nid_u = str(n.get("node_id") or "").upper()
             ntype_u = str(n.get("node_type") or "").upper()
             lbl = str(n.get("label") or "")
@@ -190,14 +363,14 @@ def _extract_venue_and_referee(
             ):
                 m = ref_pat.search(lbl)
                 if m:
-                    referee_val = m.group(1).strip()
+                    referee_val = m.group(1).strip().rstrip(".,;")
                     break
 
     return venue_val, referee_val
 
 
 def cmd_init_run(args: argparse.Namespace) -> None:
-    db = PonyHypergraphDB()
+    db = _cli_attr("PonyHypergraphDB")()
     info = db.init_fixture_and_run(
         home_team=args.home,
         away_team=args.away,
@@ -213,6 +386,300 @@ def cmd_init_run(args: argparse.Namespace) -> None:
     print(json.dumps(info, indent=2, ensure_ascii=False))
 
 
+def cmd_temporal_check(args: argparse.Namespace) -> None:
+    as_of_utc = getattr(args, "as_of", None) or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    kickoff_utc = getattr(args, "kickoff", None)
+    res = _cli_attr("compute_temporal_context")(as_of_utc, kickoff_utc)
+    print(json.dumps(res, indent=2, ensure_ascii=False))
+
+
+def backfill_metadata(
+    db: Optional[Any] = None,
+    runs_root: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """
+    Idempotent administrative backfill for historical SQLite rows:
+    1. Rehydrates missing `source_registry` rows from `runs/run_*/input_bundle.json` (including
+       intra-bundle `source_id` collisions) and sets `as_of_valid = 0` when `published_at_utc > runs.as_of_utc`.
+    2. Backfills `fixtures` (`venue`, `referee`, `competition`, `kickoff_utc`) from `input_bundle.json`,
+       `0_fixture.json`, and SQLite `nodes` when currently empty/placeholder.
+    3. Synchronizes `instincts.rule_text` with `_FOUNDATIONAL_INSTINCTS` without modifying
+       `confidence`, `evidence_count`, `active`, or `updated_at_utc`.
+    """
+    from pony_engine.hypergraph_db import VALID_EPISTEMIC_STATUS, _FOUNDATIONAL_INSTINCTS
+
+    db_inst = db if db is not None else _cli_attr("PonyHypergraphDB")()
+    r_root = Path(runs_root) if runs_root is not None else (BASE_DIR / "runs")
+    invalid_vals = {
+        "",
+        "NONE",
+        "NULL",
+        "UNSPECIFIED",
+        "VENUE_UNCONFIRMED",
+        "REFEREE_UNCONFIRMED",
+        "UNCONFIRMED",
+        "NO_DISPONIBLE",
+        "TBD",
+        "UNKNOWN",
+    }
+
+    sources_inserted = 0
+    sources_temporal_flagged = 0
+    fixtures_venue_updated = 0
+    fixtures_referee_updated = 0
+    fixtures_competition_updated = 0
+    fixtures_kickoff_updated = 0
+    instincts_rule_text_updated = 0
+    runs_scanned = 0
+
+    with db_inst._connect() as conn:
+        run_rows = conn.execute(
+            """
+            SELECT r.run_id, r.fixture_id, r.as_of_utc,
+                   f.competition, f.kickoff_utc, f.venue, f.referee
+            FROM runs r
+            JOIN fixtures f ON f.fixture_id = r.fixture_id
+            ORDER BY r.as_of_utc ASC, r.run_id ASC
+            """
+        ).fetchall()
+
+        existing_src_rows = conn.execute(
+            "SELECT run_id, source_id, url, published_at_utc, as_of_valid FROM source_registry"
+        ).fetchall()
+        existing_src_by_pk: Dict[Tuple[str, str], Dict[str, Any]] = {}
+        existing_urls_by_run: Dict[str, set[str]] = {}
+        for sr in existing_src_rows:
+            rid_s = str(sr["run_id"])
+            sid_s = str(sr["source_id"])
+            url_s = str(sr["url"])
+            existing_src_by_pk[(rid_s, sid_s)] = dict(sr)
+            existing_urls_by_run.setdefault(rid_s, set()).add(url_s)
+
+        fixture_state: Dict[str, Dict[str, Any]] = {}
+        for rr in run_rows:
+            fid = str(rr["fixture_id"])
+            if fid not in fixture_state:
+                fixture_state[fid] = {
+                    "competition": rr["competition"],
+                    "kickoff_utc": rr["kickoff_utc"],
+                    "venue": rr["venue"],
+                    "referee": rr["referee"],
+                }
+
+        for rr in run_rows:
+            rid = str(rr["run_id"])
+            fid = str(rr["fixture_id"])
+            r_as_of = str(rr["as_of_utc"] or "")
+            as_of_dt = _parse_utc_iso(r_as_of)
+
+            # Audit existing source_registry rows for temporal validity against runs.as_of_utc
+            for (er_rid, er_sid), er_info in list(existing_src_by_pk.items()):
+                if er_rid != rid:
+                    continue
+                pub_dt_existing = _parse_utc_iso(er_info.get("published_at_utc"))
+                if pub_dt_existing is not None and as_of_dt is not None and pub_dt_existing > as_of_dt:
+                    if int(er_info.get("as_of_valid", 1)) != 0:
+                        conn.execute(
+                            "UPDATE source_registry SET as_of_valid = 0 WHERE run_id = ? AND source_id = ?",
+                            (rid, er_sid),
+                        )
+                        er_info["as_of_valid"] = 0
+                        sources_temporal_flagged += 1
+
+            r_dir = r_root / rid
+            bundle_file = r_dir / "input_bundle.json"
+            fix_file = r_dir / "0_fixture.json"
+            bundle: Dict[str, Any] = {}
+            fix_meta: Dict[str, Any] = {}
+
+            if bundle_file.is_file():
+                try:
+                    bundle = json.loads(bundle_file.read_text(encoding="utf-8"))
+                except Exception:
+                    bundle = {}
+            if fix_file.is_file():
+                try:
+                    fix_meta = json.loads(fix_file.read_text(encoding="utf-8"))
+                except Exception:
+                    fix_meta = {}
+
+            if bundle or fix_meta:
+                runs_scanned += 1
+
+            # 1. Rehydrate missing source_registry rows from bundle["sources"]
+            raw_sources = bundle.get("sources") if isinstance(bundle.get("sources"), list) else []
+            run_urls = existing_urls_by_run.setdefault(rid, set())
+            for item in raw_sources:
+                if isinstance(item, str):
+                    url = item.strip()
+                    if not url:
+                        continue
+                    source_id = f"src_{hashlib.sha256(f'{rid}:{url}'.encode('utf-8')).hexdigest()[:12]}"
+                    provider = url.split("/")[2] if "://" in url else url.split()[0]
+                    pub_utc = None
+                    cap_utc = r_as_of or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                    valid = 1
+                    c_sha = hashlib.sha256(url.encode("utf-8")).hexdigest()[:16]
+                    tag = "EXTRACTED"
+                elif isinstance(item, dict):
+                    url = str(item.get("url") or item.get("source") or item.get("name") or "").strip()
+                    if not url:
+                        continue
+                    source_id = str(
+                        item.get("source_id")
+                        or f"src_{hashlib.sha256(f'{rid}:{url}'.encode('utf-8')).hexdigest()[:12]}"
+                    )
+                    provider = str(item.get("provider") or (url.split("/")[2] if "://" in url else "web"))
+                    pub_utc = item.get("published_at_utc") or item.get("published_at")
+                    cap_utc = str(
+                        item.get("captured_at_utc")
+                        or item.get("captured_at")
+                        or r_as_of
+                        or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                    )
+                    valid = int(item.get("as_of_valid", 1))
+                    c_sha = str(item.get("content_sha256") or hashlib.sha256(url.encode("utf-8")).hexdigest()[:16])
+                    tag = str(item.get("epistemic_tag", "EXTRACTED"))
+                    if tag not in VALID_EPISTEMIC_STATUS:
+                        tag = "EXTRACTED"
+                else:
+                    continue
+
+                pub_dt = _parse_utc_iso(pub_utc)
+                if pub_dt is not None and as_of_dt is not None and pub_dt > as_of_dt:
+                    valid = 0
+
+                if (rid, source_id) in existing_src_by_pk:
+                    existing_url = str(existing_src_by_pk[(rid, source_id)].get("url") or "")
+                    if existing_url == url or url in run_urls:
+                        if valid == 0 and int(existing_src_by_pk[(rid, source_id)].get("as_of_valid", 1)) != 0:
+                            conn.execute(
+                                "UPDATE source_registry SET as_of_valid = 0 WHERE run_id = ? AND source_id = ?",
+                                (rid, source_id),
+                            )
+                            existing_src_by_pk[(rid, source_id)]["as_of_valid"] = 0
+                            sources_temporal_flagged += 1
+                        continue
+                    source_id = f"{source_id}_{hashlib.sha256(url.encode('utf-8')).hexdigest()[:6]}"
+                    if (rid, source_id) in existing_src_by_pk:
+                        continue
+                elif url in run_urls:
+                    continue
+
+                conn.execute(
+                    """
+                    INSERT OR IGNORE INTO source_registry
+                    (source_id, run_id, url, provider, published_at_utc, captured_at_utc, as_of_valid, content_sha256, epistemic_tag)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (source_id, rid, url, provider, pub_utc, cap_utc, valid, c_sha, tag),
+                )
+                existing_src_by_pk[(rid, source_id)] = {
+                    "run_id": rid,
+                    "source_id": source_id,
+                    "url": url,
+                    "published_at_utc": pub_utc,
+                    "as_of_valid": valid,
+                }
+                run_urls.add(url)
+                sources_inserted += 1
+
+            # 2. Backfill fixture metadata (venue, referee, competition, kickoff_utc)
+            f_cur = fixture_state[fid]
+            nodes_list = bundle.get("nodes") if isinstance(bundle.get("nodes"), list) else []
+            if not nodes_list:
+                db_nodes = conn.execute(
+                    "SELECT node_id, node_type, label, payload_json FROM nodes WHERE fixture_id = ? AND run_id IN (?, '')",
+                    (fid, rid),
+                ).fetchall()
+                nodes_list = []
+                for dn in db_nodes:
+                    nd = {"node_id": dn["node_id"], "node_type": dn["node_type"], "label": dn["label"]}
+                    try:
+                        pj = json.loads(dn["payload_json"] or "{}")
+                        if isinstance(pj, dict):
+                            for k, v in pj.items():
+                                nd.setdefault(k, v)
+                    except Exception:
+                        pass
+                    nodes_list.append(nd)
+
+            venue_val, referee_val = _extract_venue_and_referee(bundle, fix_meta, nodes_list)
+            cur_venue = str(f_cur.get("venue") or "").strip()
+            if venue_val and cur_venue.upper() in invalid_vals:
+                conn.execute("UPDATE fixtures SET venue = ? WHERE fixture_id = ?", (venue_val, fid))
+                f_cur["venue"] = venue_val
+                fixtures_venue_updated += 1
+
+            cur_ref = str(f_cur.get("referee") or "").strip()
+            if referee_val and cur_ref.upper() in invalid_vals:
+                conn.execute("UPDATE fixtures SET referee = ? WHERE fixture_id = ?", (referee_val, fid))
+                f_cur["referee"] = referee_val
+                fixtures_referee_updated += 1
+
+            comp_cand = str(bundle.get("competition") or fix_meta.get("competition") or "").strip()
+            cur_comp = str(f_cur.get("competition") or "").strip()
+            if comp_cand and comp_cand not in ("PENDING_VERIFICATION", "OFFICIALLY_VERIFIED") and cur_comp in (
+                "",
+                "PENDING_VERIFICATION",
+                "OFFICIALLY_VERIFIED",
+            ):
+                conn.execute("UPDATE fixtures SET competition = ? WHERE fixture_id = ?", (comp_cand, fid))
+                f_cur["competition"] = comp_cand
+                fixtures_competition_updated += 1
+
+            ko_cand = (
+                bundle.get("kickoff_utc")
+                or fix_meta.get("kickoff_utc")
+                or ((fix_meta.get("temporal_core") or {}).get("kickoff_utc") if isinstance(fix_meta.get("temporal_core"), dict) else None)
+            )
+            ko_str = str(ko_cand or "").strip()
+            cur_ko = str(f_cur.get("kickoff_utc") or "").strip()
+            if ko_str and ko_str.upper() not in invalid_vals and ko_str != r_as_of:
+                if cur_ko.upper() in invalid_vals or cur_ko == r_as_of:
+                    conn.execute("UPDATE fixtures SET kickoff_utc = ? WHERE fixture_id = ?", (ko_str, fid))
+                    f_cur["kickoff_utc"] = ko_str
+                    fixtures_kickoff_updated += 1
+
+        # 3. Synchronize drifted foundational rule_text (specifically inst_11 or banned legacy odds wording)
+        # without touching genuine post-mortem learned lessons on inst_02/06/10 or confidence/evidence_count.
+        for iid, _pkey, expected_rule, _conf in _FOUNDATIONAL_INSTINCTS:
+            i_row = conn.execute(
+                "SELECT rule_text FROM instincts WHERE instinct_id = ?",
+                (iid,),
+            ).fetchone()
+            if i_row is None:
+                continue
+            cur_rule = str(i_row["rule_text"] or "")
+            needs_sync = (
+                iid == "inst_11_market_line_divergence_guard" and cur_rule != expected_rule
+            ) or ("respaldo de cuota" in cur_rule.lower() and cur_rule != expected_rule)
+            if needs_sync:
+                conn.execute(
+                    "UPDATE instincts SET rule_text = ? WHERE instinct_id = ?",
+                    (expected_rule, iid),
+                )
+                instincts_rule_text_updated += 1
+
+    return {
+        "status": "OK",
+        "runs_scanned": runs_scanned,
+        "sources_inserted": sources_inserted,
+        "sources_temporal_flagged": sources_temporal_flagged,
+        "fixtures_venue_updated": fixtures_venue_updated,
+        "fixtures_referee_updated": fixtures_referee_updated,
+        "fixtures_competition_updated": fixtures_competition_updated,
+        "fixtures_kickoff_updated": fixtures_kickoff_updated,
+        "instincts_rule_text_updated": instincts_rule_text_updated,
+    }
+
+
+def cmd_backfill_metadata(args: argparse.Namespace) -> None:
+    runs_dir = Path(args.runs_dir) if getattr(args, "runs_dir", None) else None
+    res = backfill_metadata(runs_root=runs_dir)
+    print(json.dumps(res, indent=2, ensure_ascii=False))
+
+
 def cmd_run_pipeline(args: argparse.Namespace) -> None:
     from pony_engine.selector_k import evaluate_universal_eligibility, generate_comparisons_and_select_top3
     from pony_engine.simulator_ft90 import (
@@ -223,7 +690,7 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
     )
 
     t_pipeline_start = time.perf_counter()
-    db = PonyHypergraphDB()
+    db = _cli_attr("PonyHypergraphDB")()
     run_dir = BASE_DIR / "runs" / args.run_id
     run_dir.mkdir(parents=True, exist_ok=True)
 
@@ -261,10 +728,10 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
             ko_meta = fix_meta.get("kickoff_utc") or (fix_meta.get("temporal_core") or {}).get("kickoff_utc")
             if not kickoff_utc and ko_meta and str(ko_meta).strip().upper() not in ("", "NONE", "NULL", "UNSPECIFIED"):
                 kickoff_utc = ko_meta
-        except Exception:
-            pass
+        except Exception as fix_exc:
+            log_sentry("warning", "pony.cli.fixture_meta_read_error", run_id=run_id, error=str(fix_exc))
     as_of_utc = as_of_utc or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    temporal_ctx = compute_temporal_context(as_of_utc, kickoff_utc)
+    temporal_ctx = _cli_attr("compute_temporal_context")(as_of_utc, kickoff_utc)
     if fix_meta and kickoff_utc and (fix_meta.get("temporal_core") or {}).get("kickoff_utc") == "UNSPECIFIED":
         fix_meta["temporal_core"] = temporal_ctx
         fixture_file.write_text(json.dumps(fix_meta, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -294,8 +761,8 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
                         "UPDATE fixtures SET referee = ? WHERE fixture_id = ? AND (referee IS NULL OR TRIM(referee) = '' OR UPPER(referee) IN ('REFEREE_UNCONFIRMED', 'UNCONFIRMED', 'NONE', 'NULL'))",
                         (referee_val, fixture_id),
                     )
-        except Exception:
-            pass
+        except Exception as meta_exc:
+            log_sentry("warning", "pony.cli.fixture_meta_update_error", run_id=run_id, fixture_id=fixture_id, error=str(meta_exc))
     xi_floor = float(temporal_ctx.get("recommended_xi_uncertainty_floor", 0.05))
     add_sentry_breadcrumb(
         category="temporal_core",
@@ -304,7 +771,7 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
     )
 
     # 1. Validate 40 canonical markets
-    cat_ok, cat_errors = validate_catalog_exact_40()
+    cat_ok, cat_errors = _cli_attr("validate_catalog_exact_40")()
     if not cat_ok:
         raise ValueError(f"Catalog validation failed: {cat_errors}")
     phase0_temporal_ms = round((time.perf_counter() - t_p0) * 1000.0, 3)
@@ -323,6 +790,7 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
         "expected_xg",
         "expected_xga",
         "expected_shots",
+        "expected_shots_against",
         "sot_accuracy_rate",
         "opponent_block_rate",
         "expected_corners",
@@ -393,29 +861,44 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
                     sources=sources_list,
                     observations=observations_list,
                 )
-                sanitized_nodes, sanitized_edges = db.get_run_graph_for_params(fixture_id, run_id)
-                god_nodes = db.compute_god_nodes(fixture_id, top_k=5, run_id=run_id)
-                contradictions = db.detect_sheaf_contradictions(fixture_id, run_id)
-                contradictions_map = {c["target_node_id"]: c for c in contradictions}
-                graph_support_map = db.compute_market_graph_support(fixture_id, run_id)
+                with db._connect() as p4b_conn:
+                    sanitized_nodes, sanitized_edges = db.get_run_graph_for_params(fixture_id, run_id, conn=p4b_conn)
+                    god_nodes = db.compute_god_nodes(fixture_id, top_k=5, run_id=run_id, conn=p4b_conn)
+                    contradictions = db.detect_sheaf_contradictions(fixture_id, run_id, conn=p4b_conn)
+                    contradictions_map = {c["target_node_id"]: c for c in contradictions}
+                    graph_support_map = db.compute_market_graph_support(fixture_id, run_id, conn=p4b_conn)
 
-                # Export native Graphify-Labs/graphify graph.json in a single SQLite pass to run_dir and latest_match_graph.json
-                extra_graph_paths = [BASE_DIR / "runs" / "latest_match_graph.json"]
-                if bool(getattr(args, "update_workspace_graph", False)):
-                    extra_graph_paths.append(BASE_DIR / "graphify-out" / "graph.json")
-                graphify_stats = db.export_graphify_json(
-                    fixture_id,
-                    run_id,
-                    run_dir / "graphify-out" / "graph.json",
-                    extra_out_paths=extra_graph_paths,
-                )
+                    # Export native Graphify-Labs/graphify graph.json in a single SQLite pass to run_dir and latest_match_graph.json
+                    extra_graph_paths = [BASE_DIR / "runs" / "latest_match_graph.json"]
+                    if bool(getattr(args, "update_workspace_graph", False)):
+                        extra_graph_paths.append(BASE_DIR / "graphify-out" / "graph.json")
+                    graphify_stats = db.export_graphify_json(
+                        fixture_id,
+                        run_id,
+                        run_dir / "graphify-out" / "graph.json",
+                        extra_out_paths=extra_graph_paths,
+                        conn=p4b_conn,
+                    )
         phase4b_graphify_ms = round((time.perf_counter() - t_p4b) * 1000.0, 3)
 
         # 3. Build TeamParams, apply Temporal-Core XI floor + Causal Graph & Instinct physical modulations
         t_p5a = time.perf_counter()
         with start_sentry_span("pony.phase5a.params", "Graph -> TeamParams Modulation"):
-            home_params, h_unknown = team_params_from_config(bundle["home_params"])
-            away_params, a_unknown = team_params_from_config(bundle["away_params"])
+            hp_cfg = dict(bundle["home_params"])
+            ap_cfg = dict(bundle["away_params"])
+            for root_ck, side_cfg in (("home_coach", hp_cfg), ("away_coach", ap_cfg)):
+                r_coach = bundle.get(root_ck)
+                if not str(side_cfg.get("coach") or "").strip() and r_coach:
+                    if isinstance(r_coach, dict):
+                        c_str = str(r_coach.get("name") or r_coach.get("coach") or "").strip()
+                        if c_str:
+                            side_cfg["coach"] = c_str
+                        if side_cfg.get("coach_tenure_matches") is None and r_coach.get("tenure_matches") is not None:
+                            side_cfg["coach_tenure_matches"] = r_coach.get("tenure_matches")
+                    elif isinstance(r_coach, str) and r_coach.strip():
+                        side_cfg["coach"] = r_coach.strip()
+            home_params, h_unknown = team_params_from_config(hp_cfg)
+            away_params, a_unknown = team_params_from_config(ap_cfg)
             home_params.xi_uncertainty = max(home_params.xi_uncertainty, xi_floor)
             away_params.xi_uncertainty = max(away_params.xi_uncertainty, xi_floor)
 
@@ -448,13 +931,15 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
         offers: List[Dict[str, Any]] = list(bundle.get("offers", []))
 
         # Discover categories lacking non-colliding commercial offers to generate canonical benchmark lines
+        catalog_by_id = _cli_attr("CATALOG_BY_ID")
+        canonical_40_markets = _cli_attr("CANONICAL_40_MARKETS")
         offered_non_colliding_cats = set()
         seen_offer_sigs = set()
         for o in offers:
             cid = str(o.get("category_id", "")).zfill(2)
             st = str(o.get("offer_status", "AVAILABLE")).strip().upper()
-            if st not in ("NOT_OFFERED_VERIFIED", "NOT_OFFERED", "UNAVAILABLE") and cid in CATALOG_BY_ID:
-                spec_o = CATALOG_BY_ID[cid]
+            if st not in ("NOT_OFFERED_VERIFIED", "NOT_OFFERED", "UNAVAILABLE") and cid in catalog_by_id:
+                spec_o = catalog_by_id[cid]
                 parent_o = spec_o.parent_category_id or cid
                 norm_l = round(float(o["line"]), 3) if o.get("line") is not None else None
                 norm_p = str(o.get("player_name") or "").strip().lower()
@@ -478,10 +963,10 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
 
         missing_cat_ids = [
             m.category_id
-            for m in CANONICAL_40_MARKETS
+            for m in canonical_40_markets
             if m.category_id not in offered_non_colliding_cats and m.category_id not in not_offered_set
         ]
-        benchmark_offers = generate_canonical_benchmark_offers(
+        benchmark_offers = _cli_attr("generate_canonical_benchmark_offers")(
             sim_bundle["records"],
             missing_cat_ids,
             existing_offers=offers,
@@ -493,7 +978,7 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
             for o in all_offers
             if not (o.get("is_synthetic_benchmark") and str(o.get("category_id", "")).zfill(2) in not_offered_set)
         ]
-        inventory_40 = build_default_40_inventory_status(
+        inventory_40 = _cli_attr("build_default_40_inventory_status")(
             inventory_offers,
             verified_not_offered_categories=not_offered_cats,
         )
@@ -515,8 +1000,15 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
                 description="Pareto 4D + Bradley-Terry MLE + Sheaf + Phi/Lift Top 3",
             ):
                 evaluated_sim_map: Dict[str, Dict[str, Any]] = {}
+                bundle_aliases = bundle.get("player_aliases") if isinstance(bundle.get("player_aliases"), dict) else None
                 for offer in active_offers:
-                    sim_eval = evaluate_offer_on_simulations(offer, sim_bundle, home_params, away_params)
+                    sim_eval = evaluate_offer_on_simulations(
+                        offer,
+                        sim_bundle,
+                        home_params,
+                        away_params,
+                        player_aliases=bundle_aliases,
+                    )
                     evaluated_sim_map[offer["selection_key"]] = sim_eval
 
                 # 5. Universal Eligibility (K1) wired with Graph Support + Pareto Frontier & Bradley-Terry Selector (K2-K7)
@@ -589,12 +1081,27 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
         json.dumps(selection_result["comparisons"], indent=2, ensure_ascii=False), encoding="utf-8"
     )
 
+    from scripts.hook_gate import compute_reasoning_completeness_audit
+
+    real_orphan_cnt = sum(
+        1
+        for e in eligible
+        if e.get("graph_orphan", False)
+        and not e.get("is_synthetic_benchmark", False)
+        and not e.get("is_not_offered_benchmark", False)
+    )
+    reasoning_audit = compute_reasoning_completeness_audit(
+        bundle,
+        orphan_offers_count=real_orphan_cnt,
+    )
+
     master_output = {
         "schema_version": "pony-3.6",
         "run_id": run_id,
         "fixture_id": fixture_id,
         "n_sims": n_sims,
         "temporal_core": temporal_ctx,
+        "reasoning_audit": reasoning_audit,
         "graph_param_modulations": graph_param_modulations,
         "shrunk_lambda_home": sim_bundle["shrunk_lambda_home"],
         "shrunk_lambda_away": sim_bundle["shrunk_lambda_away"],
@@ -701,6 +1208,7 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
         record_sentry_metric("gauge", "pony.pipeline.bt_cr", float(cert.get("bradley_terry_consistency_ratio", 0.0)), unit="ratio", attributes={"fixture_id": fixture_id})
         record_sentry_metric("gauge", "pony.pipeline.pareto_opt", float(cert.get("pareto_optimal_count", 0)), unit="none", attributes={"fixture_id": fixture_id})
         record_sentry_metric("gauge", "pony.pipeline.top3_joint_prob", float(p_met.get("top3_joint_hit_prob", 0.0)), unit="ratio", attributes={"fixture_id": fixture_id})
+        record_sentry_metric("gauge", "pony.pipeline.reasoning_coeff", float(reasoning_audit.get("reasoning_coefficient", 0.0)), unit="ratio", attributes={"fixture_id": fixture_id})
         log_sentry(
             "info",
             "pony.run.complete",
@@ -738,7 +1246,7 @@ def cmd_post_mortem(args: argparse.Namespace) -> None:
     from pony_engine.instinct_dream import record_post_mortem_and_dream
     from pony_engine.langfuse_bridge import ingest_post_mortem_scores
 
-    db = PonyHypergraphDB()
+    db = _cli_attr("PonyHypergraphDB")()
     payload = json.loads(Path(args.file).read_text(encoding="utf-8"))
     pm_run_id = str(payload.get("run_id") or "")
     with start_sentry_agent_span(
@@ -765,6 +1273,7 @@ def cmd_post_mortem(args: argparse.Namespace) -> None:
 
 
 def cmd_langfuse_sync(args: argparse.Namespace) -> None:
+    _ensure_site_packages_paths()
     from pony_engine.langfuse_bridge import (
         sync_prompts_to_langfuse,
         sync_run_to_langfuse,
@@ -820,6 +1329,7 @@ def cmd_query_graph(args: argparse.Namespace) -> None:
 
 
 def cmd_langfuse_experiment(args: argparse.Namespace) -> None:
+    _ensure_site_packages_paths()
     from pony_engine.langfuse_bridge import run_langfuse_dataset_experiment
 
     res = run_langfuse_dataset_experiment(
@@ -830,6 +1340,7 @@ def cmd_langfuse_experiment(args: argparse.Namespace) -> None:
 
 
 def cmd_langfuse_metrics(args: argparse.Namespace) -> None:
+    _ensure_site_packages_paths()
     from pony_engine.langfuse_bridge import query_langfuse_metrics
 
     res = query_langfuse_metrics(limit=int(getattr(args, "limit", 15)))
@@ -852,6 +1363,11 @@ def main() -> None:
     p_init.add_argument("--seed", type=int, default=42)
     p_init.set_defaults(func=cmd_init_run)
 
+    p_tc = sub.add_parser("temporal-check", help="Compute Temporal-Core regime and recommended XI uncertainty floor")
+    p_tc.add_argument("--kickoff", "--kickoff-utc", dest="kickoff", default=None)
+    p_tc.add_argument("--as-of", "--as-of-utc", dest="as_of", default=None)
+    p_tc.set_defaults(func=cmd_temporal_check)
+
     p_run = sub.add_parser("run-pipeline", help="Run full FT_90 simulation, Hypergraph, K2 selector & Langfuse Trace")
     p_run.add_argument("--run-id", required=True)
     p_run.add_argument("--input-bundle", default=None)
@@ -863,6 +1379,13 @@ def main() -> None:
     p_pm = sub.add_parser("post-mortem", help="Run Knowledge-Dream calibration, instinct update & Langfuse empirical scores")
     p_pm.add_argument("--file", required=True)
     p_pm.set_defaults(func=cmd_post_mortem)
+
+    p_bf = sub.add_parser(
+        "backfill-metadata",
+        help="Idempotently backfill source_registry, fixtures metadata & foundational instinct rule_text",
+    )
+    p_bf.add_argument("--runs-dir", default=None, help="Optional override path to runs directory")
+    p_bf.set_defaults(func=cmd_backfill_metadata)
 
     p_lfs = sub.add_parser("langfuse-sync", help="Sync runs, prompts, or skills to Langfuse Pro Cloud")
     p_lfs.add_argument("--run-id", default=None)
@@ -891,7 +1414,14 @@ def main() -> None:
     p_qg.set_defaults(func=cmd_query_graph)
 
     args = parser.parse_args()
-    is_fast_diag = str(getattr(args, "cmd", "")) in ("validate-bundle", "query-graph", "langfuse-metrics")
+    is_fast_diag = str(getattr(args, "cmd", "")) in (
+        "init-run",
+        "temporal-check",
+        "validate-bundle",
+        "query-graph",
+        "langfuse-metrics",
+        "backfill-metadata",
+    )
     sentry_patched = (
         getattr(init_sentry, "__module__", "") != "pony_engine.sentry_telemetry"
         or getattr(flush_sentry, "__module__", "") != "pony_engine.sentry_telemetry"

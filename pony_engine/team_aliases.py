@@ -5,7 +5,7 @@ parameter bridges, and Graphify community partitioning.
 """
 import re
 import unicodedata
-from typing import Dict, List, Set
+from typing import Any, Dict, List, Optional, Set
 
 
 _TRANSLIT_MAP = str.maketrans(
@@ -70,13 +70,34 @@ CANONICAL_TEAM_ALIASES: Dict[str, Set[str]] = {
     "turkey": {"turquia", "turkiye"},
     "czech republic": {"republica checa", "chequia", "czechia"},
     "north macedonia": {"macedonia del norte"},
-    "romania": {"rumania", "rumania"},
+    "romania": {"rumania"},
+    "bulgaria": {"bulgaria"},
     "ukraine": {"ucrania"},
     "serbia": {"serbia"},
     "slovenia": {"eslovenia"},
     "slovakia": {"eslovaquia"},
     "finland": {"finlandia"},
     "iceland": {"islandia"},
+    "albania": {"albania"},
+    "andorra": {"andorra"},
+    "armenia": {"armenia"},
+    "azerbaijan": {"azerbaiyan"},
+    "belarus": {"bielorrusia"},
+    "cyprus": {"chipre"},
+    "estonia": {"estonia"},
+    "faroe islands": {"islas feroe", "feroe"},
+    "georgia": {"georgia"},
+    "gibraltar": {"gibraltar"},
+    "israel": {"israel"},
+    "kazakhstan": {"kazajistan", "kazajstan"},
+    "kosovo": {"kosovo"},
+    "latvia": {"letonia"},
+    "liechtenstein": {"liechtenstein"},
+    "lithuania": {"lituania"},
+    "malta": {"malta"},
+    "moldova": {"moldavia"},
+    "montenegro": {"montenegro"},
+    "san marino": {"san marino"},
     "brazil": {"brasil"},
     "argentina": {"argentina"},
     "colombia": {"colombia"},
@@ -88,14 +109,14 @@ CANONICAL_TEAM_ALIASES: Dict[str, Set[str]] = {
     "paraguay": {"paraguay"},
     "venezuela": {"venezuela"},
     "mexico": {"mexico"},
-    "usa": {"estados unidos", "united states", "eeuu"},
+    "usa": {"estados unidos", "united states", "united states of america", "eeuu", "ee uu", "u s a"},
     "canada": {"canada"},
     "japan": {"japon"},
     "south korea": {"corea del sur", "korea republic"},
     "morocco": {"marruecos"},
     "senegal": {"senegal"},
     "egypt": {"egipto"},
-    "ivory coast": {"costa de marfil", "cote divoire"},
+    "ivory coast": {"costa de marfil", "cote divoire", "cote d ivoire"},
     "south africa": {"sudafrica"},
     "algeria": {"argelia"},
     "tunisia": {"tunez"},
@@ -103,7 +124,7 @@ CANONICAL_TEAM_ALIASES: Dict[str, Set[str]] = {
     "nigeria": {"nigeria"},
     "ghana": {"ghana"},
     "russia": {"rusia"},
-    "bosnia and herzegovina": {"bosnia", "bosnia y herzegovina"},
+    "bosnia and herzegovina": {"bosnia", "bosnia y herzegovina", "bosnia herzegovina"},
     "luxembourg": {"luxemburgo"},
     "new zealand": {"nueva zelanda"},
     "australia": {"australia"},
@@ -130,6 +151,59 @@ CANONICAL_TEAM_ALIASES: Dict[str, Set[str]] = {
     "fenerbahce": {"fenerbahce sk"},
     "besiktas": {"besiktas jk"},
     "galatasaray": {"galatasaray sk"},
+    # Liga MX
+    "fc juarez": {"juarez", "bravos de juarez", "bravos juarez", "cd juarez"},
+    "atlas": {"atlas fc", "club atlas", "rojinegros del atlas"},
+    "puebla": {"club puebla", "puebla fc", "la franja"},
+    "atletico san luis": {"atletico de san luis", "san luis", "club atletico de san luis"},
+    "club america": {"america", "cf america", "aguilas del america"},
+    "guadalajara": {"chivas", "cd guadalajara", "chivas guadalajara"},
+    "cruz azul": {"cd cruz azul", "maquina celeste"},
+    "pumas unam": {"pumas", "unam", "club universidad nacional"},
+    "tigres uanl": {"tigres", "uanl"},
+    "monterrey": {"cf monterrey", "rayados", "rayados de monterrey"},
+    "toluca": {"deportivo toluca", "toluca fc"},
+    "club leon": {"leon", "fc leon"},
+    "pachuca": {"cf pachuca", "tuzos"},
+    "necaxa": {"club necaxa"},
+    "mazatlan": {"mazatlan fc"},
+    "queretaro": {"queretaro fc", "gallos blancos"},
+    "club tijuana": {"tijuana", "xolos", "xolos de tijuana"},
+    "santos laguna": {"club santos laguna"},
+    # Ligue 1 / Ligue 2
+    "estac troyes": {"es troyes ac", "troyes", "troyes ac"},
+    "le havre": {"le havre ac", "havre ac"},
+    "olympique marseille": {"marseille", "om", "olympique de marseille", "marsella"},
+    "olympique lyonnais": {"lyon", "olympique lyon"},
+    "as monaco": {"monaco"},
+    "losc lille": {"lille", "lille osc"},
+    "ogc nice": {"nice", "niza"},
+    "stade rennais": {"rennes", "stade rennais fc"},
+    "rc lens": {"lens", "racing club de lens"},
+    # Brasileirao
+    "flamengo": {"flamengo rj", "cr flamengo", "clube de regatas do flamengo"},
+    "palmeiras": {"se palmeiras", "sociedade esportiva palmeiras"},
+    "cruzeiro": {"cruzeiro ec", "cruzeiro mg"},
+    "coritiba": {"coritiba pr", "coritiba fc"},
+    "santos": {"santos sp", "santos fc"},
+    "athletico paranaense": {"athletico pr", "club athletico paranaense"},
+    "corinthians": {"sc corinthians", "corinthians sp"},
+    "sao paulo": {"sao paulo fc"},
+    "gremio": {"gremio fbpa"},
+    "internacional": {"sc internacional", "inter rs"},
+    "botafogo": {"botafogo rj", "botafogo fr"},
+    "fluminense": {"fluminense fc", "fluminense rj"},
+    "vasco da gama": {"vasco", "cr vasco da gama"},
+    "atletico mineiro": {"clube atletico mineiro", "galo"},
+    # England / Premier League & Championship
+    "southampton": {"southampton fc", "saints"},
+    "derby county": {"derby", "derby county fc"},
+    "newcastle united": {"newcastle", "newcastle utd"},
+    "aston villa": {"aston villa fc"},
+    "west ham united": {"west ham", "west ham utd"},
+    "brighton": {"brighton and hove albion", "brighton hove albion"},
+    "wolverhampton": {"wolves", "wolverhampton wanderers"},
+    "nottingham forest": {"nottm forest"},
 }
 
 ALIAS_TO_CANONICAL: Dict[str, str] = {}
@@ -181,3 +255,136 @@ def expand_team_alias_tokens(name: str) -> List[str]:
             if len(tok) >= 4:
                 tokens.add(tok)
     return sorted(tokens)
+
+
+class _CaseInsensitiveCodeMap(dict):
+    """Case-insensitive 3-letter FIFA/UEFA/ISO code lookup preserving lowercase canonical values."""
+
+    def __contains__(self, key: object) -> bool:
+        return isinstance(key, str) and super().__contains__(key.strip().lower())
+
+    def __getitem__(self, key: str) -> str:
+        return super().__getitem__(str(key).strip().lower())
+
+    def get(self, key: Any, default: Any = None) -> Any:  # type: ignore[override]
+        if not isinstance(key, str):
+            return default
+        return super().get(key.strip().lower(), default)
+
+
+# Official 3-letter FIFA / UEFA / ISO-3166 alpha-3 codes -> canonical lowercase English team name.
+# Kept strictly separate from `expand_team_alias_tokens` (>= 4 chars) and omits English prose word "and".
+FIFA_3LETTER_CODES: Dict[str, str] = _CaseInsensitiveCodeMap(
+    {
+        "alb": "albania",
+        "alg": "algeria",
+        "arg": "argentina",
+        "arm": "armenia",
+        "aus": "australia",
+        "aut": "austria",
+        "aze": "azerbaijan",
+        "bel": "belgium",
+        "bgr": "bulgaria",
+        "bih": "bosnia and herzegovina",
+        "blr": "belarus",
+        "bol": "bolivia",
+        "bra": "brazil",
+        "bul": "bulgaria",
+        "can": "canada",
+        "che": "switzerland",
+        "chi": "chile",
+        "civ": "ivory coast",
+        "cmr": "cameroon",
+        "col": "colombia",
+        "cro": "croatia",
+        "cyp": "cyprus",
+        "cze": "czech republic",
+        "den": "denmark",
+        "deu": "germany",
+        "dnk": "denmark",
+        "ecu": "ecuador",
+        "egy": "egypt",
+        "eng": "england",
+        "esp": "spain",
+        "est": "estonia",
+        "fin": "finland",
+        "fra": "france",
+        "fro": "faroe islands",
+        "geo": "georgia",
+        "ger": "germany",
+        "gha": "ghana",
+        "gib": "gibraltar",
+        "grc": "greece",
+        "gre": "greece",
+        "hrv": "croatia",
+        "hun": "hungary",
+        "irl": "ireland",
+        "isl": "iceland",
+        "isr": "israel",
+        "ita": "italy",
+        "jpn": "japan",
+        "kaz": "kazakhstan",
+        "kor": "south korea",
+        "kos": "kosovo",
+        "ksa": "saudi arabia",
+        "kvx": "kosovo",
+        "lie": "liechtenstein",
+        "ltu": "lithuania",
+        "lux": "luxembourg",
+        "lva": "latvia",
+        "mar": "morocco",
+        "mda": "moldova",
+        "mex": "mexico",
+        "mkd": "north macedonia",
+        "mlt": "malta",
+        "mne": "montenegro",
+        "ned": "netherlands",
+        "nga": "nigeria",
+        "nir": "northern ireland",
+        "nld": "netherlands",
+        "nor": "norway",
+        "nzl": "new zealand",
+        "par": "paraguay",
+        "per": "peru",
+        "pol": "poland",
+        "por": "portugal",
+        "prt": "portugal",
+        "qat": "qatar",
+        "roi": "ireland",
+        "rom": "romania",
+        "rou": "romania",
+        "rsa": "south africa",
+        "rus": "russia",
+        "sco": "scotland",
+        "sen": "senegal",
+        "slo": "slovenia",
+        "smr": "san marino",
+        "spa": "spain",
+        "srb": "serbia",
+        "sui": "switzerland",
+        "svk": "slovakia",
+        "svn": "slovenia",
+        "swe": "sweden",
+        "tun": "tunisia",
+        "tur": "turkey",
+        "ukr": "ukraine",
+        "uru": "uruguay",
+        "usa": "usa",
+        "ven": "venezuela",
+        "wal": "wales",
+    }
+)
+
+
+def resolve_fifa_code(code: str, allow_ambiguous: bool = False) -> Optional[str]:
+    """Resolves a 3-letter FIFA/UEFA/ISO team code (e.g. 'GER', 'NED', 'GRE', 'SRB') to canonical team name."""
+    c = str(code or "").strip().lower()
+    if len(c) != 3 or not c.isalnum():
+        return None
+    if c == "and":
+        return "andorra" if allow_ambiguous else None
+    if c == "por" and not allow_ambiguous:
+        # Still allow explicit resolve_fifa_code("POR") -> "portugal" when called directly on a code token
+        return "portugal"
+    return FIFA_3LETTER_CODES.get(c)
+

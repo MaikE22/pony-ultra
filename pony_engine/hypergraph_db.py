@@ -16,7 +16,7 @@ import os
 import re
 import sqlite3
 import unicodedata
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
@@ -183,11 +183,15 @@ def _detect_tactical_traps(
                 )
             )
             or bool(re.search(r"<\s*(?:50|[1-4]?\d)\s*%", raw_comb))
-            or bool(re.search(r"\b(?:[1-4]?\d)\s*(?:-\s*[1-4]?\d)?\s*%\s*(?:DE\s+)?(?:POSESION|POSSESSION)\b", raw_comb))
-            or bool(re.search(r"\bPESE\s+A\b[^.;]*?\b(?:POSESION|POSSESSION)\b", raw_comb))
+            or bool(re.search(r"\b(?:[1-4]?\d)\s*(?:-\s*[1-4]?\d)?\s*%\s*(?:DE\s+)?(?:POSESION|POSSESSION|POS)\b", raw_comb))
+            or bool(re.search(r"\bPESE\s+A\b[^.;]*?\b(?:POSESION|POSSESSION|POS)\b", raw_comb))
         )
-        if not is_low_possession_desc and any(
-            k in combined for k in ("POSSESSION", "POSESION", "STERILE", "ESTERIL", "BUILDUP", "CONTROL_DE_POSESION")
+        if not is_low_possession_desc and (
+            any(
+                k in combined
+                for k in ("POSSESSION", "POSESION", "STERILE", "ESTERIL", "BUILDUP", "CONTROL_DE_POSESION")
+            )
+            or bool(re.search(r"\b[5-9]\d(?:\.\d+)?\s*%\s*(?:DE\s+)?(?:POSESION|POSSESSION|POS)\b", raw_comb))
         ):
             has_possession_loop = True
         if any(k in combined for k in ("LOW_BLOCK", "BLOQUE_BAJO", "CENTRAL_BLOCK", "SHOT_BLOCK", "MURO", "LINEA_DE_5", "5_ATRAS", "REPLIEGUE")) and not any(neg in combined for neg in ("SIN_BLOQUE", "NO_BLOCK", "NO_SHOT_BLOCK")):
@@ -196,8 +200,18 @@ def _detect_tactical_traps(
             has_high_line_or_obligation = True
         if any(k in combined for k in ("COUNTER", "CONTRAATAQUE", "TRANSICION", "TRANSITION", "DIRECT", "VERTICAL", "DOBLE_9", "DOBLE_PUNTA")):
             has_vertical_counter = True
-        if any(k in combined for k in ("PPDA", "HIGH_PRESS", "PRESION_ALTA", "PRESION_TRAS_PERDIDA", "GEGENPRESS")):
+        if any(k in combined for k in ("HIGH_PRESS", "PRESION_ALTA", "PRESION_TRAS_PERDIDA", "GEGENPRESS")):
             has_high_press = True
+        elif "PPDA" in combined:
+            m_ppda = re.search(r"\bPPDA[_\s:=]*(\d+(?:[._]\d+)?)\b", raw_comb)
+            if m_ppda:
+                try:
+                    if float(m_ppda.group(1).replace("_", ".")) <= 10.8:
+                        has_high_press = True
+                except ValueError:
+                    has_high_press = True
+            else:
+                has_high_press = True
 
     traps: List[str] = []
     if has_possession_loop and has_low_or_central_block:
@@ -326,6 +340,9 @@ def _assign_tactical_communities(
             away_votes = 0
             home_votes = 0
             is_gk = _is_gk_node(nid)
+            nid_meta = node_meta.get(nid)
+            nid_ntype_l = nid_meta[1] if nid_meta else ""
+            is_player_node = nid.upper().startswith("N_PLAYER_") or "player" in nid_ntype_l
 
             for t in out_targets.get(nid, []):
                 m_cat = re.match(r"^(?:mkt|cat)_(\d{2})(?:_|\b)", t.lower())
@@ -344,6 +361,11 @@ def _assign_tactical_communities(
                     home_votes += 1
 
             for s in in_sources.get(nid, []):
+                s_meta = node_meta.get(s)
+                s_ntype_l = s_meta[1] if s_meta else ""
+                s_id_l = s.lower()
+                if is_player_node and ("duel" in s_ntype_l or "_vs_" in s_id_l or "_contra_" in s_id_l):
+                    continue
                 s_hint = _context_team_hint(s)
                 if s_hint in (1, 2):
                     if is_gk and _is_opposing_attack_chain(s):
@@ -379,7 +401,11 @@ def compute_temporal_context(as_of_utc: str, kickoff_utc: Optional[str] = None) 
     determining the mandatory lineup uncertainty regime (EARLY_LOOKAHEAD, PRE_MATCH_24H, OFFICIAL_XI_WINDOW, POST_KICKOFF_AUDIT).
     """
     try:
-        t_asof = datetime.fromisoformat(as_of_utc.replace("Z", "+00:00"))
+        t_asof = datetime.fromisoformat(str(as_of_utc or "").strip().replace("Z", "+00:00"))
+        if t_asof.tzinfo is None:
+            t_asof = t_asof.replace(tzinfo=timezone.utc)
+        else:
+            t_asof = t_asof.astimezone(timezone.utc)
     except Exception:
         t_asof = datetime.now(timezone.utc)
 
@@ -398,6 +424,10 @@ def compute_temporal_context(as_of_utc: str, kickoff_utc: Optional[str] = None) 
 
     try:
         t_ko = datetime.fromisoformat(ko_clean.replace("Z", "+00:00"))
+        if t_ko.tzinfo is None:
+            t_ko = t_ko.replace(tzinfo=timezone.utc)
+        else:
+            t_ko = t_ko.astimezone(timezone.utc)
         delta_hours = (t_ko - t_asof).total_seconds() / 3600.0
     except Exception:
         return {
@@ -533,6 +563,8 @@ _EXPECTED_INDEXES = {
     "idx_edges_fixture_run",
     "idx_predictions_run",
     "idx_comparisons_run",
+    "idx_observations_run",
+    "idx_pick_decisions_run",
     "idx_source_registry_run",
 }
 
@@ -785,6 +817,8 @@ class PonyHypergraphDB:
                 CREATE INDEX IF NOT EXISTS idx_edges_fixture_run ON causal_edges(fixture_id, run_id);
                 CREATE INDEX IF NOT EXISTS idx_predictions_run ON predictions(run_id);
                 CREATE INDEX IF NOT EXISTS idx_comparisons_run ON comparisons(run_id);
+                CREATE INDEX IF NOT EXISTS idx_observations_run ON observations(run_id);
+                CREATE INDEX IF NOT EXISTS idx_pick_decisions_run ON pick_decisions(run_id);
                 """
             )
             # Idempotent v3.6.1 migration: upgrade PK to (fixture_id, run_id, node_id) preserving historical snapshots
@@ -904,10 +938,12 @@ class PonyHypergraphDB:
         seed: int = 42,
     ) -> Dict[str, Any]:
         now_utc = as_of_utc or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        raw_ko = str(kickoff_utc or "").strip()
+        ko_clean: Optional[str] = None if (not raw_ko or raw_ko.upper() in ("NONE", "NULL", "UNSPECIFIED")) else raw_ko
         h_slug = canonical_team_slug(home_team)
         a_slug = canonical_team_slug(away_team)
         slug = f"{h_slug}_vs_{a_slug}"
-        date_anchor = (kickoff_utc or now_utc)[:10]
+        date_anchor = (ko_clean or now_utc)[:10]
 
         with self._connect() as conn:
             fixture_id = f"fix_{slug}_{date_anchor}"
@@ -945,7 +981,7 @@ class PonyHypergraphDB:
                         ELSE fixtures.competition
                     END
                 """,
-                (fixture_id, competition, season, home_team, away_team, kickoff_utc or now_utc, now_utc),
+                (fixture_id, competition, season, home_team, away_team, ko_clean, now_utc),
             )
             conn.execute(
                 """
@@ -1077,9 +1113,11 @@ class PonyHypergraphDB:
         self,
         fixture_id: str,
         run_id: str,
+        conn: Optional[sqlite3.Connection] = None,
     ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
         """Returns sanitized persisted nodes (with merged payload) & edges for apply_causal_graph_to_params."""
-        with self._connect() as conn:
+        cm = nullcontext(conn) if conn is not None else self._connect()
+        with cm as conn:
             node_rows = self._fetch_nodes_for_run(
                 conn, fixture_id, run_id, "node_id, node_type, label, epistemic_tag, payload_json, source_id"
             )
@@ -1122,7 +1160,13 @@ class PonyHypergraphDB:
         ]
         return sanitized_nodes, sanitized_edges
 
-    def compute_god_nodes(self, fixture_id: str, top_k: int = 5, run_id: Optional[str] = None) -> List[Dict[str, Any]]:
+    def compute_god_nodes(
+        self,
+        fixture_id: str,
+        top_k: int = 5,
+        run_id: Optional[str] = None,
+        conn: Optional[sqlite3.Connection] = None,
+    ) -> List[Dict[str, Any]]:
         """
         Inspired by Graphify-Labs/graphify + ousghao/xt-scouting-engine:
         Computes degree, excitatory/inhibitory mass, and 2-hop Flow Bridge Centrality
@@ -1130,7 +1174,8 @@ class PonyHypergraphDB:
         Includes both excitatory and inhibitory bridge flow, excludes market leaf nodes when non-market
         nodes exist, and ranks by composite god_node_score first.
         """
-        with self._connect() as conn:
+        cm = nullcontext(conn) if conn is not None else self._connect()
+        with cm as conn:
             nodes = self._fetch_nodes_for_run(conn, fixture_id, run_id, "node_id, node_type, label, epistemic_tag")
             if run_id:
                 edges = conn.execute(
@@ -1202,7 +1247,12 @@ class PonyHypergraphDB:
         )
         return results[:top_k]
 
-    def detect_sheaf_contradictions(self, fixture_id: str, run_id: str) -> List[Dict[str, Any]]:
+    def detect_sheaf_contradictions(
+        self,
+        fixture_id: str,
+        run_id: str,
+        conn: Optional[sqlite3.Connection] = None,
+    ) -> List[Dict[str, Any]]:
         """
         Inspired by yash194/recall (Sheaf H^1 frustrated cycles) & JingxuanC/causal-memory (inhibitory edges):
         Detects when a target node receives conflicting excitatory ('caused'/'enabled'/'supports')
@@ -1212,7 +1262,8 @@ class PonyHypergraphDB:
            is itself inhibited by an upstream negative edge x -| u, or when a root r reaches v via parallel
            signed paths of opposite net polarity).
         """
-        with self._connect() as conn:
+        cm = nullcontext(conn) if conn is not None else self._connect()
+        with cm as conn:
             edges = conn.execute(
                 """
                 SELECT edge_id, source_node_id, target_node_id, relation, weight, polarity, epistemic_tag, mechanism_why, counter_hypothesis, sample_n
@@ -1300,6 +1351,8 @@ class PonyHypergraphDB:
         btts_no_nodes: List[Tuple[str, float]] = []
         totals_over_nodes: List[Tuple[str, float, Optional[float]]] = []
         totals_under_nodes: List[Tuple[str, float, Optional[float]]] = []
+        ou_over_groups: Dict[Tuple[str, str], List[Tuple[str, float, Optional[float]]]] = {}
+        ou_under_groups: Dict[Tuple[str, str], List[Tuple[str, float, Optional[float]]]] = {}
 
         for tid, pw in pos_mass.items():
             tl = tid.lower()
@@ -1314,11 +1367,47 @@ class PonyHypergraphDB:
                     btts_yes_nodes.append((tid, pw))
                 elif re.search(r"(?:^|_)(?:no|btts_no|ambos_no)(?:_|$)", tl):
                     btts_no_nodes.append((tid, pw))
-            elif tl.startswith(("mkt_05", "cat_05")):
-                if re.search(r"(?:_over\b|_o(?=\d|$|_))", tl):
-                    totals_over_nodes.append((tid, pw, ln))
-                elif re.search(r"(?:_under\b|_u(?=\d|$|_))", tl):
-                    totals_under_nodes.append((tid, pw, ln))
+            else:
+                m_ou_cat = re.match(r"^(?:mkt|cat)_(\d{2})(?:_|$)", tl)
+                if m_ou_cat:
+                    c_ou = m_ou_cat.group(1)
+                    c_int = int(c_ou)
+                    if c_int == 5 or 7 <= c_int <= 40:
+                        spec_ou = CATALOG_BY_ID.get(c_ou)
+                        p_cat_ou = (
+                            str(spec_ou.parent_category_id).zfill(2)
+                            if (spec_ou and spec_ou.parent_category_id)
+                            else c_ou
+                        )
+                        if c_ou in ("11", "14", "18", "21", "27", "29", "32", "35", "38"):
+                            subj_ou = "home"
+                        elif c_ou in ("12", "15", "19", "22", "28", "30", "33", "36", "39"):
+                            subj_ou = "away"
+                        elif c_ou in ("17", "24", "25"):
+                            p_sl, has_p = _extract_player_query_slug(tl, c_ou, "")
+                            if has_p and p_sl:
+                                subj_ou = f"player:{p_sl}"
+                            elif any(t in tl for t in ("_home_", "_local_")) or tl.endswith(("_home", "_local")):
+                                subj_ou = "home"
+                            elif any(t in tl for t in ("_away_", "_visitante_")) or tl.endswith(("_away", "_visitante")):
+                                subj_ou = "away"
+                            else:
+                                subj_ou = "total"
+                        elif any(t in tl for t in ("_home_", "_local_")) or tl.endswith(("_home", "_local")):
+                            subj_ou = "home"
+                        elif any(t in tl for t in ("_away_", "_visitante_")) or tl.endswith(("_away", "_visitante")):
+                            subj_ou = "away"
+                        else:
+                            subj_ou = "total"
+
+                        if re.search(r"(?:_(?:over|mas)(?:_|$)|_o(?=\d|$|_))", tl):
+                            ou_over_groups.setdefault((p_cat_ou, subj_ou), []).append((tid, pw, ln))
+                            if c_ou == "05":
+                                totals_over_nodes.append((tid, pw, ln))
+                        elif re.search(r"(?:_(?:under|menos)(?:_|$)|_u(?=\d|$|_))", tl):
+                            ou_under_groups.setdefault((p_cat_ou, subj_ou), []).append((tid, pw, ln))
+                            if c_ou == "05":
+                                totals_under_nodes.append((tid, pw, ln))
 
         def _emit_cross_conflict(weak_id: str, w_weak: float, w_opp: float, opp_ids: List[str], reason: str) -> None:
             if weak_id in flagged_targets:
@@ -1394,26 +1483,31 @@ class PonyHypergraphDB:
                             f"Soporte causal BTTS No ({', '.join(x[0] for x in btts_no_nodes)}) contradice BTTS Sí ({y_id}) en el mismo grafo.",
                         )
 
-        # Incompatible Over vs Under on Goal Totals (Cat 05)
-        if totals_over_nodes and totals_under_nodes:
-            for o_id, o_w, o_line in totals_over_nodes:
-                for u_id, u_w, u_line in totals_under_nodes:
-                    if o_line is None or u_line is None or o_line >= u_line - 1.0:
-                        if u_w <= o_w:
+        # Incompatible Over vs Under across all O/U categories (Cat 05 and 07..40) grouped by (parent_cat, subject)
+        for grp_key in sorted(set(ou_over_groups) & set(ou_under_groups)):
+            p_cat_ou, subj_ou = grp_key
+            over_list = ou_over_groups[grp_key]
+            under_list = ou_under_groups[grp_key]
+            tot_o_mass = sum(w for _, w, _ in over_list)
+            tot_u_mass = sum(w for _, w, _ in under_list)
+            for o_id, o_w, o_line in over_list:
+                for u_id, u_w, u_line in under_list:
+                    if o_line is None or u_line is None or o_line >= u_line:
+                        if tot_u_mass <= tot_o_mass:
                             _emit_cross_conflict(
                                 u_id,
                                 u_w,
-                                o_w,
-                                [o_id],
-                                f"Hipótesis de goles totales altos ({o_id}) contradice {u_id}.",
+                                tot_o_mass if len(over_list) > 1 else o_w,
+                                [x[0] for x in over_list],
+                                f"Hipótesis Over (Cat {p_cat_ou} {subj_ou}: {', '.join(x[0] for x in over_list)}) contradice {u_id}.",
                             )
                         else:
                             _emit_cross_conflict(
                                 o_id,
                                 o_w,
-                                u_w,
-                                [u_id],
-                                f"Hipótesis de goles totales bajos ({u_id}) contradice {o_id}.",
+                                tot_u_mass if len(under_list) > 1 else u_w,
+                                [x[0] for x in under_list],
+                                f"Hipótesis Under (Cat {p_cat_ou} {subj_ou}: {', '.join(x[0] for x in under_list)}) contradice {o_id}.",
                             )
 
         # Attacking overload (Away AH -1.5 + Match 2 + BTTS/Over support) contradicting passive Under <= 3.5
@@ -1437,7 +1531,7 @@ class PonyHypergraphDB:
     def get_active_instincts(self) -> List[Dict[str, Any]]:
         with self._connect() as conn:
             rows = conn.execute(
-                "SELECT instinct_id, pattern_key, rule_text, confidence, evidence_count FROM instincts WHERE active = 1 ORDER BY confidence DESC"
+                "SELECT instinct_id, pattern_key, rule_text, confidence, evidence_count FROM instincts WHERE active = 1 ORDER BY confidence DESC, instinct_id ASC"
             ).fetchall()
         return [dict(r) for r in rows]
 
@@ -1452,6 +1546,7 @@ class PonyHypergraphDB:
         edges: List[Dict[str, Any]],
         sources: Optional[List[Any]] = None,
         observations: Optional[List[Dict[str, Any]]] = None,
+        as_of_utc: Optional[str] = None,
     ) -> Dict[str, int]:
         """
         Single-transaction load of all nodes, causal edges, registered sources and observations
@@ -1474,9 +1569,26 @@ class PonyHypergraphDB:
         loaded_sources = 0
         loaded_observations = 0
 
+        def _parse_utc_dt(raw_ts: Any) -> Optional[datetime]:
+            s_ts = str(raw_ts or "").strip()
+            if not s_ts or s_ts.upper() in ("NONE", "NULL", "UNSPECIFIED"):
+                return None
+            try:
+                dt = datetime.fromisoformat(s_ts.replace("Z", "+00:00"))
+                return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+            except Exception:
+                return None
+
         with self._connect() as conn:
             conn.execute("DELETE FROM causal_edges WHERE run_id = ?", (run_id,))
             conn.execute("DELETE FROM nodes WHERE fixture_id = ? AND run_id = ?", (fixture_id, run_id))
+
+            effective_as_of_str = str(as_of_utc or "").strip()
+            if not effective_as_of_str:
+                run_row = conn.execute("SELECT as_of_utc FROM runs WHERE run_id = ?", (run_id,)).fetchone()
+                if run_row and run_row["as_of_utc"]:
+                    effective_as_of_str = str(run_row["as_of_utc"]).strip()
+            run_as_of_dt = _parse_utc_dt(effective_as_of_str)
 
             # 1. Insert sources into source_registry (auto-synthesize from nodes/edges if bundle omits root sources)
             conn.execute("DELETE FROM source_registry WHERE run_id = ?", (run_id,))
@@ -1509,6 +1621,7 @@ class PonyHypergraphDB:
                     )
 
             if effective_sources:
+                seen_source_ids: Dict[str, str] = {}
                 for item in effective_sources:
                     if isinstance(item, str):
                         url = item.strip()
@@ -1536,6 +1649,17 @@ class PonyHypergraphDB:
                             tag = "EXTRACTED"
                     else:
                         continue
+
+                    pub_dt = _parse_utc_dt(pub_utc)
+                    if pub_dt is not None and run_as_of_dt is not None and pub_dt > run_as_of_dt:
+                        valid = 0
+
+                    if source_id in seen_source_ids:
+                        if seen_source_ids[source_id] == url:
+                            continue
+                        suffix_h = hashlib.sha256(f"{run_id}:{source_id}:{url}".encode("utf-8")).hexdigest()[:6]
+                        source_id = f"{source_id}_{suffix_h}"
+                    seen_source_ids[source_id] = url
 
                     conn.execute(
                         """
@@ -1795,7 +1919,12 @@ class PonyHypergraphDB:
                 ).fetchall()
         return [dict(r) for r in rows]
 
-    def compute_market_graph_support(self, fixture_id: str, run_id: str) -> Dict[str, Dict[str, Any]]:
+    def compute_market_graph_support(
+        self,
+        fixture_id: str,
+        run_id: str,
+        conn: Optional[sqlite3.Connection] = None,
+    ) -> Dict[str, Dict[str, Any]]:
         """
         Graph -> Selector bridge v3.6 (Graphify + Causal-Memory + Signed 2-Hop & 3-Hop Flow + Instinct 06 + Tactical Traps):
         For every target node (markets included) computes:
@@ -1808,7 +1937,8 @@ class PonyHypergraphDB:
                           else clamp(0.55 * exp(1.15 * raw), 0.05, 0.55)
         Also detects active shot-blocking duel nodes (`inst_06_blocked_shots_split`) and structural `tactical_traps`.
         """
-        with self._connect() as conn:
+        cm = nullcontext(conn) if conn is not None else self._connect()
+        with cm as conn:
             nodes = self._fetch_nodes_for_run(conn, fixture_id, run_id, "node_id, node_type, label")
             edges = conn.execute(
                 """
@@ -1816,6 +1946,14 @@ class PonyHypergraphDB:
                 FROM causal_edges
                 WHERE fixture_id = ? AND run_id = ?
                 """,
+                (fixture_id, run_id),
+            ).fetchall()
+            fix_row = conn.execute(
+                "SELECT home_team, away_team FROM fixtures WHERE fixture_id = ?",
+                (fixture_id,),
+            ).fetchone()
+            obs_rows = conn.execute(
+                "SELECT subject_id, metric, value FROM observations WHERE fixture_id = ? AND run_id = ?",
                 (fixture_id, run_id),
             ).fetchall()
 
@@ -1909,6 +2047,73 @@ class PonyHypergraphDB:
 
         tactical_traps = _detect_tactical_traps(nodes, edges)
 
+        # Determine dominant_side ("home" or "away") from observations, tactical/context nodes, and volume edges
+        home_dom_score = 0.0
+        away_dom_score = 0.0
+        h_name_raw = str(fix_row["home_team"] if fix_row else "")
+        a_name_raw = str(fix_row["away_team"] if fix_row else "")
+        if not h_name_raw and "_vs_" in fixture_id:
+            hp, ap = fixture_id.lower().split("_vs_", 1)
+            h_name_raw = re.sub(r"^fix_", "", hp).replace("_", " ")
+            a_name_raw = re.sub(r"_\d{4}-\d{2}-\d{2}$", "", ap).replace("_", " ")
+        h_dom_toks = {t.upper() for t in expand_team_alias_tokens(h_name_raw)} | {
+            t.upper() for t in h_name_raw.replace("_", " ").split() if len(t) >= 3
+        }
+        a_dom_toks = {t.upper() for t in expand_team_alias_tokens(a_name_raw)} | {
+            t.upper() for t in a_name_raw.replace("_", " ").split() if len(t) >= 3
+        }
+        common_dom_toks = h_dom_toks & a_dom_toks
+        h_dom_toks -= common_dom_toks
+        a_dom_toks -= common_dom_toks
+
+        for orow in obs_rows:
+            subj_u = _slugify_ascii(str(orow["subject_id"] or "")).upper()
+            met_l = str(orow["metric"] or "").strip().lower()
+            val_f = _safe_finite_float_or_none(orow["value"])
+            if val_f is None:
+                continue
+            subj_toks = set(subj_u.split("_"))
+            is_h_obs = subj_u in ("HOME", "LOCAL") or bool(h_dom_toks and (subj_toks & h_dom_toks))
+            is_a_obs = subj_u in ("AWAY", "VISITANTE") or bool(a_dom_toks and (subj_toks & a_dom_toks))
+            if met_l in ("possession_share", "field_tilt"):
+                if is_h_obs and val_f >= 0.55:
+                    home_dom_score += 2.0 * (val_f - 0.50) * 10.0
+                elif is_a_obs and val_f >= 0.55:
+                    away_dom_score += 2.0 * (val_f - 0.50) * 10.0
+
+        for n in nodes:
+            raw_nid = str(n["node_id"])
+            if raw_nid in inhibited_nodes:
+                continue
+            nid_u = _slugify_ascii(raw_nid).upper()
+            lbl_u = _slugify_ascii(str(n["label"])).upper()
+            head_u = re.sub(r"_(?:VS|CONTRA)_.*", "", f"{nid_u}_{lbl_u}")
+            ntoks = set(head_u.split("_"))
+            is_h_n = bool({"HOME", "LOCAL"} & ntoks) or bool(h_dom_toks and (ntoks & h_dom_toks) and not (ntoks & a_dom_toks))
+            is_a_n = bool({"AWAY", "VISITANTE"} & ntoks) or bool(a_dom_toks and (ntoks & a_dom_toks) and not (ntoks & h_dom_toks))
+            comb_u = f"{nid_u} {lbl_u}"
+            if any(k in comb_u for k in ("HIGH_PRESS", "PRESION_ALTA", "GEGENPRESS", "SIEGE", "ASEDIO", "WIDE_FUNNEL", "CONTROL_DE_POSESION")):
+                if is_h_n:
+                    home_dom_score += 1.5
+                elif is_a_n:
+                    away_dom_score += 1.5
+            if any(k in comb_u for k in ("LOW_BLOCK", "BLOQUE_BAJO", "REPLIEGUE", "5_ATRAS", "LINEA_DE_5", "DEF_CRISIS", "3_CBS_OUT")) and not any(
+                neg in comb_u for neg in ("SIN_BLOQUE", "NO_BLOCK", "NO_DEF_CRISIS")
+            ):
+                if is_h_n:
+                    away_dom_score += 1.5
+                elif is_a_n:
+                    home_dom_score += 1.5
+
+        for tgt_k, pos_w_val in in_pos.items():
+            tk_l = tgt_k.lower()
+            if tk_l.startswith(("cat_11", "mkt_11", "cat_14", "mkt_14", "cat_18", "mkt_18", "cat_38", "mkt_38")):
+                home_dom_score += 0.5 * pos_w_val
+            elif tk_l.startswith(("cat_12", "mkt_12", "cat_15", "mkt_15", "cat_19", "mkt_19", "cat_39", "mkt_39")):
+                away_dom_score += 0.5 * pos_w_val
+
+        dominant_side = "away" if away_dom_score > home_dom_score + 0.5 else "home"
+
         # Precompute 1-hop net signal and 2-hop flow for every node in the graph
         net_1hop_map: Dict[str, float] = {}
         all_touched_nodes = set(in_pos.keys()) | set(in_neg.keys()) | set(incoming_edges_by_target.keys())
@@ -1978,6 +2183,7 @@ class PonyHypergraphDB:
                 "has_def_crisis": has_def_crisis,
                 "total_edges": len(edges),
                 "tactical_traps": tactical_traps,
+                "dominant_side": dominant_side,
                 "graphed_player_cats": sorted(graphed_player_cats),
             }
         }
@@ -2047,6 +2253,7 @@ class PonyHypergraphDB:
         run_id: str,
         out_path: Path,
         extra_out_paths: Optional[List[Path]] = None,
+        conn: Optional[sqlite3.Connection] = None,
     ) -> Dict[str, int]:
         """
         Exports the run's causal hypergraph in Graphify-Labs/graphify node-link format in a single DB query.
@@ -2054,7 +2261,8 @@ class PonyHypergraphDB:
         `confidence_score` on links for full `graphify-mcp` parity (`get_community`, `graph_stats`, `surprises`).
         Writes to `out_path` and any `extra_out_paths`.
         """
-        with self._connect() as conn:
+        cm = nullcontext(conn) if conn is not None else self._connect()
+        with cm as conn:
             nodes = self._fetch_nodes_for_run(conn, fixture_id, run_id, "node_id, node_type, label, epistemic_tag")
             edges = conn.execute(
                 "SELECT source_node_id, target_node_id, relation, weight, polarity, epistemic_tag, mechanism_why, counter_hypothesis, sample_n FROM causal_edges WHERE fixture_id = ? AND run_id = ?",
@@ -2564,53 +2772,241 @@ def resolve_market_graph_support(
                     return sib_p_hit
         return None
 
-    candidates: List[str] = []
-
-    # Category with direction or target
-    if cid and direc:
-        candidates.append(f"cat_{cid}_{direc}")
-    if cid and tgt:
-        candidates.append(f"cat_{cid}_{tgt}")
-
-    # Category level
-    if cid:
-        candidates.append(f"cat_{cid}")
-        candidates.append(f"mkt_{cid}")
-
-    # Parent category level (e.g. cat 14 -> 11, cat 21 -> 18) before generic family lookup
     spec_cur = CATALOG_BY_ID.get(cid)
     parent_cid = str(spec_cur.parent_category_id).zfill(2) if (spec_cur and spec_cur.parent_category_id) else ""
+
+    def _canon_dir(d_val: str) -> str:
+        dl = str(d_val or "").strip().lower()
+        if dl in ("over", "mas", "más", "o"):
+            return "over"
+        if dl in ("under", "menos", "u"):
+            return "under"
+        if dl in ("yes", "si", "sí", "btts_yes", "ambos_si"):
+            return "yes"
+        if dl in ("no", "btts_no", "ambos_no"):
+            return "no"
+        if dl in ("1", "home", "local", "1x", "home_or_draw", "1_x"):
+            return "home_side"
+        if dl in ("2", "away", "visitante", "x2", "draw_or_away", "x_2"):
+            return "away_side"
+        if dl in ("x", "draw", "empate"):
+            return "draw"
+        return dl
+
+    def _opposite_canon_dirs(c_dir: str) -> set[str]:
+        return {
+            "over": {"under"},
+            "under": {"over"},
+            "yes": {"no"},
+            "no": {"yes"},
+            "home_side": {"away_side"},
+            "away_side": {"home_side"},
+        }.get(c_dir, set())
+
+    def _canon_subj(c_code: str, t_val: str, c_dir: str) -> str:
+        if c_code in ("11", "14", "18", "21", "27", "29", "32", "35", "38"):
+            return "home"
+        if c_code in ("12", "15", "19", "22", "28", "30", "33", "36", "39"):
+            return "away"
+        tl = str(t_val or "").strip().lower()
+        if tl in ("home", "local"):
+            return "home"
+        if tl in ("away", "visitante"):
+            return "away"
+        if c_code in ("01", "02", "03", "06"):
+            if c_dir == "home_side":
+                return "home"
+            if c_dir == "away_side":
+                return "away"
+        if tl in ("total", "match", ""):
+            return "total"
+        return tl
+
+    def _parse_graph_market_key(gk: str) -> Optional[Tuple[str, str, str, Optional[float]]]:
+        gk_l = str(gk or "").strip().lower()
+        m_k = re.match(r"^(?:mkt|cat)_(\d{2})(?:_(.+))?$", gk_l)
+        if not m_k:
+            return None
+        g_cid = m_k.group(1)
+        rest = m_k.group(2) or ""
+        if not rest:
+            return (g_cid, "total", "", None)
+        g_line: Optional[float] = None
+        rest_core = rest
+        m_ln = re.search(r"(?:^|_)(?:(minus|neg|plus)_)?(-?\d+(?:[._]\d+)?)$", rest)
+        if m_ln and not (g_cid in ("01", "02", "03") and m_ln.group(2) in ("1", "2") and not m_ln.group(1)):
+            try:
+                lv = float(m_ln.group(2).replace("_", "."))
+                if m_ln.group(1) in ("minus", "neg") and lv > 0:
+                    lv = -lv
+                g_line = lv
+                rest_core = rest[: m_ln.start()].strip("_")
+            except ValueError:
+                pass
+        toks = [t for t in rest_core.replace(".", "_").split("_") if t]
+        g_cdir = ""
+        if any(t in ("over", "mas", "o") for t in toks):
+            g_cdir = "over"
+        elif any(t in ("under", "menos", "u") for t in toks):
+            g_cdir = "under"
+        elif any(t in ("yes", "si", "ambos_si") for t in toks):
+            g_cdir = "yes"
+        elif any(t in ("no", "ambos_no") for t in toks):
+            g_cdir = "no"
+        elif g_cid in ("01", "02", "03", "06"):
+            if any(t in ("1", "1x", "home", "local") for t in toks):
+                g_cdir = "home_side"
+            elif any(t in ("2", "x2", "away", "visitante") for t in toks):
+                g_cdir = "away_side"
+            elif any(t in ("x", "draw", "empate") for t in toks):
+                g_cdir = "draw"
+        raw_t = "home" if any(t in ("home", "local") for t in toks) else ("away" if any(t in ("away", "visitante") for t in toks) else "total")
+        g_subj = _canon_subj(g_cid, raw_t, g_cdir)
+        return (g_cid, g_subj, g_cdir, g_line)
+
+    q_cdir = _canon_dir(direc)
+    if not q_cdir and cid in ("01", "02", "03", "06"):
+        if tgt in ("home", "local"):
+            q_cdir = "home_side"
+        elif tgt in ("away", "visitante"):
+            q_cdir = "away_side"
+    q_subj = _canon_subj(cid, tgt, q_cdir)
+    q_line_val = _safe_finite_float_or_none(l_dot) if l_dot is not None else None
+    rel_cids = {cid} | ({parent_cid} if parent_cid else set())
+
+    # 3. Directional category candidates (before sister-line and before undirected category)
+    dir_cat_candidates: List[str] = []
+    if cid and direc:
+        dir_cat_candidates.append(f"cat_{cid}_{direc}")
+        dir_cat_candidates.append(f"mkt_{cid}_{direc}")
     if parent_cid:
         if tgt and direc:
-            candidates.append(f"mkt_{parent_cid}_{tgt}_{direc}")
-            candidates.append(f"cat_{parent_cid}_{tgt}_{direc}")
+            dir_cat_candidates.append(f"mkt_{parent_cid}_{tgt}_{direc}")
+            dir_cat_candidates.append(f"cat_{parent_cid}_{tgt}_{direc}")
         if direc:
-            candidates.append(f"cat_{parent_cid}_{direc}")
-        if tgt:
-            candidates.append(f"cat_{parent_cid}_{tgt}")
-        candidates.append(f"cat_{parent_cid}")
-        candidates.append(f"mkt_{parent_cid}")
+            dir_cat_candidates.append(f"cat_{parent_cid}_{direc}")
+            dir_cat_candidates.append(f"mkt_{parent_cid}_{direc}")
 
-    # Family level
-    if fam and direc:
-        candidates.append(f"fam_{fam}_{direc}")
-    if fam:
-        candidates.append(f"fam_{fam}")
-
-    # Additional syntactic variants
-    if fam and tgt and direc:
-        candidates.append(f"{fam}_{tgt}_{direc}")
-    if fam and direc:
-        candidates.append(f"{fam}_{direc}")
-    if fam and tgt:
-        candidates.append(f"{fam}_{tgt}")
-    if fam:
-        candidates.append(fam)
-
-    for cand in candidates:
+    for cand in dir_cat_candidates:
         hit = _lookup_cand(cand)
         if hit is not None:
             return hit
+
+    # 4. Sister-line directional inheritance (0.95x): same (cid/parent_cid, subject, canonical_direction)
+    if q_cdir and not enforce_player_specificity:
+        sister_matches: List[Tuple[int, float, str, Dict[str, Any]]] = []
+        for gk, gv in graph_map.items():
+            if not isinstance(gk, str) or gk == "__meta__":
+                continue
+            parsed_gk = _parse_graph_market_key(gk)
+            if parsed_gk is None:
+                continue
+            g_cid, g_subj, g_cdir, g_line = parsed_gk
+            if g_cid not in rel_cids or g_cdir != q_cdir or g_subj != q_subj:
+                continue
+            pkg = _package_support(gv)
+            if pkg is None:
+                continue
+            cat_rank = 0 if g_cid == cid else 1
+            line_dist = abs(g_line - q_line_val) if (g_line is not None and q_line_val is not None) else 999.0
+            sister_matches.append((cat_rank, line_dist, gk, pkg))
+        if sister_matches:
+            sister_matches.sort(key=lambda x: (x[0], x[1], x[2]))
+            best_sis = dict(sister_matches[0][3])
+            best_sis["graph_support"] = round(float(best_sis["graph_support"]) * 0.95, 4)
+            best_sis["causal_support"] = round(float(best_sis["causal_support"]) * 0.95, 4)
+            best_sis["support_source"] = "sister_line"
+            best_sis["inherited_from_node"] = sister_matches[0][2]
+            return best_sis
+
+    # Check if graph_map has excitatory support on the OPPOSITE direction/side for this category & subject
+    # and zero excitatory support on the query's own direction/side (blocks false positive fallback via cat_XX)
+    opp_cdirs = _opposite_canon_dirs(q_cdir)
+    has_own_dir_excitatory = False
+    has_opp_dir_excitatory = False
+    if opp_cdirs:
+        for gk, gv in graph_map.items():
+            if not isinstance(gk, str) or gk == "__meta__":
+                continue
+            parsed_gk = _parse_graph_market_key(gk)
+            if parsed_gk is None:
+                continue
+            g_cid, g_subj, g_cdir, _ = parsed_gk
+            if g_cid not in rel_cids or not g_cdir:
+                continue
+            if cid not in ("01", "02", "03", "06") and g_subj != q_subj:
+                continue
+            pkg = _package_support(gv)
+            if pkg is None:
+                continue
+            g_sup = float(pkg.get("graph_support", 0.55))
+            d_pos = float(pkg.get("direct_pos", 0.0))
+            d_neg = float(pkg.get("direct_neg", 0.0))
+            is_excitatory = g_sup > 0.55 and d_pos >= d_neg
+            if g_cdir == q_cdir and is_excitatory:
+                has_own_dir_excitatory = True
+            elif g_cdir in opp_cdirs and is_excitatory:
+                has_opp_dir_excitatory = True
+
+    block_undirected_positive = bool(opp_cdirs and has_opp_dir_excitatory and not has_own_dir_excitatory)
+
+    def _GuardUndirectedHit(hit_dict: Dict[str, Any], is_undirected: bool) -> Dict[str, Any]:
+        if is_undirected and block_undirected_positive and float(hit_dict.get("graph_support", 0.55)) > 0.55:
+            res_b = dict(hit_dict)
+            raw_s = float(res_b["graph_support"])
+            att_s = round(max(0.20, min(0.45, 1.10 - raw_s)), 4)
+            res_b["graph_support"] = att_s
+            res_b["causal_support"] = att_s
+            res_b["two_hop_flow"] = 0.0
+            res_b["three_hop_flow"] = 0.0
+            res_b["flow_bridge_score"] = 0.0
+            res_b["support_source"] = "opposite_blocked"
+            return res_b
+        return hit_dict
+
+    candidates: List[Tuple[str, bool]] = []
+    has_side_clash = (
+        (tgt in ("home", "local") and q_cdir == "away_side")
+        or (tgt in ("away", "visitante") and q_cdir == "home_side")
+    )
+
+    if cid and tgt and not has_side_clash:
+        is_undir_tgt = tgt in ("total", "match") or cid not in ("01", "02", "03", "06")
+        candidates.append((f"cat_{cid}_{tgt}", is_undir_tgt))
+
+    # Category level (undirected)
+    if cid:
+        candidates.append((f"cat_{cid}", True))
+        candidates.append((f"mkt_{cid}", True))
+
+    # Parent category level (e.g. cat 14 -> 11, cat 21 -> 18) before generic family lookup
+    if parent_cid:
+        if tgt and not has_side_clash:
+            is_undir_ptgt = tgt in ("total", "match") or parent_cid not in ("01", "02", "03", "06")
+            candidates.append((f"cat_{parent_cid}_{tgt}", is_undir_ptgt))
+        candidates.append((f"cat_{parent_cid}", True))
+        candidates.append((f"mkt_{parent_cid}", True))
+
+    # Family level
+    if fam and direc:
+        candidates.append((f"fam_{fam}_{direc}", False))
+    if fam:
+        candidates.append((f"fam_{fam}", True))
+
+    # Additional syntactic variants
+    if fam and tgt and direc:
+        candidates.append((f"{fam}_{tgt}_{direc}", False))
+    if fam and direc:
+        candidates.append((f"{fam}_{direc}", False))
+    if fam and tgt and not has_side_clash:
+        candidates.append((f"{fam}_{tgt}", True))
+    if fam:
+        candidates.append((fam, True))
+
+    for cand, is_undir in candidates:
+        hit = _lookup_cand(cand)
+        if hit is not None:
+            return _GuardUndirectedHit(hit, is_undir)
 
     # Post-family sibling inheritance (*0.90 discount, marked 'family_inherited', strictly intra-domain)
     FAMILY_SIBLINGS: Dict[str, List[str]] = {
@@ -2655,7 +3051,7 @@ def resolve_market_graph_support(
         "39": ["40", "38"],
         "40": ["38", "39"],
     }
-    sibling_cands: List[Tuple[str, str]] = []
+    sibling_cands: List[Tuple[str, str, bool]] = []
     for sib_cid in FAMILY_SIBLINGS.get(cid, []):
         if sib_cid in graphed_player_cats and enforce_player_specificity:
             if player_slug:
@@ -2670,27 +3066,28 @@ def resolve_market_graph_support(
         sib_spec = CATALOG_BY_ID.get(sib_cid)
         sib_fam = str(sib_spec.family).strip().lower() if sib_spec else ""
         if tgt and direc:
-            sibling_cands.append((sib_cid, f"mkt_{sib_cid}_{tgt}_{direc}"))
-            sibling_cands.append((sib_cid, f"cat_{sib_cid}_{tgt}_{direc}"))
+            sibling_cands.append((sib_cid, f"mkt_{sib_cid}_{tgt}_{direc}", False))
+            sibling_cands.append((sib_cid, f"cat_{sib_cid}_{tgt}_{direc}", False))
         if direc:
-            sibling_cands.append((sib_cid, f"cat_{sib_cid}_{direc}"))
-        if tgt:
-            sibling_cands.append((sib_cid, f"cat_{sib_cid}_{tgt}"))
-        sibling_cands.append((sib_cid, f"cat_{sib_cid}"))
-        sibling_cands.append((sib_cid, f"mkt_{sib_cid}"))
+            sibling_cands.append((sib_cid, f"cat_{sib_cid}_{direc}", False))
+        if tgt and not has_side_clash:
+            is_undir_stgt = tgt in ("total", "match") or sib_cid not in ("01", "02", "03", "06")
+            sibling_cands.append((sib_cid, f"cat_{sib_cid}_{tgt}", is_undir_stgt))
+        sibling_cands.append((sib_cid, f"cat_{sib_cid}", True))
+        sibling_cands.append((sib_cid, f"mkt_{sib_cid}", True))
         if sib_fam and direc:
-            sibling_cands.append((sib_cid, f"fam_{sib_fam}_{direc}"))
+            sibling_cands.append((sib_cid, f"fam_{sib_fam}_{direc}", False))
         if sib_fam:
-            sibling_cands.append((sib_cid, f"fam_{sib_fam}"))
+            sibling_cands.append((sib_cid, f"fam_{sib_fam}", True))
 
-    for sib_cid, s_cand in sibling_cands:
+    for sib_cid, s_cand, is_undir_sib in sibling_cands:
         sib_res = _lookup_cand(s_cand)
         if sib_res is not None:
             sib_res["graph_support"] = round(float(sib_res["graph_support"]) * 0.90, 4)
             sib_res["causal_support"] = round(float(sib_res["causal_support"]) * 0.90, 4)
             sib_res["support_source"] = "family_inherited"
             sib_res["inherited_from_category"] = sib_cid
-            return sib_res
+            return _GuardUndirectedHit(sib_res, is_undir_sib)
 
     return None
 

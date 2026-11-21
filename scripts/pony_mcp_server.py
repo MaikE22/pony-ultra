@@ -18,6 +18,7 @@ Exposes 12 deterministic tools connected directly to D:\\GOAL\\pony_engine:
 """
 import importlib
 import json
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -38,15 +39,48 @@ from pony_engine.catalog_40 import (
     is_period_allowed,
 )
 from pony_engine.hypergraph_db import PonyHypergraphDB, compute_temporal_context
-from pony_engine.instinct_dream import record_post_mortem_and_dream
-from pony_engine.langfuse_bridge import (
-    ingest_post_mortem_scores,
-    query_langfuse_metrics,
-    run_langfuse_dataset_experiment,
-    sync_prompts_to_langfuse,
-    sync_run_to_langfuse,
-    sync_skills_to_langfuse,
-)
+
+
+def record_post_mortem_and_dream(*args: Any, **kwargs: Any) -> Any:
+    from pony_engine.instinct_dream import record_post_mortem_and_dream as _fn
+
+    return _fn(*args, **kwargs)
+
+
+def ingest_post_mortem_scores(*args: Any, **kwargs: Any) -> Any:
+    from pony_engine.langfuse_bridge import ingest_post_mortem_scores as _fn
+
+    return _fn(*args, **kwargs)
+
+
+def query_langfuse_metrics(*args: Any, **kwargs: Any) -> Any:
+    from pony_engine.langfuse_bridge import query_langfuse_metrics as _fn
+
+    return _fn(*args, **kwargs)
+
+
+def run_langfuse_dataset_experiment(*args: Any, **kwargs: Any) -> Any:
+    from pony_engine.langfuse_bridge import run_langfuse_dataset_experiment as _fn
+
+    return _fn(*args, **kwargs)
+
+
+def sync_prompts_to_langfuse(*args: Any, **kwargs: Any) -> Any:
+    from pony_engine.langfuse_bridge import sync_prompts_to_langfuse as _fn
+
+    return _fn(*args, **kwargs)
+
+
+def sync_run_to_langfuse(*args: Any, **kwargs: Any) -> Any:
+    from pony_engine.langfuse_bridge import sync_run_to_langfuse as _fn
+
+    return _fn(*args, **kwargs)
+
+
+def sync_skills_to_langfuse(*args: Any, **kwargs: Any) -> Any:
+    from pony_engine.langfuse_bridge import sync_skills_to_langfuse as _fn
+
+    return _fn(*args, **kwargs)
 
 _ENGINE_RELOAD_ORDER = (
     "pony_engine",
@@ -155,6 +189,7 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
                 "competition": {"type": "string", "description": "Competition name"},
                 "season": {"type": "string", "default": "2026/27"},
                 "kickoff_utc": {"type": "string", "description": "ISO-8601 UTC kickoff time"},
+                "as_of_utc": {"type": "string", "description": "Optional ISO-8601 UTC cut-off timestamp"},
                 "seed": {"type": "integer", "default": 42},
             },
             "required": ["home", "away"],
@@ -169,6 +204,7 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
                 "run_id": {"type": "string", "description": "Run ID to execute"},
                 "input_bundle_path": {"type": "string", "description": "Optional path to input_bundle.json"},
                 "no_langfuse": {"type": "boolean", "default": False, "description": "Skip Langfuse OTLP v4 ingestion if True"},
+                "update_workspace_graph": {"type": "boolean", "description": "Optional override to update workspace graphify-out/graph.json"},
             },
             "required": ["run_id"],
         },
@@ -287,6 +323,17 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
 
 def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
     from pony_engine.hypergraph_db import VALID_EPISTEMIC_STATUS, resolve_market_graph_support
+    from scripts.hook_gate import (
+        _build_bundle_graph_support_map,
+        _collect_bundle_hygiene_warnings,
+        _find_forbidden_period_keyword,
+        _is_referee_confirmed_state,
+        _normalize_player_slug,
+        _resolve_player_target,
+        _validate_not_offered_categories,
+        _validate_offer_structure,
+        _validate_player_profiles_list,
+    )
 
     errors: List[str] = []
     warnings: List[str] = []
@@ -295,34 +342,33 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
         if req_key not in bundle:
             errors.append(f"Missing required top-level key: '{req_key}'")
 
-    nodes = bundle.get("nodes", []) or []
-    edges = bundle.get("causal_edges", []) or []
+    nodes = bundle.get("nodes") if bundle.get("nodes") is not None else (bundle.get("graph_nodes") or [])
+    edges = bundle.get("causal_edges") if bundle.get("causal_edges") is not None else (bundle.get("graph_edges") or [])
+    nodes = nodes or []
+    edges = edges or []
     node_ids = {n.get("node_id") for n in nodes if isinstance(n, dict)}
-    edge_targets = set()
-    edge_support_map: Dict[str, Dict[str, Any]] = {}
 
     for idx, n in enumerate(nodes):
         if not isinstance(n, dict):
             continue
-        etag = str(n.get("epistemic_tag", "EXTRACTED")).upper()
+        etag = str(n.get("epistemic_tag") or n.get("epistemic_status") or "EXTRACTED").upper()
         if etag not in VALID_EPISTEMIC_STATUS:
             errors.append(f"Node '{n.get('node_id', idx)}' has invalid epistemic_tag '{etag}'")
 
     for idx, edge in enumerate(edges):
-        src = edge.get("source")
-        tgt = edge.get("target")
-        etag = str(edge.get("epistemic_tag", "EXTRACTED")).upper()
+        if not isinstance(edge, dict):
+            continue
+        src = edge.get("source") or edge.get("source_node_id")
+        tgt = edge.get("target") or edge.get("target_node_id")
+        etag = str(edge.get("epistemic_tag") or edge.get("epistemic_status") or "EXTRACTED").upper()
         if etag not in VALID_EPISTEMIC_STATUS:
             errors.append(f"Edge #{idx} has invalid epistemic_tag '{etag}'")
         if src and node_ids and src not in node_ids and not str(src).startswith("mkt_"):
             warnings.append(f"Edge #{idx} source '{src}' not declared in nodes[]")
         if not tgt:
             errors.append(f"Edge #{idx} missing target")
-        else:
-            tgt_s = str(tgt)
-            edge_targets.add(tgt_s)
-            entry = edge_support_map.setdefault(tgt_s, {"n_edges": 0, "graph_support": 0.70})
-            entry["n_edges"] = int(entry["n_edges"]) + 1
+
+    edge_support_map = _build_bundle_graph_support_map(nodes, edges)
 
     h_params = bundle.get("home_params") or {}
     a_params = bundle.get("away_params") or {}
@@ -347,11 +393,7 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
             break
     if not explicit_roles_present:
         warnings.append("One or more player_profiles omitted explicit 'role'; reconciled from graph/lineup where possible")
-    from scripts.hook_gate import (
-        _collect_bundle_hygiene_warnings,
-        _resolve_player_target,
-        _validate_player_profiles_list,
-    )
+
     prof_errors, prof_warnings = _validate_player_profiles_list(
         h_raw,
         a_raw,
@@ -363,7 +405,35 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
     )
     errors.extend(prof_errors)
     warnings.extend(prof_warnings)
+
+    no_errors, no_warnings, cat_cov_meta = _validate_not_offered_categories(bundle)
+    errors.extend(no_errors)
+    warnings.extend(no_warnings)
     warnings.extend(_collect_bundle_hygiene_warnings(bundle))
+
+    t_clock = bundle.get("temporal_clock") if isinstance(bundle.get("temporal_clock"), dict) else {}
+    raw_ko = bundle.get("kickoff_utc") if bundle.get("kickoff_utc") is not None else t_clock.get("kickoff_utc")
+    ko_clean = (
+        str(raw_ko).strip()
+        if raw_ko is not None and str(raw_ko).strip().upper() not in ("", "NONE", "NULL", "UNSPECIFIED")
+        else None
+    )
+    hours_to_ko: Optional[float] = None
+    temporal_regime = "STANDARD_PRE_MATCH"
+    if ko_clean:
+        as_of_arg = (
+            bundle.get("as_of_utc")
+            or t_clock.get("as_of_utc")
+            or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        )
+        t_ctx = compute_temporal_context(str(as_of_arg), ko_clean)
+        temporal_regime = str(t_ctx.get("temporal_regime") or "STANDARD_PRE_MATCH")
+        raw_h_ko = t_ctx.get("hours_to_kickoff")
+        if isinstance(raw_h_ko, (int, float)):
+            hours_to_ko = float(raw_h_ko)
+    outside_xi_window = bool(hours_to_ko is not None and hours_to_ko > 1.25)
+    _projected_starter_statuses = {"PROJECTED_STARTER", "STARTER", "PROBABLE_STARTER", "LIKELY_STARTER"}
+
     h_profiles = (
         {str(p.get("player") or p.get("player_name") or p.get("name") or "").strip() for p in h_raw if isinstance(p, dict)}
         if isinstance(h_raw, list)
@@ -377,18 +447,36 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
     all_profiles = {p for p in (h_profiles | a_profiles) if p}
     unconfirmed_starters = set()
     targeted_unconfirmed_starters = set()
+    premature_confirmed_starters: List[str] = []
     has_team_without_confirmed_starters = False
+
+    def _classify_profile_starter(p_disp: str, p_dict: Dict[str, Any]) -> bool:
+        sc_val = p_dict.get("starter_confirmed")
+        sp_val = p_dict.get("starter_projected")
+        if sc_val is True:
+            if outside_xi_window:
+                premature_confirmed_starters.append(p_disp or "?")
+            return True
+        if sc_val is False or sp_val is False:
+            status_u = str(p_dict.get("status") or "").strip().upper()
+            try:
+                exp_min = float(p_dict.get("expected_minutes") or 0.0)
+            except (TypeError, ValueError):
+                exp_min = 0.0
+            if outside_xi_window and sp_val is not False and status_u in _projected_starter_statuses and exp_min >= 55.0:
+                return True
+            if p_disp:
+                unconfirmed_starters.add(p_disp)
+            return False
+        return True
+
     for prof_container in (h_raw, a_raw):
         if isinstance(prof_container, list) and prof_container:
             has_confirmed_starter = False
             for p in prof_container:
                 if isinstance(p, dict):
                     p_disp = str(p.get("player") or p.get("player_name") or p.get("name") or "").strip()
-                    is_unconfirmed = (p.get("starter_confirmed") is False or p.get("starter_projected") is False)
-                    if is_unconfirmed:
-                        if p_disp:
-                            unconfirmed_starters.add(p_disp)
-                    else:
+                    if _classify_profile_starter(p_disp, p):
                         has_confirmed_starter = True
             if not has_confirmed_starter:
                 has_team_without_confirmed_starters = True
@@ -397,23 +485,25 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
             for p_name, p_data in prof_container.items():
                 if isinstance(p_data, dict):
                     p_disp = str(p_data.get("player") or p_data.get("player_name") or p_data.get("name") or p_name).strip()
-                    is_unconfirmed = (p_data.get("starter_confirmed") is False or p_data.get("starter_projected") is False)
-                    if is_unconfirmed:
-                        if p_disp:
-                            unconfirmed_starters.add(p_disp)
-                    else:
+                    if _classify_profile_starter(p_disp, p_data):
                         has_confirmed_starter = True
             if not has_confirmed_starter:
                 has_team_without_confirmed_starters = True
 
+    if premature_confirmed_starters:
+        warnings.append(
+            f"starter_confirmed=True declared outside OFFICIAL_XI_WINDOW (hours_to_kickoff={hours_to_ko}h > 1.25h, regime={temporal_regime}): {premature_confirmed_starters[:6]}"
+        )
+
     orphan_offers: List[str] = []
     seen_sel_keys = set()
-    monotonic_groups: Dict[ Any, List[ Any ] ] = {}
+    monotonic_groups: Dict[Any, List[Any]] = {}
     has_discipline_offers = False
     has_player_offers = False
 
     for idx, offer in enumerate(bundle.get("offers", [])):
         if not isinstance(offer, dict):
+            errors.append(f"Offer #{idx} is not a valid JSON object")
             continue
         sel_key = str(offer.get("selection_key", f"offer_{idx}"))
         if sel_key in seen_sel_keys:
@@ -445,20 +535,33 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
         if (
             not is_period_allowed(period)
             or (raw_period and not is_period_allowed(str(raw_period)))
-            or any(k in sel_key.lower() for k in FORBIDDEN_MARKET_KEYWORDS)
+            or _find_forbidden_period_keyword(sel_key, extra_keywords=FORBIDDEN_MARKET_KEYWORDS) is not None
         ):
             errors.append(f"Offer '{sel_key}' violates FT_90 invariant (period='{raw_period or period}')")
+
+        if cat_id in CATALOG_BY_ID:
+            struct_err = _validate_offer_structure(
+                offer,
+                sel_key,
+                cat_id,
+                home_name=str(h_params.get("name") or ""),
+                away_name=str(a_params.get("name") or ""),
+            )
+            if struct_err:
+                errors.append(struct_err)
 
         # P-03: Evaluate offer.get("player_name") or offer.get("target")
         candidate_player = offer.get("player_name") or offer.get("target") or ""
         if str(candidate_player).strip().lower() in ("home", "away", "local", "visitante", "match"):
             candidate_player = offer.get("player_name") or ""
 
-        from scripts.hook_gate import _normalize_player_slug, _resolve_player_target
-
         canon_p = ""
-        if cat_id in ("17", "24") and all_profiles:
-            if not candidate_player:
+        if cat_id in ("17", "24"):
+            if not all_profiles:
+                errors.append(
+                    f"Player offer '{sel_key}' (Cat {cat_id}) requires non-empty 'player_profiles' in home_params/away_params"
+                )
+            elif not candidate_player:
                 errors.append(f"Player offer '{sel_key}' (Cat {cat_id}) does not specify a valid player in 'player_name' or 'target'")
             else:
                 ok_p, msg_p, canon_p = _resolve_player_target(candidate_player, all_profiles, aliases=bundle.get("player_aliases"))
@@ -473,16 +576,33 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
                 ok_gk, _, c_gk = _resolve_player_target(cand_gk, all_profiles, aliases=bundle.get("player_aliases"))
                 if ok_gk and c_gk:
                     canon_p = c_gk
+                    if canon_p in unconfirmed_starters:
+                        warnings.append(f"GK offer '{sel_key}' (Cat 25) targets unconfirmed starter '{canon_p}' (starter_confirmed=False)")
         if cat_id in ("17", "24", "25"):
             if offer.get("dnp_rule_verified") is False:
                 errors.append(f"Player/GK offer '{sel_key}' has explicit dnp_rule_verified=False")
-            elif offer.get("dnp_rule_verified") is None and cat_id in ("17", "24"):
-                warnings.append(f"Player offer '{sel_key}' omitted explicit dnp_rule_verified=True")
+            elif offer.get("dnp_rule_verified") is None and (
+                cat_id in ("17", "24")
+                or (cat_id == "25" and bool(canon_p or offer.get("player_name") or offer.get("goalkeeper_name")))
+            ):
+                warnings.append(f"Player/GK offer '{sel_key}' (Cat {cat_id}) omitted explicit dnp_rule_verified=True")
             if cat_id == "25" and not offer.get("player_name") and target.lower() in ("home", "away", "local", "visitante", "match"):
                 warnings.append(f"GK saves offer '{sel_key}' (Cat 25) should specify 'player_name' for the goalkeeper")
 
         line_val = offer.get("line")
         odds_val = offer.get("odds_decimal")
+        if odds_val is not None and not offer.get("is_synthetic_benchmark"):
+            import math as _math
+
+            if isinstance(odds_val, bool):
+                errors.append(f"Offer '{sel_key}' has invalid boolean odds_decimal={odds_val!r} (must be finite float > 1.0)")
+            else:
+                try:
+                    f_odds_chk = float(odds_val)
+                    if not _math.isfinite(f_odds_chk) or f_odds_chk <= 1.0:
+                        errors.append(f"Offer '{sel_key}' has invalid odds_decimal={odds_val!r} (must be finite float > 1.0)")
+                except (TypeError, ValueError):
+                    errors.append(f"Offer '{sel_key}' has non-numeric odds_decimal={odds_val!r} (must be finite float > 1.0)")
         if spec and line_val is not None and odds_val is not None and direction in ("over", "under"):
             try:
                 f_line = float(line_val)
@@ -498,6 +618,7 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
             except (TypeError, ValueError):
                 pass
 
+        resolved_pname = str(canon_p or offer.get("player_name") or offer.get("goalkeeper_name") or "")
         if not edge_support_map or resolve_market_graph_support(
             sel_key=sel_key,
             cat_id=cat_id,
@@ -506,6 +627,7 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
             family=spec.family if spec else "",
             graph_map=edge_support_map,
             line=line_val,
+            player_name=resolved_pname or None,
         ) is None:
             orphan_offers.append(sel_key)
 
@@ -537,19 +659,23 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
         ext_cnt = sum(
             1
             for x in all_epistemic
-            if str(x.get("epistemic_tag", "EXTRACTED")).upper() in ("EXTRACTED", "CALCULATED")
+            if str(x.get("epistemic_tag") or x.get("epistemic_status") or "EXTRACTED").upper() in ("EXTRACTED", "CALCULATED")
         )
         epistemic_extracted_ratio = round(ext_cnt / len(all_epistemic), 4)
     else:
         epistemic_extracted_ratio = 1.0
 
-    has_ref_node = any(
-        "REF" in str(n.get("node_id", "")).upper()
-        or "REF" in str(n.get("node_type", "")).upper()
-        or "ARBITR" in str(n.get("label", "")).upper()
-        or "ÁRBITR" in str(n.get("label", "")).upper()
-        for n in nodes
-        if isinstance(n, dict)
+    has_conf_ref, explicit_unconf_ref = _is_referee_confirmed_state(bundle)
+    referee_ok = bool(
+        not explicit_unconf_ref
+        and (
+            has_conf_ref
+            or (
+                not has_discipline_offers
+                and h_params.get("referee_discipline_multiplier") is not None
+                and a_params.get("referee_discipline_multiplier") is not None
+            )
+        )
     )
     has_rest_signal = (
         h_params.get("rest_days") is not None
@@ -612,27 +738,48 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
                 break
     deep_dive_5_pillars = {
         "coach_sample_ok": coach_sample_ok,
-        "starters_ok": len(targeted_unconfirmed_starters) == 0 and not has_team_without_confirmed_starters and not (has_player_offers and not all_profiles),
-        "rest_21d_ok": bool(has_rest_signal),
-        "referee_ok": has_ref_node or (
-            h_params.get("referee_discipline_multiplier") is not None
-            and a_params.get("referee_discipline_multiplier") is not None
+        "starters_ok": (
+            len(targeted_unconfirmed_starters) == 0
+            and not has_team_without_confirmed_starters
+            and not premature_confirmed_starters
+            and not (has_player_offers and not all_profiles)
         ),
+        "rest_21d_ok": bool(has_rest_signal),
+        "referee_ok": referee_ok,
         "xg_block_ok": (h_xg is not None and a_xg is not None),
         "xg_divergence_warn": xg_divergence_warn,
         "player_role_audit_ok": player_role_audit_ok,
     }
+
+    from scripts.hook_gate import compute_reasoning_completeness_audit
+
+    reasoning_audit = compute_reasoning_completeness_audit(
+        bundle,
+        orphan_offers_count=len(orphan_offers),
+        unknown_categories_count=len(cat_cov_meta["unknown_categories"]),
+        offered_categories_count=len(cat_cov_meta["offered_categories"]),
+        not_offered_verified_count=len(cat_cov_meta["not_offered_verified_categories"]),
+        epistemic_extracted_ratio=epistemic_extracted_ratio,
+    )
 
     return {
         "valid": len(errors) == 0,
         "errors": errors,
         "warnings": warnings,
         "offers_count": len(bundle.get("offers", [])),
+        "player_profiles_count": {"home": len(h_profiles), "away": len(a_profiles), "total": len(all_profiles)},
         "nodes_count": len(nodes),
         "edges_count": len(edges),
         "orphan_offers_count": len(orphan_offers),
+        "offered_categories_count": len(cat_cov_meta["offered_categories"]),
+        "not_offered_verified_categories_count": len(cat_cov_meta["not_offered_verified_categories"]),
+        "unknown_categories_count": len(cat_cov_meta["unknown_categories"]),
         "epistemic_extracted_ratio": epistemic_extracted_ratio,
         "deep_dive_5_pillars": deep_dive_5_pillars,
+        "reasoning_coefficient": reasoning_audit["reasoning_coefficient"],
+        "reasoning_grade": reasoning_audit["reasoning_grade"],
+        "lazy_agent_flags": reasoning_audit["lazy_agent_flags"],
+        "reasoning_dimensions": reasoning_audit["dimensions"],
     }
 
 
@@ -662,14 +809,17 @@ def handle_tool_call(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
             return PonyHypergraphDB()
 
     if name == "pony_init_run":
-        info = get_db().init_fixture_and_run(
-            home_team=args["home"],
-            away_team=args["away"],
-            competition=args.get("competition", "PENDING_VERIFICATION"),
-            season=args.get("season", "2026/27"),
-            kickoff_utc=args.get("kickoff_utc"),
-            seed=int(args.get("seed", 42)),
-        )
+        init_kwargs: Dict[str, Any] = {
+            "home_team": args["home"],
+            "away_team": args["away"],
+            "competition": args.get("competition", "PENDING_VERIFICATION"),
+            "season": args.get("season", "2026/27"),
+            "kickoff_utc": args.get("kickoff_utc"),
+            "seed": int(args.get("seed", 42)),
+        }
+        if args.get("as_of_utc"):
+            init_kwargs["as_of_utc"] = args["as_of_utc"]
+        info = get_db().init_fixture_and_run(**init_kwargs)
         run_dir = BASE_DIR / "runs" / info["run_id"]
         run_dir.mkdir(parents=True, exist_ok=True)
         (run_dir / "0_fixture.json").write_text(json.dumps(info, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -714,13 +864,29 @@ def handle_tool_call(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
         from contextlib import redirect_stdout
         from pony_engine.cli import cmd_run_pipeline
 
+        env_db = os.environ.get("PONY_DB_PATH", "").strip()
+        rid_low = str(run_id).strip().lower()
+        is_test_or_bench = (
+            rid_low.startswith(("test_", "bench_"))
+            or "_test" in rid_low
+            or "_bench" in rid_low
+        )
+        try:
+            in_workspace = bundle_path.resolve().is_relative_to(BASE_DIR.resolve())
+        except Exception:
+            in_workspace = False
+        if "update_workspace_graph" in args and args["update_workspace_graph"] is not None:
+            upd_ws_graph = bool(args["update_workspace_graph"])
+        else:
+            upd_ws_graph = (not env_db) and (not is_test_or_bench) and in_workspace
+
         buf = io.StringIO()
         ns = _ap.Namespace(
             run_id=run_id,
             input_bundle=str(bundle_path),
             full_json=False,
             no_langfuse=bool(args.get("no_langfuse", False)),
-            update_workspace_graph=False,
+            update_workspace_graph=upd_ws_graph,
         )
         with redirect_stdout(buf):
             cmd_run_pipeline(ns)

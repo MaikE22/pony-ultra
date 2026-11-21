@@ -179,7 +179,25 @@ NUTMEG_SETTLEMENT_DICTIONARY: Dict[str, Dict[str, Any]] = {
 CATALOG_BY_ID: Dict[str, MarketSpec] = {m.category_id: m for m in CANONICAL_40_MARKETS}
 CATALOG_BY_KEY: Dict[str, MarketSpec] = {m.key: m for m in CANONICAL_40_MARKETS}
 
-FORBIDDEN_MARKET_KEYWORDS = ("1t", "2t", "ht/ft", "1st_half", "2nd_half", "mitad", "descanso")
+FORBIDDEN_MARKET_KEYWORDS = (
+    "1t",
+    "2t",
+    "ht/ft",
+    "ht_ft",
+    "1st_half",
+    "2nd_half",
+    "first_half",
+    "second_half",
+    "halftime",
+    "half_time",
+    "1h",
+    "2h",
+    "extra_time",
+    "prorroga",
+    "prórroga",
+    "mitad",
+    "descanso",
+)
 
 
 def validate_catalog_exact_40() -> Tuple[bool, List[str]]:
@@ -369,21 +387,36 @@ def build_default_40_inventory_status(
             access_status = avail_offers[0].get("access_status", "EXPANDED")
             model_status = avail_offers[0].get("model_status", "MODEL_READY")
             lines_count = len(avail_offers)
+            real_lines_count = sum(
+                1 for o in avail_offers
+                if not o.get("is_synthetic_benchmark") and not o.get("is_not_offered_benchmark")
+            )
+            synthetic_lines_count = max(0, lines_count - real_lines_count)
+            is_benchmark_only = real_lines_count == 0
         elif is_verified_not_offered:
             offer_status = "NOT_OFFERED_VERIFIED"
             access_status = cat_offers[0].get("access_status", "VISITED") if cat_offers else "VISITED"
             model_status = cat_offers[0].get("model_status", "MODEL_READY") if cat_offers else "MODEL_READY"
             lines_count = 0
+            real_lines_count = 0
+            synthetic_lines_count = 0
+            is_benchmark_only = False
         elif cat_offers:
             offer_status = cat_offers[0].get("offer_status", "AVAILABLE")
             access_status = cat_offers[0].get("access_status", "EXPANDED")
             model_status = cat_offers[0].get("model_status", "MODEL_READY")
             lines_count = 0
+            real_lines_count = 0
+            synthetic_lines_count = 0
+            is_benchmark_only = False
         else:
             offer_status = "UNKNOWN"
             access_status = "NOT_CHECKED"
             model_status = "NO_DATA"
             lines_count = 0
+            real_lines_count = 0
+            synthetic_lines_count = 0
+            is_benchmark_only = False
 
         rows.append(
             {
@@ -394,6 +427,9 @@ def build_default_40_inventory_status(
                 "access_status": access_status,
                 "model_status": model_status,
                 "lines_count": lines_count,
+                "real_lines_count": real_lines_count,
+                "synthetic_lines_count": synthetic_lines_count,
+                "is_benchmark_only": is_benchmark_only,
                 "parent_category_id": spec.parent_category_id,
                 "is_player_market": spec.is_player_market,
                 "settlement_rule_id": spec.settlement_rule_id,
@@ -783,6 +819,7 @@ def generate_canonical_benchmark_offers(
                         "canonical_family": spec.family,
                         "settlement_rule_id": spec.settlement_rule_id,
                         "tactical_support_score": 0.70,
+                        **({"dnp_rule_verified": True} if cat_id == "25" else {}),
                     })
             continue
 

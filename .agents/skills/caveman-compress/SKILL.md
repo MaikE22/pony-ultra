@@ -9,7 +9,7 @@ description: >-
 
 ## 1. Reglas de Compresión para Subagentes (`SCOUT-CTX`, `TAC-22`, `MKT-SCAN`)
 - **Cero artículos de relleno, saludos o introducciones:** Ve directo al bloque JSON estructurado.
-- **Límite estricto `<120 líneas` por handoff:** Agrupa métricas numéricas en diccionarios planos (`shots_pg`, `sot_pg`, `expected_xg`, `opponent_block_rate`, `trailing_volume_boost`, `sample_n`).
+- **Límite compacto por handoff:** `<120 líneas` para `scout-context` y `tac-22-graph` (diccionarios planos `shots_pg`, `sot_pg`, `expected_xg`, `expected_shots_against`, `opponent_block_rate`, `trailing_volume_boost`, `sample_n`), y formato de **`1 línea por oferta` (hasta `<160 líneas`)** para `mkt-scanner-40` de modo que capture 80–120 ofertas reales sin truncar mercados.
 - **Preservación 100% de exactitud:** Nunca abrevies nombres oficiales de jugadores, IDs de nodos (`N_PLAYER_*`, `mkt_*`), fechas UTC (`as_of_utc`, `kickoff_utc`) ni URLs verificadas.
 
 ## 2. Uso del Binario Real `rtk` (`C:\Users\Jazmin\.local\bin\rtk.exe`) y `RTK Compact Digest`

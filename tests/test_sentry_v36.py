@@ -79,7 +79,8 @@ class TestSentryTelemetryV36(unittest.TestCase):
                     fake_sdk.init.assert_called_once()
                     init_call_kwargs = fake_sdk.init.call_args.kwargs
                     self.assertEqual(init_call_kwargs["dsn"], "https://mock@o1.ingest.sentry.io/42")
-                    self.assertFalse(init_call_kwargs["send_default_pii"])
+                    self.assertNotIn("send_default_pii", init_call_kwargs)
+                    self.assertNotIn("data_collection", init_call_kwargs)
                     self.assertEqual(init_call_kwargs["traces_sample_rate"], 0.2)
                     self.assertEqual(init_call_kwargs["environment"], "production")
                     self.assertEqual(init_call_kwargs["release"], f"pony-ultra@{st.ENGINE_VERSION}")

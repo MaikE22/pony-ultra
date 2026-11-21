@@ -1226,7 +1226,7 @@ def test_cli_lightweight_commands_avoid_numpy_digest_scripts_and_experiment_defa
     check_code = f"""
 import argparse, os, sys
 from pathlib import Path
-sys.path.insert(0, r'D:\\GOAL')
+sys.path.insert(0, {repr(str(BASE_DIR))})
 os.environ['PONY_DB_PATH'] = r'{tmp_db}'
 from pony_engine import cli, hypergraph_db
 cli.BASE_DIR = Path(r'{tmp_path}')

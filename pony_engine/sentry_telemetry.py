@@ -169,7 +169,6 @@ def init_sentry(component: str = "engine", force: bool = False) -> bool:
     try:
         init_kwargs: Dict[str, Any] = {
             "dsn": dsn,
-            "send_default_pii": False,
             "traces_sample_rate": traces_sample_rate,
             "environment": environment,
             "release": release,

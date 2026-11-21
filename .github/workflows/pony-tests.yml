@@ -57,7 +57,7 @@ jobs:
         shell: bash
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN || secrets.SENTRY }}
         run: |
           if [ -n "$CODECOV_TOKEN" ]; then echo "codecov=true" >> "$GITHUB_OUTPUT"; else echo "codecov=false" >> "$GITHUB_OUTPUT"; fi
           if [ -n "$SENTRY_AUTH_TOKEN" ]; then echo "sentry=true" >> "$GITHUB_OUTPUT"; else echo "sentry=false" >> "$GITHUB_OUTPUT"; fi
@@ -74,7 +74,7 @@ jobs:
         if: github.event_name == 'push' && matrix.os == 'ubuntu-latest' && steps.tokens.outputs.sentry == 'true'
         uses: getsentry/action-release@v3
         env:
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN || secrets.SENTRY }}
           SENTRY_ORG: maik-y6
           SENTRY_PROJECT: pony-ultra
         with:

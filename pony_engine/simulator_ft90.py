@@ -471,6 +471,7 @@ class TeamParams:
     formation: str = ""
     possession_share: Optional[float] = None
     expected_xga: Optional[float] = None
+    expected_shots_against: Optional[float] = None
     rest_days: Optional[float] = None
     matches_21d: Optional[int] = None
     ppda: Optional[float] = None
@@ -543,6 +544,8 @@ class TeamParams:
         self.coach_touchline_ban = bool(self.coach_touchline_ban)
         if self.expected_xga is not None:
             self.expected_xga = max(0.05, min(6.0, float(self.expected_xga)))
+        if self.expected_shots_against is not None:
+            self.expected_shots_against = max(4.0, min(35.0, float(self.expected_shots_against)))
         self.formation = str(self.formation or "").strip()
         if self.possession_share is not None:
             ps = float(self.possession_share)
@@ -622,7 +625,8 @@ def apply_causal_graph_to_params(
 
     applied_block_for_home_shots = False
     applied_block_for_away_shots = False
-    applied_corner_funnel = False
+    applied_corner_funnel_home = False
+    applied_corner_funnel_away = False
     applied_altitude = False
     applied_heat = False
     applied_referee = False
@@ -645,6 +649,59 @@ def apply_causal_graph_to_params(
             if tgt:
                 net_flow[tgt] = net_flow.get(tgt, 0.0) + sign * w
         inhibited_nodes = {k for k, v in net_flow.items() if v < -1e-6}
+
+    init_block_h = home.opponent_block_rate
+    init_block_a = away.opponent_block_rate
+    delta_block_h = 0.0
+    delta_block_a = 0.0
+
+    def _recompute_block_h() -> None:
+        val = round(init_block_h + delta_block_h, 4)
+        home.opponent_block_rate = max(0.18, min(0.42, val))
+
+    def _recompute_block_a() -> None:
+        val = round(init_block_a + delta_block_a, 4)
+        away.opponent_block_rate = max(0.18, min(0.42, val))
+
+    has_active_block_def_home = False
+    has_active_block_def_away = False
+    for _pn in nodes:
+        if not isinstance(_pn, dict):
+            continue
+        _pnid = _norm_ascii(_pn.get("node_id", ""))
+        if _pnid in inhibited_nodes:
+            continue
+        _pntype = _norm_ascii(_pn.get("node_type", ""))
+        _plbl_u = _norm_ascii(str(_pn.get("label", "")))
+        _pis_ref_or_env = (
+            "REFEREE" in _pntype or "REFEREE" in _pnid or "REF_" in _pnid or "ARBITR" in _plbl_u
+            or "ENVIRONMENTAL" in _pntype or "ENV" in _pntype or "ALTITUD" in _plbl_u or "ALTITUDE" in _pnid
+            or "CLIMA" in _plbl_u or "WEATHER" in _pnid or "CALOR" in _plbl_u or "HEAT" in _pnid
+        )
+        _pis_cw = ("CORNER" in _pnid or "WIDE" in _pnid)
+        _pb_words = f"{_pnid.replace('_', ' ')} {_plbl_u}"
+        if (
+            not _pis_ref_or_env
+            and not _pis_cw
+            and not re.search(r"\b(?:SIN\s+BLOQUE\w*|NO\s+(?:SHOT\s+)?BLOCK\w*|UNBLOCKED)\b", _pb_words)
+            and (
+                "SHOT_BLOCK" in _pnid
+                or "LOW_BLOCK" in _pnid
+                or "CENTRAL_BLOCK" in _pnid
+                or "COMPACT_BLOCK" in _pnid
+                or "BLOQUE BAJO" in _plbl_u
+                or "BLOQUEO" in _plbl_u
+            )
+        ):
+            if "BILATERAL" in _pnid or "BILATERAL" in _plbl_u or "AMBOS BLOQUES" in _plbl_u:
+                has_active_block_def_home = True
+                has_active_block_def_away = True
+            else:
+                _p_owner = _first_team_mention(_pnid.replace("_", " ")) or _first_team_mention(_plbl_u)
+                if ("HOME" in _pnid and "AWAY" not in _pnid) or (_p_owner == "home" and "VISITANTE" not in _plbl_u):
+                    has_active_block_def_home = True
+                else:
+                    has_active_block_def_away = True
 
     for n in nodes:
         nid = _norm_ascii(n.get("node_id", ""))
@@ -682,14 +739,16 @@ def apply_causal_graph_to_params(
             if "BILATERAL" in nid or "BILATERAL" in label_u or "AMBOS BLOQUES" in label_u:
                 if not applied_block_for_home_shots:
                     old_bh = home.opponent_block_rate
-                    home.opponent_block_rate = min(0.42, round(home.opponent_block_rate + 0.75 * delta_b, 4))
+                    delta_block_h += 0.75 * delta_b
+                    _recompute_block_h()
                     applied_block_for_home_shots = True
                     modulations.append(
                         f"Graph node '{n.get('node_id')}' (bilateral) -> home.opponent_block_rate {old_bh} -> {home.opponent_block_rate}"
                     )
                 if not applied_block_for_away_shots:
                     old_ba = away.opponent_block_rate
-                    away.opponent_block_rate = min(0.42, round(away.opponent_block_rate + 0.75 * delta_b, 4))
+                    delta_block_a += 0.75 * delta_b
+                    _recompute_block_a()
                     applied_block_for_away_shots = True
                     modulations.append(
                         f"Graph node '{n.get('node_id')}' (bilateral) -> away.opponent_block_rate {old_ba} -> {away.opponent_block_rate}"
@@ -702,7 +761,8 @@ def apply_causal_graph_to_params(
                 if mentions_home_def:
                     if not applied_block_for_away_shots:
                         old_b = away.opponent_block_rate
-                        away.opponent_block_rate = min(0.42, round(away.opponent_block_rate + delta_b, 4))
+                        delta_block_a += delta_b
+                        _recompute_block_a()
                         applied_block_for_away_shots = True
                         modulations.append(
                             f"Graph node '{n.get('node_id')}' -> away.opponent_block_rate {old_b} -> {away.opponent_block_rate}"
@@ -710,13 +770,14 @@ def apply_causal_graph_to_params(
                 else:
                     if not applied_block_for_home_shots:
                         old_b = home.opponent_block_rate
-                        home.opponent_block_rate = min(0.42, round(home.opponent_block_rate + delta_b, 4))
+                        delta_block_h += delta_b
+                        _recompute_block_h()
                         applied_block_for_home_shots = True
                         modulations.append(
                             f"Graph node '{n.get('node_id')}' -> home.opponent_block_rate {old_b} -> {home.opponent_block_rate}"
                         )
 
-        # 2. Wide funnel / high corner & touchline throw-in mechanism node (single-lock per match)
+        # 2. Wide funnel / high corner & touchline throw-in mechanism node (per-side lock)
         _is_tactical_or_player_node = (
             ntype in ("TACTICAL_MECHANISM", "TACTICAL", "TACTIC", "TACTICAL_SYSTEM", "PLAYER", "PLAYER_ROLE")
             or "TACTIC" in ntype
@@ -756,20 +817,25 @@ def apply_causal_graph_to_params(
                 elif ("AWAY" in nid or "VISITANT" in label_u) and ("HOME" not in nid and "LOCAL" not in label_u):
                     _w_owner = "away"
 
-            if not applied_corner_funnel and _is_corner_funnel:
-                old_ch, old_ca = home.expected_corners, away.expected_corners
-                if _w_owner in ("home", ""):
-                    home.expected_corners = round(home.expected_corners * 1.03, 3)
-                    home.expected_throw_ins = round(home.expected_throw_ins * 1.025, 3)
-                    home.wide_funnel_attack = True
-                if _w_owner in ("away", ""):
-                    away.expected_corners = round(away.expected_corners * 1.03, 3)
-                    away.expected_throw_ins = round(away.expected_throw_ins * 1.025, 3)
-                    away.wide_funnel_attack = True
-                applied_corner_funnel = True
-                modulations.append(
-                    f"Graph node '{n.get('node_id')}' -> corners boost ({old_ch},{old_ca}) -> ({home.expected_corners},{away.expected_corners}) [wide_funnel={_w_owner or 'both'}]"
-                )
+            if _is_corner_funnel:
+                do_h_cf = (_w_owner in ("home", "")) and not applied_corner_funnel_home
+                do_a_cf = (_w_owner in ("away", "")) and not applied_corner_funnel_away
+                if do_h_cf or do_a_cf:
+                    old_ch, old_ca = home.expected_corners, away.expected_corners
+                    if do_h_cf:
+                        home.expected_corners = round(home.expected_corners * 1.03, 3)
+                        home.expected_throw_ins = round(home.expected_throw_ins * 1.025, 3)
+                        home.wide_funnel_attack = True
+                        applied_corner_funnel_home = True
+                    if do_a_cf:
+                        away.expected_corners = round(away.expected_corners * 1.03, 3)
+                        away.expected_throw_ins = round(away.expected_throw_ins * 1.025, 3)
+                        away.wide_funnel_attack = True
+                        applied_corner_funnel_away = True
+                    _wf_tag = "both" if (do_h_cf and do_a_cf) else ("home" if do_h_cf else "away")
+                    modulations.append(
+                        f"Graph node '{n.get('node_id')}' -> corners boost ({old_ch},{old_ca}) -> ({home.expected_corners},{away.expected_corners}) [wide_funnel={_wf_tag}]"
+                    )
             elif _is_wide_attack_only and _w_owner:
                 if _w_owner == "home" and not home.wide_funnel_attack:
                     home.wide_funnel_attack = True
@@ -865,37 +931,58 @@ def apply_causal_graph_to_params(
         if is_def_crisis_node:
             def_owner = _first_team_mention(nid.replace("_", " ")) or _first_team_mention(comb_u)
             is_3cbs = ("3_CBS" in comb_u or "3_CB" in comb_u or "3_CENTRALES" in comb_u)
+            is_structural_collapse = is_3cbs or ("DEFENSIVE_COLLAPSE" in comb_u) or ("BLOWOUT" in comb_u)
             corner_atten = 0.88 if is_3cbs else 0.94
             if def_owner == "home" and not applied_def_collapse_home:
-                old_ba = away.opponent_block_rate
-                old_sa = away.sot_accuracy_rate
-                old_ga = away.expected_goals
-                old_ca = away.expected_corners
-                away.opponent_block_rate = max(0.18, round(away.opponent_block_rate - 0.04, 4))
-                away.sot_accuracy_rate = min(0.65, round(away.sot_accuracy_rate + 0.025, 4))
-                away.expected_goals = round(away.expected_goals * 1.04, 4)
-                away.expected_corners = max(1.0, round(away.expected_corners * corner_atten, 3))
-                if not xi_bumped_this_node:
-                    home.xi_uncertainty = round(min(0.35, home.xi_uncertainty + 0.015), 4)
-                applied_def_collapse_home = True
-                modulations.append(
-                    f"Graph node '{n.get('node_id')}' (inst_08_def_crisis_home) -> away.block {old_ba}->{away.opponent_block_rate}, away.sot_acc {old_sa}->{away.sot_accuracy_rate}, away.xg_g {old_ga}->{away.expected_goals}, away.corners {old_ca}->{away.expected_corners}"
-                )
+                if has_active_block_def_home and not is_structural_collapse:
+                    old_xih = home.xi_uncertainty
+                    if not xi_bumped_this_node:
+                        home.xi_uncertainty = round(min(0.35, home.xi_uncertainty + 0.015), 4)
+                    applied_def_collapse_home = True
+                    modulations.append(
+                        f"Graph node '{n.get('node_id')}' (inst_08_def_crisis_home_preserved_low_block) -> home.xi_uncertainty {old_xih}->{home.xi_uncertainty}"
+                    )
+                else:
+                    old_ba = away.opponent_block_rate
+                    old_sa = away.sot_accuracy_rate
+                    old_ga = away.expected_goals
+                    old_ca = away.expected_corners
+                    delta_block_a -= 0.04
+                    _recompute_block_a()
+                    away.sot_accuracy_rate = min(0.65, round(away.sot_accuracy_rate + 0.025, 4))
+                    away.expected_goals = round(away.expected_goals * 1.04, 4)
+                    away.expected_corners = max(1.0, round(away.expected_corners * corner_atten, 3))
+                    if not xi_bumped_this_node:
+                        home.xi_uncertainty = round(min(0.35, home.xi_uncertainty + 0.015), 4)
+                    applied_def_collapse_home = True
+                    modulations.append(
+                        f"Graph node '{n.get('node_id')}' (inst_08_def_crisis_home) -> away.block {old_ba}->{away.opponent_block_rate}, away.sot_acc {old_sa}->{away.sot_accuracy_rate}, away.xg_g {old_ga}->{away.expected_goals}, away.corners {old_ca}->{away.expected_corners}"
+                    )
             elif def_owner == "away" and not applied_def_collapse_away:
-                old_bh = home.opponent_block_rate
-                old_sh_acc = home.sot_accuracy_rate
-                old_gh = home.expected_goals
-                old_ch = home.expected_corners
-                home.opponent_block_rate = max(0.18, round(home.opponent_block_rate - 0.04, 4))
-                home.sot_accuracy_rate = min(0.65, round(home.sot_accuracy_rate + 0.025, 4))
-                home.expected_goals = round(home.expected_goals * 1.04, 4)
-                home.expected_corners = max(1.0, round(home.expected_corners * corner_atten, 3))
-                if not xi_bumped_this_node:
-                    away.xi_uncertainty = round(min(0.35, away.xi_uncertainty + 0.015), 4)
-                applied_def_collapse_away = True
-                modulations.append(
-                    f"Graph node '{n.get('node_id')}' (inst_08_def_crisis_away) -> home.block {old_bh}->{home.opponent_block_rate}, home.sot_acc {old_sh_acc}->{home.sot_accuracy_rate}, home.xg_g {old_gh}->{home.expected_goals}, home.corners {old_ch}->{home.expected_corners}"
-                )
+                if has_active_block_def_away and not is_structural_collapse:
+                    old_xia = away.xi_uncertainty
+                    if not xi_bumped_this_node:
+                        away.xi_uncertainty = round(min(0.35, away.xi_uncertainty + 0.015), 4)
+                    applied_def_collapse_away = True
+                    modulations.append(
+                        f"Graph node '{n.get('node_id')}' (inst_08_def_crisis_away_preserved_low_block) -> away.xi_uncertainty {old_xia}->{away.xi_uncertainty}"
+                    )
+                else:
+                    old_bh = home.opponent_block_rate
+                    old_sh_acc = home.sot_accuracy_rate
+                    old_gh = home.expected_goals
+                    old_ch = home.expected_corners
+                    delta_block_h -= 0.04
+                    _recompute_block_h()
+                    home.sot_accuracy_rate = min(0.65, round(home.sot_accuracy_rate + 0.025, 4))
+                    home.expected_goals = round(home.expected_goals * 1.04, 4)
+                    home.expected_corners = max(1.0, round(home.expected_corners * corner_atten, 3))
+                    if not xi_bumped_this_node:
+                        away.xi_uncertainty = round(min(0.35, away.xi_uncertainty + 0.015), 4)
+                    applied_def_collapse_away = True
+                    modulations.append(
+                        f"Graph node '{n.get('node_id')}' (inst_08_def_crisis_away) -> home.block {old_bh}->{home.opponent_block_rate}, home.sot_acc {old_sh_acc}->{home.sot_accuracy_rate}, home.xg_g {old_gh}->{home.expected_goals}, home.corners {old_ch}->{home.expected_corners}"
+                    )
 
         # 4. High Altitude (>=2000 msnm) aerodynamic shot/goal-kick boost + visitor hypoxic decay
         if not applied_altitude and ("ALTITUDE" in nid or "MSNM" in label_u or "ALTURA" in label_u):
@@ -959,15 +1046,16 @@ def apply_causal_graph_to_params(
         else:
             _ref_card_avg = None
         _ref_space = f"{nid.replace('_', ' ')} {_ref_text_u.replace('_', ' ')}"
-        _ref_lenient = bool(
+        _ref_lenient_kw = bool(
             re.search(r"(?<!\bNO\s)(?<!\bNON\s)(?<!\bSIN\s)\b(?:LENIENT|PERMISIV\w*|BAJO\s+RIGOR|FLUIDO)\b", _ref_space)
-        ) or (_ref_card_avg is not None and _ref_card_avg < 4.2)
+        )
         _ref_strict_kw = bool(
             re.search(r"(?<!\bNO\s)(?<!\bNON\s)(?<!\bSIN\s)\b(?:RIGOR|FRICTION|ESTRICTO|STRICT|ALTO\s+RIGOR|HIGH\s+CARDS)\b", _ref_space)
         )
+        _ref_lenient = _ref_lenient_kw or (not _ref_strict_kw and _ref_card_avg is not None and _ref_card_avg < 3.55)
         _ref_strict_num = _ref_card_avg is not None and _ref_card_avg >= 4.2
         if not applied_referee and is_ref:
-            if not _ref_lenient and (_ref_strict_kw or _ref_strict_num or any(k in nid for k in ("CARDS", "TARJETAS"))):
+            if not _ref_lenient and (_ref_strict_kw or _ref_strict_num or (_ref_card_avg is None and any(k in nid for k in ("CARDS", "TARJETAS")))):
                 old_dm = home.referee_discipline_multiplier
                 home.referee_discipline_multiplier = round(min(1.25, home.referee_discipline_multiplier * 1.05), 4)
                 away.referee_discipline_multiplier = round(min(1.25, away.referee_discipline_multiplier * 1.05), 4)
@@ -1052,18 +1140,47 @@ def apply_causal_graph_to_params(
     for side_lbl, team_obj in (("home", home), ("away", away)):
         if team_obj.coach_tenure_matches is not None and int(team_obj.coach_tenure_matches) <= 5:
             old_xi = team_obj.xi_uncertainty
-            team_obj.xi_uncertainty = round(min(0.35, max(float(team_obj.xi_uncertainty), 0.065)), 4)
+            team_obj.xi_uncertainty = round(min(0.35, float(team_obj.xi_uncertainty) + 0.015), 4)
             if team_obj.xi_uncertainty > old_xi:
                 modulations.append(
                     f"TeamParams '{side_lbl}.coach_tenure_matches={team_obj.coach_tenure_matches}' -> {side_lbl}.xi_uncertainty {old_xi}->{team_obj.xi_uncertainty}"
                 )
         if getattr(team_obj, "coach_touchline_ban", False):
             old_xi = team_obj.xi_uncertainty
-            team_obj.xi_uncertainty = round(min(0.35, max(float(team_obj.xi_uncertainty), 0.060)), 4)
+            team_obj.xi_uncertainty = round(min(0.35, float(team_obj.xi_uncertainty) + 0.015), 4)
             if team_obj.xi_uncertainty > old_xi:
                 modulations.append(
                     f"TeamParams '{side_lbl}.coach_touchline_ban=True' -> {side_lbl}.xi_uncertainty {old_xi}->{team_obj.xi_uncertainty}"
                 )
+
+    # 8c. Compact back-5 formation structural shot-block prior when no explicit block node already fired
+    _back5_formations = ("5-3-2", "5-4-1", "5-2-3")
+    if (
+        str(getattr(away, "formation", "") or "").strip() in _back5_formations
+        and not applied_block_for_home_shots
+        and home.opponent_block_rate < 0.265
+    ):
+        old_bh = home.opponent_block_rate
+        delta_block_h += min(0.025, max(0.0, 0.275 - old_bh))
+        _recompute_block_h()
+        applied_block_for_home_shots = True
+        if home.opponent_block_rate > old_bh:
+            modulations.append(
+                f"TeamParams 'away.formation={away.formation}' -> home.opponent_block_rate {old_bh}->{home.opponent_block_rate}"
+            )
+    if (
+        str(getattr(home, "formation", "") or "").strip() in _back5_formations
+        and not applied_block_for_away_shots
+        and away.opponent_block_rate < 0.265
+    ):
+        old_ba = away.opponent_block_rate
+        delta_block_a += min(0.025, max(0.0, 0.275 - old_ba))
+        _recompute_block_a()
+        applied_block_for_away_shots = True
+        if away.opponent_block_rate > old_ba:
+            modulations.append(
+                f"TeamParams 'home.formation={home.formation}' -> away.opponent_block_rate {old_ba}->{away.opponent_block_rate}"
+            )
 
     modulations.extend(
         reconcile_player_profiles_from_context(
@@ -1142,6 +1259,8 @@ def compute_shrunk_and_blended_lambda(
 _GAMMA_LOG4 = math.log(4.0)
 _GAMMA_SG_MAGICCONST = 1.0 + math.log(4.5)
 _PROJECTED_STARTER_STATUSES = ("PROJECTED_STARTER", "STARTER", "PROBABLE_STARTER", "LIKELY_STARTER")
+_UNAVAILABLE_STATUSES = ("UNAVAILABLE", "OUT", "INJURED", "SUSPENDED")
+_PAIR_CACHE: List[List[Tuple[int, int]]] = [[(sh, st) for st in range(sh + 1)] for sh in range(32)]
 
 
 def _gamma_consts(alpha: float) -> Tuple[float, float, float, float]:
@@ -1306,6 +1425,14 @@ def compute_effective_team_shots(
         alpha_sh = fade_n * min(0.32, 1.4 / (n + 3.5))
         adj_shots = 12.5 + (adj_shots - 12.5) * (1.0 - alpha_sh)
 
+    if (
+        opponent is not None
+        and getattr(opponent, "expected_shots_against", None) is not None
+        and float(opponent.expected_shots_against) > 0
+    ):
+        opp_sa = max(3.5, min(35.0, float(opponent.expected_shots_against)))
+        adj_shots = 0.78 * adj_shots + 0.22 * opp_sa
+
     ctx_mult = 1.0
     if opponent is not None and getattr(opponent, "expected_xga", None) is not None and float(opponent.expected_xga) > 0:
         opp_xga = float(opponent.expected_xga)
@@ -1418,8 +1545,11 @@ def simulate_fixture_ft90(
     k_a1 = max(2.0, away.overdispersion_k * alpha_1)
     k_a2 = max(2.0, away.overdispersion_k * alpha_2)
 
-    # Canonical order-invariant player profile table + isolated deterministic per-player RNGs
-    prepared_team_profiles: Dict[str, List[Tuple[str, str, Dict[str, Any], random.Random]]] = {}
+    n_sims_pos = max(0, int(n_sims))
+    use_vec_players = _np is not None and n_sims_pos >= 64
+
+    # Canonical order-invariant player profile table + isolated deterministic per-player seeds/RNGs
+    prepared_team_profiles: Dict[str, List[Tuple[str, str, Dict[str, Any], int, Optional[random.Random]]]] = {}
     for side_tag, t_obj in (("home", home), ("away", away)):
         raw_profs = t_obj.player_profiles
         if isinstance(raw_profs, dict):
@@ -1442,15 +1572,11 @@ def simulate_fixture_ft90(
             p_sl = _normalize_player_slug(p_nm)
             canon_items.append((p_sl, p_nm, p))
         canon_items.sort(key=lambda item: (item[0], item[1]))
-        prepared_team_profiles[side_tag] = [
-            (
-                p_nm,
-                p_sl,
-                p_dict,
-                random.Random((seed * 1000003 + zlib.crc32(f"{side_tag}:{p_sl or p_nm}".encode("utf-8"))) & 0x7FFFFFFF),
-            )
-            for p_sl, p_nm, p_dict in canon_items
-        ]
+        side_list: List[Tuple[str, str, Dict[str, Any], int, Optional[random.Random]]] = []
+        for p_sl, p_nm, p_dict in canon_items:
+            p_seed = (seed * 1000003 + zlib.crc32(f"{side_tag}:{p_sl or p_nm}".encode("utf-8"))) & 0x7FFFFFFF
+            side_list.append((p_nm, p_sl, p_dict, p_seed, None if use_vec_players else random.Random(p_seed)))
+        prepared_team_profiles[side_tag] = side_list
 
     # Precompute loop-invariant team scalars, Gamma constants & player attributes once before n_sims loop
     r_rand = rng.random
@@ -1459,27 +1585,45 @@ def simulate_fixture_ft90(
     _exp = math.exp
     _log = math.log
     _log2 = math.log2
+    _sqrt = math.sqrt
     _sg = _GAMMA_SG_MAGICCONST
 
-    gc_tempo = _gamma_consts(10.0)
-    gc_card = _gamma_consts(4.5)
+    gc_tempo_0, gc_tempo_1, gc_tempo_2, gc_tempo_3 = _gamma_consts(10.0)
+    gc_card_0, gc_card_1, gc_card_2, gc_card_3 = _gamma_consts(4.5)
     gc_k_h1 = _gamma_consts(k_h1) if 1.0 < k_h1 <= 500.0 else None
     gc_k_h2 = _gamma_consts(k_h2) if 1.0 < k_h2 <= 500.0 else None
     gc_k_a1 = _gamma_consts(k_a1) if 1.0 < k_a1 <= 500.0 else None
     gc_k_a2 = _gamma_consts(k_a2) if 1.0 < k_a2 <= 500.0 else None
-    gc_12 = _gamma_consts(12.0)
-    gc_20 = _gamma_consts(20.0)
-    gc_18 = _gamma_consts(18.0)
-    gc_5_5 = _gamma_consts(5.5)
-    gc_11_0 = _gamma_consts(11.0)
+    if gc_k_h1 is not None:
+        kh1_0, kh1_1, kh1_2, kh1_3 = gc_k_h1
+    else:
+        kh1_0 = kh1_1 = kh1_2 = kh1_3 = 0.0
+    if gc_k_h2 is not None:
+        kh2_0, kh2_1, kh2_2, kh2_3 = gc_k_h2
+    else:
+        kh2_0 = kh2_1 = kh2_2 = kh2_3 = 0.0
+    if gc_k_a1 is not None:
+        ka1_0, ka1_1, ka1_2, ka1_3 = gc_k_a1
+    else:
+        ka1_0 = ka1_1 = ka1_2 = ka1_3 = 0.0
+    if gc_k_a2 is not None:
+        ka2_0, ka2_1, ka2_2, ka2_3 = gc_k_a2
+    else:
+        ka2_0 = ka2_1 = ka2_2 = ka2_3 = 0.0
+    _, gc12_1, gc12_2, gc12_3 = _gamma_consts(12.0)
+    _, gc20_1, gc20_2, gc20_3 = _gamma_consts(20.0)
+    _, gc18_1, gc18_2, gc18_3 = _gamma_consts(18.0)
+    _, gc5_1, gc5_2, gc5_3 = _gamma_consts(5.5)
+    _, gc11_1, gc11_2, gc11_3 = _gamma_consts(11.0)
     inv_12 = 1.0 / 12.0
     inv_20 = 1.0 / 20.0
     inv_18 = 1.0 / 18.0
+    inv_5_5 = 1.0 / 5.5
+    inv_11_0 = 1.0 / 11.0
+    inv_4_5 = 1.0 / 4.5
 
     h_tvb = home.trailing_volume_boost
     a_tvb = away.trailing_volume_boost
-    h_field_tilt = float(getattr(home, "field_tilt", 0.50) or 0.50)
-    a_field_tilt = float(getattr(away, "field_tilt", 0.50) or 0.50)
     h_exp_corners = home.expected_corners
     a_exp_corners = away.expected_corners
     h_exp_fouls = home.expected_fouls
@@ -1494,6 +1638,8 @@ def simulate_fixture_ft90(
     a_exp_passes = away.expected_passes
     inv_h_fouls = 1.0 / max(1.0, h_exp_fouls)
     inv_a_fouls = 1.0 / max(1.0, a_exp_fouls)
+    inv_h_fouls_card = inv_h_fouls * (float(home.referee_discipline_multiplier) / foul_mult_h) if home.referee_foul_multiplier is not None else inv_h_fouls
+    inv_a_fouls_card = inv_a_fouls * (float(away.referee_discipline_multiplier) / foul_mult_a) if away.referee_foul_multiplier is not None else inv_a_fouls
     inv_h_eff_sh = 1.0 / max(1.0, eff_shots_home)
     inv_a_eff_sh = 1.0 / max(1.0, eff_shots_away)
     inv_tackles_total = 1.0 / exp_tackles_total
@@ -1516,9 +1662,11 @@ def simulate_fixture_ft90(
     gt_defl_a = defl_rate_a > 0.5
     c_pgk_miss = _log2(1.0 - p_gk_given_miss) if p_gk_given_miss <= 0.5 else _log2(p_gk_given_miss)
     gt_pgk_miss = p_gk_given_miss > 0.5
+    pair_cache = _PAIR_CACHE
 
     # Precompute loop-invariant per-player attributes ONCE before the 5,000-sim loop
-    side_precomputed: List[Tuple[str, float, Tuple[str, ...], List[Tuple[Any, ...]], List[float], List[float], List[int], List[int]]] = []
+    gk_zero_template: Dict[str, Tuple[int, int]] = {}
+    side_precomputed: List[Tuple[Any, ...]] = []
     for side_tag, team_obj, default_sot_p in (
         ("home", home, eff_sot_h),
         ("away", away, eff_sot_a),
@@ -1528,16 +1676,30 @@ def simulate_fixture_ft90(
         wide_funnel = bool(getattr(team_obj, "wide_funnel_attack", False))
         xi_unc_ge = team_obj.xi_uncertainty >= 0.055
         high_block = team_block_r >= 0.26
-        gk_zero_names: List[str] = []
-        active_profs: List[Tuple[Any, ...]] = []
+        p_names: List[str] = []
+        p_modes: List[int] = []
+        p_n1: List[float] = []
+        p_t1: List[float] = []
+        p_n2: List[float] = []
+        p_t2: List[float] = []
+        p_cn1: List[float] = []
+        p_ct1: List[float] = []
+        p_cn2: List[float] = []
+        p_ct2: List[float] = []
+        p_seeds: List[int] = []
+        p_rands: List[Any] = []
+        p_binoms: List[Any] = []
         sot_rates_buf: List[float] = []
+        active_names_side: List[str] = []
 
-        for p_name, _p_slug, p, p_rng in prepared_team_profiles[side_tag]:
+        for p_name, _p_slug, p, p_seed, p_rng in prepared_team_profiles[side_tag]:
             p_role = str(p.get("role") or "").strip().upper()
+            p_status = str(p.get("status") or "").strip().upper()
             raw_share_num = float(p.get("share", 0.0) or 0.0)
-            if p_role == "GK" and raw_share_num <= 0.0:
-                gk_zero_names.append(p_name)
+            if (p_role == "GK" and raw_share_num <= 0.0) or (p_status in _UNAVAILABLE_STATUSES):
+                gk_zero_template[p_name] = (0, 0)
                 continue
+            active_names_side.append(p_name)
             p_shots_p90 = float(p.get("shots_per90", 0.0) or 0.0)
             raw_share_val = p.get("share")
             base_share = min(0.60, max(0.01, float(raw_share_val if raw_share_val is not None else 0.18)))
@@ -1555,7 +1717,6 @@ def simulate_fixture_ft90(
                 base_share_trail = base_share
 
             starter_ok = bool(p.get("starter_confirmed", True))
-            p_status = str(p.get("status") or "").strip().upper()
             is_projected_starter = p_status in _PROJECTED_STARTER_STATUSES
             raw_exp_mins = p.get("expected_minutes")
             exp_mins = float(
@@ -1568,24 +1729,18 @@ def simulate_fixture_ft90(
                 )
             )
             if starter_ok:
-                mode = 0
-                g_c = gc_5_5 if poacher_isolated else gc_18
-                g_beta = 1.0 / (5.5 if poacher_isolated else 18.0)
+                mode = 3 if poacher_isolated else 0
                 min_f = min(1.0, max(0.35, exp_mins / 90.0))
                 n1, t1 = base_share_norm * min_f, base_share_trail * min_f
                 n2, t2 = 0.0, 0.0
             elif is_projected_starter and exp_mins >= 55.0:
                 mode = 1
-                g_c = gc_11_0
-                g_beta = 1.0 / 11.0
                 cameo_f = min(0.50, max(0.30, exp_mins / 180.0))
                 proj_f = min(0.95, max(0.45, exp_mins / 90.0))
                 n1, t1 = base_share_norm * cameo_f, base_share_trail * cameo_f
                 n2, t2 = base_share_norm * proj_f, base_share_trail * proj_f
             else:
                 mode = 2
-                g_c = (0.0, 0.0, 0.0, 0.0)
-                g_beta = 0.0
                 bench_f = min(0.55, max(0.20, exp_mins / 90.0))
                 n1, t1 = base_share_norm * bench_f, base_share_trail * bench_f
                 n2, t2 = base_share_norm, base_share_trail
@@ -1594,50 +1749,84 @@ def simulate_fixture_ft90(
             raw_p_sot = float(raw_sot_val if raw_sot_val is not None else default_sot_p)
             p_sot_rate = min(0.75, max(0.10, raw_p_sot * block_atten * role_sot_mult))
             sot_rates_buf.append(p_sot_rate)
-            active_profs.append(
-                (
-                    p_name,
-                    mode,
-                    n1,
-                    t1,
-                    n2,
-                    t2,
-                    g_c[0],
-                    g_c[1],
-                    g_c[2],
-                    g_c[3],
-                    g_beta,
-                    p_sot_rate,
-                    p_rng.random,
-                    p_rng.binomialvariate,
-                )
-            )
-        m_len = len(active_profs)
+            p_names.append(p_name)
+            p_modes.append(mode)
+            p_n1.append(n1)
+            p_t1.append(t1)
+            p_n2.append(n2)
+            p_t2.append(t2)
+            p_cn1.append(_log2(1.0 - n1) if 0.0 < n1 <= 0.5 else 0.0)
+            p_ct1.append(_log2(1.0 - t1) if 0.0 < t1 <= 0.5 else 0.0)
+            p_cn2.append(_log2(1.0 - n2) if 0.0 < n2 <= 0.5 else 0.0)
+            p_ct2.append(_log2(1.0 - t2) if 0.0 < t2 <= 0.5 else 0.0)
+            p_seeds.append(p_seed)
+            p_rands.append(p_rng.random if p_rng is not None else None)
+            p_binoms.append(p_rng.binomialvariate if p_rng is not None else None)
+
+        for a_nm in active_names_side:
+            gk_zero_template[a_nm] = (0, 0)
+        m_len = len(p_names)
         side_precomputed.append(
             (
-                side_tag,
+                side_tag == "home",
                 default_sot_p,
-                tuple(gk_zero_names),
-                active_profs,
+                m_len,
+                tuple(range(m_len)),
+                p_names,
+                p_modes,
+                p_n1,
+                p_t1,
+                p_n2,
+                p_t2,
+                p_cn1,
+                p_ct1,
+                p_cn2,
+                p_ct2,
                 sot_rates_buf,
+                p_seeds,
+                p_rands,
+                p_binoms,
+                [0.0] * m_len,
                 [0.0] * m_len,
                 [0] * m_len,
                 [0] * m_len,
             )
         )
 
-    script_counts: Dict[str, int] = {
-        "0_0_DEADLOCK_SIEGE": 0,
-        "BALANCED_1_1_FRICTION": 0,
-        "HIGH_EVENT_DRAW_TRANSITION": 0,
-        "EARLY_BREAKTHROUGH_OPEN": 0,
-        "BLOWOUT_MERCY_THROTTLE": 0,
-    }
+    sc_deadlock = 0
+    sc_balanced = 0
+    sc_highevent = 0
+    sc_early = 0
+    sc_blowout = 0
+    invariant_errors: List[str] = []
 
-    records_append = records.append
-    for sim_idx in range(n_sims):
+    records = [None] * n_sims_pos  # type: ignore[list-item]
+    has_active_players = any(s[2] > 0 for s in side_precomputed)
+    run_vec_players = use_vec_players and has_active_players
+    if run_vec_players:
+        h_sh_buf = [0] * n_sims_pos
+        h_sot_buf = [0] * n_sims_pos
+        a_sh_buf = [0] * n_sims_pos
+        a_sot_buf = [0] * n_sims_pos
+        d1_buf = [0] * n_sims_pos
+        rec_players: List[Dict[str, Tuple[int, int]]] = [None] * n_sims_pos  # type: ignore[list-item]
+    else:
+        h_sh_buf = h_sot_buf = a_sh_buf = a_sot_buf = d1_buf = []
+        rec_players = []
+    for sim_idx in range(n_sims_pos):
         # Shared tempo/state factor (Sistema H4/I5)
-        tempo = _fast_gamma(gc_tempo[0], gc_tempo[1], gc_tempo[2], gc_tempo[3], 0.1, r_rand)
+        while True:
+            u1 = r_rand()
+            if not 1e-7 < u1 < 0.9999999:
+                continue
+            u2 = 1.0 - r_rand()
+            v = _log(u1 / (1.0 - u1)) / gc_tempo_1
+            x = gc_tempo_0 * _exp(v)
+            z = u1 * u1 * u2
+            r_g = gc_tempo_2 + gc_tempo_3 * v - x
+            if r_g + _sg - 4.5 * z >= 0.0 or r_g >= _log(z):
+                tempo = x * 0.1
+                break
         pace_shift = 1.0 + pace_correlation * (tempo - 1.0)
 
         # --- PHASE 1 (0-45') ---
@@ -1645,7 +1834,30 @@ def simulate_fixture_ft90(
         if m_sh_1 <= 0.0:
             shots_h_1 = 0
         elif gc_k_h1 is not None:
-            shots_h_1 = _fast_poisson(_fast_gamma(gc_k_h1[0], gc_k_h1[1], gc_k_h1[2], gc_k_h1[3], m_sh_1 / k_h1, r_rand), r_rand, r_gauss)
+            while True:
+                u1 = r_rand()
+                if not 1e-7 < u1 < 0.9999999:
+                    continue
+                u2 = 1.0 - r_rand()
+                v = _log(u1 / (1.0 - u1)) / kh1_1
+                x = kh1_0 * _exp(v)
+                z = u1 * u1 * u2
+                r_g = kh1_2 + kh1_3 * v - x
+                if r_g + _sg - 4.5 * z >= 0.0 or r_g >= _log(z):
+                    lam_p = x * (m_sh_1 / k_h1)
+                    break
+            if lam_p <= 0.0:
+                shots_h_1 = 0
+            elif lam_p < 30.0:
+                L_p = _exp(-lam_p)
+                k_p = 0
+                p_p = 1.0
+                while p_p > L_p:
+                    k_p += 1
+                    p_p *= r_rand()
+                shots_h_1 = k_p - 1
+            else:
+                shots_h_1 = max(0, int(round(r_gauss(lam_p, _sqrt(lam_p)))))
         else:
             shots_h_1 = _sample_neg_binomial(m_sh_1, k_h1, rng)
 
@@ -1653,14 +1865,124 @@ def simulate_fixture_ft90(
         if m_sa_1 <= 0.0:
             shots_a_1 = 0
         elif gc_k_a1 is not None:
-            shots_a_1 = _fast_poisson(_fast_gamma(gc_k_a1[0], gc_k_a1[1], gc_k_a1[2], gc_k_a1[3], m_sa_1 / k_a1, r_rand), r_rand, r_gauss)
+            while True:
+                u1 = r_rand()
+                if not 1e-7 < u1 < 0.9999999:
+                    continue
+                u2 = 1.0 - r_rand()
+                v = _log(u1 / (1.0 - u1)) / ka1_1
+                x = ka1_0 * _exp(v)
+                z = u1 * u1 * u2
+                r_g = ka1_2 + ka1_3 * v - x
+                if r_g + _sg - 4.5 * z >= 0.0 or r_g >= _log(z):
+                    lam_p = x * (m_sa_1 / k_a1)
+                    break
+            if lam_p <= 0.0:
+                shots_a_1 = 0
+            elif lam_p < 30.0:
+                L_p = _exp(-lam_p)
+                k_p = 0
+                p_p = 1.0
+                while p_p > L_p:
+                    k_p += 1
+                    p_p *= r_rand()
+                shots_a_1 = k_p - 1
+            else:
+                shots_a_1 = max(0, int(round(r_gauss(lam_p, _sqrt(lam_p)))))
         else:
             shots_a_1 = _sample_neg_binomial(m_sa_1, k_a1, rng)
 
-        sot_h_1 = _fast_binom_const(shots_h_1, eff_sot_h, c_eff_sot_h, gt_eff_sot_h, r_rand, r_binom)
-        sot_a_1 = _fast_binom_const(shots_a_1, eff_sot_a, c_eff_sot_a, gt_eff_sot_a, r_rand, r_binom)
-        goals_h_1 = _fast_binom_const(sot_h_1, p_goal_given_sot_home, c_pgoal_h, gt_pgoal_h, r_rand, r_binom)
-        goals_a_1 = _fast_binom_const(sot_a_1, p_goal_given_sot_away, c_pgoal_a, gt_pgoal_a, r_rand, r_binom)
+        if shots_h_1 <= 0 or eff_sot_h <= 0.0:
+            sot_h_1 = 0
+        elif eff_sot_h >= 1.0:
+            sot_h_1 = shots_h_1
+        elif shots_h_1 == 1:
+            sot_h_1 = 1 if r_rand() < eff_sot_h else 0
+        elif not gt_eff_sot_h:
+            if shots_h_1 * eff_sot_h < 10.0:
+                if not c_eff_sot_h:
+                    sot_h_1 = 0
+                else:
+                    x_b = y_b = 0
+                    while True:
+                        y_b += int(_log2(r_rand()) / c_eff_sot_h) + 1
+                        if y_b > shots_h_1:
+                            sot_h_1 = x_b
+                            break
+                        x_b += 1
+            else:
+                sot_h_1 = r_binom(shots_h_1, eff_sot_h)
+        else:
+            sot_h_1 = _fast_binom_const(shots_h_1, eff_sot_h, c_eff_sot_h, gt_eff_sot_h, r_rand, r_binom)
+
+        if shots_a_1 <= 0 or eff_sot_a <= 0.0:
+            sot_a_1 = 0
+        elif eff_sot_a >= 1.0:
+            sot_a_1 = shots_a_1
+        elif shots_a_1 == 1:
+            sot_a_1 = 1 if r_rand() < eff_sot_a else 0
+        elif not gt_eff_sot_a:
+            if shots_a_1 * eff_sot_a < 10.0:
+                if not c_eff_sot_a:
+                    sot_a_1 = 0
+                else:
+                    x_b = y_b = 0
+                    while True:
+                        y_b += int(_log2(r_rand()) / c_eff_sot_a) + 1
+                        if y_b > shots_a_1:
+                            sot_a_1 = x_b
+                            break
+                        x_b += 1
+            else:
+                sot_a_1 = r_binom(shots_a_1, eff_sot_a)
+        else:
+            sot_a_1 = _fast_binom_const(shots_a_1, eff_sot_a, c_eff_sot_a, gt_eff_sot_a, r_rand, r_binom)
+
+        if sot_h_1 <= 0 or p_goal_given_sot_home <= 0.0:
+            goals_h_1 = 0
+        elif p_goal_given_sot_home >= 1.0:
+            goals_h_1 = sot_h_1
+        elif sot_h_1 == 1:
+            goals_h_1 = 1 if r_rand() < p_goal_given_sot_home else 0
+        elif not gt_pgoal_h:
+            if sot_h_1 * p_goal_given_sot_home < 10.0:
+                if not c_pgoal_h:
+                    goals_h_1 = 0
+                else:
+                    x_b = y_b = 0
+                    while True:
+                        y_b += int(_log2(r_rand()) / c_pgoal_h) + 1
+                        if y_b > sot_h_1:
+                            goals_h_1 = x_b
+                            break
+                        x_b += 1
+            else:
+                goals_h_1 = r_binom(sot_h_1, p_goal_given_sot_home)
+        else:
+            goals_h_1 = _fast_binom_const(sot_h_1, p_goal_given_sot_home, c_pgoal_h, gt_pgoal_h, r_rand, r_binom)
+
+        if sot_a_1 <= 0 or p_goal_given_sot_away <= 0.0:
+            goals_a_1 = 0
+        elif p_goal_given_sot_away >= 1.0:
+            goals_a_1 = sot_a_1
+        elif sot_a_1 == 1:
+            goals_a_1 = 1 if r_rand() < p_goal_given_sot_away else 0
+        elif not gt_pgoal_a:
+            if sot_a_1 * p_goal_given_sot_away < 10.0:
+                if not c_pgoal_a:
+                    goals_a_1 = 0
+                else:
+                    x_b = y_b = 0
+                    while True:
+                        y_b += int(_log2(r_rand()) / c_pgoal_a) + 1
+                        if y_b > sot_a_1:
+                            goals_a_1 = x_b
+                            break
+                        x_b += 1
+            else:
+                goals_a_1 = r_binom(sot_a_1, p_goal_given_sot_away)
+        else:
+            goals_a_1 = _fast_binom_const(sot_a_1, p_goal_given_sot_away, c_pgoal_a, gt_pgoal_a, r_rand, r_binom)
 
         # --- 5-SCRIPT HALFTIME GAME-STATE TRANSITION KERNEL (Sistema H3 + inst_08 + inst_10) ---
         diff_1 = goals_h_1 - goals_a_1
@@ -1671,50 +1993,87 @@ def simulate_fixture_ft90(
         abs_diff_1 = diff_1 if diff_1 >= 0 else -diff_1
         if abs_diff_1 >= 3:
             script_name = "BLOWOUT_MERCY_THROTTLE"
+            sc_blowout += 1
             if diff_1 >= 3:
                 state_vol_h = 0.76 * 0.985
                 state_vol_a = 0.95 * 0.985
-                eff_sot_h_2 = min(0.80, eff_sot_h * 1.14)
-                eff_sot_a_2 = max(0.05, eff_sot_a * 0.94)
+                _v1 = eff_sot_h * 1.14
+                eff_sot_h_2 = 0.80 if _v1 > 0.80 else _v1
+                _v2 = eff_sot_a * 0.94
+                eff_sot_a_2 = 0.05 if _v2 < 0.05 else _v2
             else:
                 state_vol_a = 0.76 * 0.985
                 state_vol_h = 0.95 * 0.985
-                eff_sot_a_2 = min(0.80, eff_sot_a * 1.14)
-                eff_sot_h_2 = max(0.05, eff_sot_h * 0.94)
+                _v1 = eff_sot_a * 1.14
+                eff_sot_a_2 = 0.80 if _v1 > 0.80 else _v1
+                _v2 = eff_sot_h * 0.94
+                eff_sot_h_2 = 0.05 if _v2 < 0.05 else _v2
         elif abs_diff_1 == 1 or abs_diff_1 == 2:
             script_name = "EARLY_BREAKTHROUGH_OPEN"
+            sc_early += 1
             if diff_1 > 0:
                 state_vol_a = a_tvb * 0.985
                 state_vol_h = (0.90 if diff_1 >= 2 else 0.97) * 0.985
-                eff_sot_h_2 = min(0.80, eff_sot_h * 1.08)
-                eff_sot_a_2 = min(0.80, eff_sot_a * 1.03)
+                _v1 = eff_sot_h * 1.08
+                eff_sot_h_2 = 0.80 if _v1 > 0.80 else _v1
+                _v2 = eff_sot_a * 1.03
+                eff_sot_a_2 = 0.80 if _v2 > 0.80 else _v2
             else:
                 state_vol_h = h_tvb * 0.985
                 state_vol_a = (0.90 if diff_1 <= -2 else 0.97) * 0.985
-                eff_sot_a_2 = min(0.80, eff_sot_a * 1.08)
-                eff_sot_h_2 = min(0.80, eff_sot_h * 1.03)
+                _v1 = eff_sot_a * 1.08
+                eff_sot_a_2 = 0.80 if _v1 > 0.80 else _v1
+                _v2 = eff_sot_h * 1.03
+                eff_sot_h_2 = 0.80 if _v2 > 0.80 else _v2
         elif tot_1 >= 4:
             script_name = "HIGH_EVENT_DRAW_TRANSITION"
+            sc_highevent += 1
             state_vol_h = 1.03 * 0.985
             state_vol_a = 1.03 * 0.985
-            eff_sot_h_2 = min(0.80, eff_sot_h * 1.05)
-            eff_sot_a_2 = min(0.80, eff_sot_a * 1.05)
+            _v1 = eff_sot_h * 1.05
+            eff_sot_h_2 = 0.80 if _v1 > 0.80 else _v1
+            _v2 = eff_sot_a * 1.05
+            eff_sot_a_2 = 0.80 if _v2 > 0.80 else _v2
         elif tot_1 >= 2:
             script_name = "BALANCED_1_1_FRICTION"
+            sc_balanced += 1
             state_vol_h = 0.985
             state_vol_a = 0.985
         else:
             script_name = "0_0_DEADLOCK_SIEGE"
+            sc_deadlock += 1
             state_vol_h = 0.985
             state_vol_a = 0.985
-        script_counts[script_name] += 1
 
         # --- PHASE 2 (45-90') ---
         m_sh_2 = eff_shots_home * alpha_2 * pace_shift * state_vol_h
         if m_sh_2 <= 0.0:
             shots_h_2 = 0
         elif gc_k_h2 is not None:
-            shots_h_2 = _fast_poisson(_fast_gamma(gc_k_h2[0], gc_k_h2[1], gc_k_h2[2], gc_k_h2[3], m_sh_2 / k_h2, r_rand), r_rand, r_gauss)
+            while True:
+                u1 = r_rand()
+                if not 1e-7 < u1 < 0.9999999:
+                    continue
+                u2 = 1.0 - r_rand()
+                v = _log(u1 / (1.0 - u1)) / kh2_1
+                x = kh2_0 * _exp(v)
+                z = u1 * u1 * u2
+                r_g = kh2_2 + kh2_3 * v - x
+                if r_g + _sg - 4.5 * z >= 0.0 or r_g >= _log(z):
+                    lam_p = x * (m_sh_2 / k_h2)
+                    break
+            if lam_p <= 0.0:
+                shots_h_2 = 0
+            elif lam_p < 30.0:
+                L_p = _exp(-lam_p)
+                k_p = 0
+                p_p = 1.0
+                while p_p > L_p:
+                    k_p += 1
+                    p_p *= r_rand()
+                shots_h_2 = k_p - 1
+            else:
+                shots_h_2 = max(0, int(round(r_gauss(lam_p, _sqrt(lam_p)))))
         else:
             shots_h_2 = _sample_neg_binomial(m_sh_2, k_h2, rng)
 
@@ -1722,14 +2081,126 @@ def simulate_fixture_ft90(
         if m_sa_2 <= 0.0:
             shots_a_2 = 0
         elif gc_k_a2 is not None:
-            shots_a_2 = _fast_poisson(_fast_gamma(gc_k_a2[0], gc_k_a2[1], gc_k_a2[2], gc_k_a2[3], m_sa_2 / k_a2, r_rand), r_rand, r_gauss)
+            while True:
+                u1 = r_rand()
+                if not 1e-7 < u1 < 0.9999999:
+                    continue
+                u2 = 1.0 - r_rand()
+                v = _log(u1 / (1.0 - u1)) / ka2_1
+                x = ka2_0 * _exp(v)
+                z = u1 * u1 * u2
+                r_g = ka2_2 + ka2_3 * v - x
+                if r_g + _sg - 4.5 * z >= 0.0 or r_g >= _log(z):
+                    lam_p = x * (m_sa_2 / k_a2)
+                    break
+            if lam_p <= 0.0:
+                shots_a_2 = 0
+            elif lam_p < 30.0:
+                L_p = _exp(-lam_p)
+                k_p = 0
+                p_p = 1.0
+                while p_p > L_p:
+                    k_p += 1
+                    p_p *= r_rand()
+                shots_a_2 = k_p - 1
+            else:
+                shots_a_2 = max(0, int(round(r_gauss(lam_p, _sqrt(lam_p)))))
         else:
             shots_a_2 = _sample_neg_binomial(m_sa_2, k_a2, rng)
 
-        sot_h_2 = _fast_binom(shots_h_2, eff_sot_h_2, r_rand, r_binom)
-        sot_a_2 = _fast_binom(shots_a_2, eff_sot_a_2, r_rand, r_binom)
-        goals_h_2 = _fast_binom_const(sot_h_2, p_goal_given_sot_home, c_pgoal_h, gt_pgoal_h, r_rand, r_binom)
-        goals_a_2 = _fast_binom_const(sot_a_2, p_goal_given_sot_away, c_pgoal_a, gt_pgoal_a, r_rand, r_binom)
+        if shots_h_2 <= 0 or eff_sot_h_2 <= 0.0:
+            sot_h_2 = 0
+        elif eff_sot_h_2 >= 1.0:
+            sot_h_2 = shots_h_2
+        elif shots_h_2 == 1:
+            sot_h_2 = 1 if r_rand() < eff_sot_h_2 else 0
+        elif eff_sot_h_2 <= 0.5:
+            if shots_h_2 * eff_sot_h_2 < 10.0:
+                c_b = _log2(1.0 - eff_sot_h_2)
+                if not c_b:
+                    sot_h_2 = 0
+                else:
+                    x_b = y_b = 0
+                    while True:
+                        y_b += int(_log2(r_rand()) / c_b) + 1
+                        if y_b > shots_h_2:
+                            sot_h_2 = x_b
+                            break
+                        x_b += 1
+            else:
+                sot_h_2 = r_binom(shots_h_2, eff_sot_h_2)
+        else:
+            sot_h_2 = _fast_binom(shots_h_2, eff_sot_h_2, r_rand, r_binom)
+
+        if shots_a_2 <= 0 or eff_sot_a_2 <= 0.0:
+            sot_a_2 = 0
+        elif eff_sot_a_2 >= 1.0:
+            sot_a_2 = shots_a_2
+        elif shots_a_2 == 1:
+            sot_a_2 = 1 if r_rand() < eff_sot_a_2 else 0
+        elif eff_sot_a_2 <= 0.5:
+            if shots_a_2 * eff_sot_a_2 < 10.0:
+                c_b = _log2(1.0 - eff_sot_a_2)
+                if not c_b:
+                    sot_a_2 = 0
+                else:
+                    x_b = y_b = 0
+                    while True:
+                        y_b += int(_log2(r_rand()) / c_b) + 1
+                        if y_b > shots_a_2:
+                            sot_a_2 = x_b
+                            break
+                        x_b += 1
+            else:
+                sot_a_2 = r_binom(shots_a_2, eff_sot_a_2)
+        else:
+            sot_a_2 = _fast_binom(shots_a_2, eff_sot_a_2, r_rand, r_binom)
+
+        if sot_h_2 <= 0 or p_goal_given_sot_home <= 0.0:
+            goals_h_2 = 0
+        elif p_goal_given_sot_home >= 1.0:
+            goals_h_2 = sot_h_2
+        elif sot_h_2 == 1:
+            goals_h_2 = 1 if r_rand() < p_goal_given_sot_home else 0
+        elif not gt_pgoal_h:
+            if sot_h_2 * p_goal_given_sot_home < 10.0:
+                if not c_pgoal_h:
+                    goals_h_2 = 0
+                else:
+                    x_b = y_b = 0
+                    while True:
+                        y_b += int(_log2(r_rand()) / c_pgoal_h) + 1
+                        if y_b > sot_h_2:
+                            goals_h_2 = x_b
+                            break
+                        x_b += 1
+            else:
+                goals_h_2 = r_binom(sot_h_2, p_goal_given_sot_home)
+        else:
+            goals_h_2 = _fast_binom_const(sot_h_2, p_goal_given_sot_home, c_pgoal_h, gt_pgoal_h, r_rand, r_binom)
+
+        if sot_a_2 <= 0 or p_goal_given_sot_away <= 0.0:
+            goals_a_2 = 0
+        elif p_goal_given_sot_away >= 1.0:
+            goals_a_2 = sot_a_2
+        elif sot_a_2 == 1:
+            goals_a_2 = 1 if r_rand() < p_goal_given_sot_away else 0
+        elif not gt_pgoal_a:
+            if sot_a_2 * p_goal_given_sot_away < 10.0:
+                if not c_pgoal_a:
+                    goals_a_2 = 0
+                else:
+                    x_b = y_b = 0
+                    while True:
+                        y_b += int(_log2(r_rand()) / c_pgoal_a) + 1
+                        if y_b > sot_a_2:
+                            goals_a_2 = x_b
+                            break
+                        x_b += 1
+            else:
+                goals_a_2 = r_binom(sot_a_2, p_goal_given_sot_away)
+        else:
+            goals_a_2 = _fast_binom_const(sot_a_2, p_goal_given_sot_away, c_pgoal_a, gt_pgoal_a, r_rand, r_binom)
 
         shots_h = shots_h_1 + shots_h_2
         shots_a = shots_a_1 + shots_a_2
@@ -1740,13 +2211,24 @@ def simulate_fixture_ft90(
 
         # 3. Balanced Dixon-Coles low-score dependence coupling (preserves both home & away marginal goal means)
         if goals_h <= 1 and goals_a <= 1 and dixon_coles_rho != 0.0:
-            tau = dixon_coles_tau(goals_h, goals_a, lam_goals_h, lam_goals_a, dixon_coles_rho)
-            if dixon_coles_rho < 0.0 and (goals_h + goals_a == 1) and tau < 1.0 and r_rand() < min(0.90, 1.0 - tau):
+            if goals_h == 0 and goals_a == 0:
+                _t_dc = 1.0 - lam_goals_h * lam_goals_a * dixon_coles_rho
+            elif goals_h == 0:
+                _t_dc = 1.0 + lam_goals_h * dixon_coles_rho
+            elif goals_a == 0:
+                _t_dc = 1.0 + lam_goals_a * dixon_coles_rho
+            else:
+                _t_dc = 1.0 - dixon_coles_rho
+            tau = _t_dc if _t_dc > 0.01 else 0.01
+            _dc_thr = 1.0 - tau
+            if _dc_thr > 0.90:
+                _dc_thr = 0.90
+            if dixon_coles_rho < 0.0 and (goals_h + goals_a == 1) and tau < 1.0 and r_rand() < _dc_thr:
                 if r_rand() < 0.50:
                     goals_h, goals_a = 0, 0
                 else:
                     goals_h, goals_a = 1, 1
-            elif dixon_coles_rho > 0.0 and (goals_h == goals_a) and tau < 1.0 and r_rand() < min(0.90, 1.0 - tau):
+            elif dixon_coles_rho > 0.0 and (goals_h == goals_a) and tau < 1.0 and r_rand() < _dc_thr:
                 if r_rand() < 0.50:
                     goals_h, goals_a = 1, 0
                 else:
@@ -1761,29 +2243,221 @@ def simulate_fixture_ft90(
                 shots_a = sot_a
 
         # 4. Goalkeeper Saves = Rival SOT - Rival Goals (guarantees Saves + Rival_Goals == Rival_SOT)
-        saves_h = max(0, sot_a - goals_a)
-        saves_a = max(0, sot_h - goals_h)
+        saves_h = sot_a - goals_a if sot_a > goals_a else 0
+        saves_a = sot_h - goals_h if sot_h > goals_h else 0
 
         # 5. Corners & Goal Kicks (physically coupled via off-target/blocked shots + Gamma-Poisson overdispersion)
-        off_target_h = max(0, shots_h - sot_h)
-        off_target_a = max(0, shots_a - sot_a)
-        shot_corners_h = _fast_binom_const(off_target_h, defl_rate_h, c_defl_h, gt_defl_h, r_rand, r_binom)
-        shot_corners_a = _fast_binom_const(off_target_a, defl_rate_a, c_defl_a, gt_defl_a, r_rand, r_binom)
+        off_target_h = shots_h - sot_h if shots_h > sot_h else 0
+        off_target_a = shots_a - sot_a if shots_a > sot_a else 0
+
+        if off_target_h <= 0 or defl_rate_h <= 0.0:
+            shot_corners_h = 0
+        elif defl_rate_h >= 1.0:
+            shot_corners_h = off_target_h
+        elif off_target_h == 1:
+            shot_corners_h = 1 if r_rand() < defl_rate_h else 0
+        elif not gt_defl_h:
+            if off_target_h * defl_rate_h < 10.0:
+                if not c_defl_h:
+                    shot_corners_h = 0
+                else:
+                    x_b = y_b = 0
+                    while True:
+                        y_b += int(_log2(r_rand()) / c_defl_h) + 1
+                        if y_b > off_target_h:
+                            shot_corners_h = x_b
+                            break
+                        x_b += 1
+            else:
+                shot_corners_h = r_binom(off_target_h, defl_rate_h)
+        else:
+            shot_corners_h = _fast_binom_const(off_target_h, defl_rate_h, c_defl_h, gt_defl_h, r_rand, r_binom)
+
+        if off_target_a <= 0 or defl_rate_a <= 0.0:
+            shot_corners_a = 0
+        elif defl_rate_a >= 1.0:
+            shot_corners_a = off_target_a
+        elif off_target_a == 1:
+            shot_corners_a = 1 if r_rand() < defl_rate_a else 0
+        elif not gt_defl_a:
+            if off_target_a * defl_rate_a < 10.0:
+                if not c_defl_a:
+                    shot_corners_a = 0
+                else:
+                    x_b = y_b = 0
+                    while True:
+                        y_b += int(_log2(r_rand()) / c_defl_a) + 1
+                        if y_b > off_target_a:
+                            shot_corners_a = x_b
+                            break
+                        x_b += 1
+            else:
+                shot_corners_a = r_binom(off_target_a, defl_rate_a)
+        else:
+            shot_corners_a = _fast_binom_const(off_target_a, defl_rate_a, c_defl_a, gt_defl_a, r_rand, r_binom)
 
         corner_state_mult_h = h_tvb if (goals_h < goals_a or diff_1 < 0) else (0.92 if goals_h >= goals_a + 2 else 1.0)
         corner_state_mult_a = a_tvb if (goals_a < goals_h or diff_1 > 0) else (0.92 if goals_a >= goals_h + 2 else 1.0)
 
-        corner_base_h = max(0.5, (h_exp_corners * corner_state_mult_h) - corner_sub_h)
-        corner_base_a = max(0.5, (a_exp_corners * corner_state_mult_a) - corner_sub_a)
-        corners_h = _fast_poisson(_fast_gamma(12.0, gc_12[1], gc_12[2], gc_12[3], corner_base_h * inv_12, r_rand), r_rand, r_gauss) + shot_corners_h
-        corners_a = _fast_poisson(_fast_gamma(12.0, gc_12[1], gc_12[2], gc_12[3], corner_base_a * inv_12, r_rand), r_rand, r_gauss) + shot_corners_a
+        cb_h_raw = (h_exp_corners * corner_state_mult_h) - corner_sub_h
+        corner_base_h = cb_h_raw if cb_h_raw > 0.5 else 0.5
+        cb_a_raw = (a_exp_corners * corner_state_mult_a) - corner_sub_a
+        corner_base_a = cb_a_raw if cb_a_raw > 0.5 else 0.5
 
-        missed_clear_h = max(0, off_target_h - shot_corners_h)
-        missed_clear_a = max(0, off_target_a - shot_corners_a)
+        while True:
+            u1 = r_rand()
+            if not 1e-7 < u1 < 0.9999999:
+                continue
+            u2 = 1.0 - r_rand()
+            v = _log(u1 / (1.0 - u1)) / gc12_1
+            x = 12.0 * _exp(v)
+            z = u1 * u1 * u2
+            r_g = gc12_2 + gc12_3 * v - x
+            if r_g + _sg - 4.5 * z >= 0.0 or r_g >= _log(z):
+                lam_p = x * (corner_base_h * inv_12)
+                break
+        if lam_p <= 0.0:
+            corners_h = shot_corners_h
+        elif lam_p < 30.0:
+            L_p = _exp(-lam_p)
+            k_p = 0
+            p_p = 1.0
+            while p_p > L_p:
+                k_p += 1
+                p_p *= r_rand()
+            corners_h = (k_p - 1) + shot_corners_h
+        else:
+            corners_h = max(0, int(round(r_gauss(lam_p, _sqrt(lam_p))))) + shot_corners_h
+
+        while True:
+            u1 = r_rand()
+            if not 1e-7 < u1 < 0.9999999:
+                continue
+            u2 = 1.0 - r_rand()
+            v = _log(u1 / (1.0 - u1)) / gc12_1
+            x = 12.0 * _exp(v)
+            z = u1 * u1 * u2
+            r_g = gc12_2 + gc12_3 * v - x
+            if r_g + _sg - 4.5 * z >= 0.0 or r_g >= _log(z):
+                lam_p = x * (corner_base_a * inv_12)
+                break
+        if lam_p <= 0.0:
+            corners_a = shot_corners_a
+        elif lam_p < 30.0:
+            L_p = _exp(-lam_p)
+            k_p = 0
+            p_p = 1.0
+            while p_p > L_p:
+                k_p += 1
+                p_p *= r_rand()
+            corners_a = (k_p - 1) + shot_corners_a
+        else:
+            corners_a = max(0, int(round(r_gauss(lam_p, _sqrt(lam_p))))) + shot_corners_a
+
+        missed_clear_h = off_target_h - shot_corners_h if off_target_h > shot_corners_h else 0
+        missed_clear_a = off_target_a - shot_corners_a if off_target_a > shot_corners_a else 0
         gk_state_h = 1.05 if diff_1 >= 1 else (0.95 if diff_1 < 0 else 1.0)
         gk_state_a = 1.05 if diff_1 <= -1 else (0.95 if diff_1 > 0 else 1.0)
-        gkicks_h = _fast_poisson(_fast_gamma(12.0, gc_12[1], gc_12[2], gc_12[3], gk_base_h * gk_state_h * inv_12, r_rand), r_rand, r_gauss) + _fast_binom_const(missed_clear_a, p_gk_given_miss, c_pgk_miss, gt_pgk_miss, r_rand, r_binom)
-        gkicks_a = _fast_poisson(_fast_gamma(12.0, gc_12[1], gc_12[2], gc_12[3], gk_base_a * gk_state_a * inv_12, r_rand), r_rand, r_gauss) + _fast_binom_const(missed_clear_h, p_gk_given_miss, c_pgk_miss, gt_pgk_miss, r_rand, r_binom)
+
+        while True:
+            u1 = r_rand()
+            if not 1e-7 < u1 < 0.9999999:
+                continue
+            u2 = 1.0 - r_rand()
+            v = _log(u1 / (1.0 - u1)) / gc12_1
+            x = 12.0 * _exp(v)
+            z = u1 * u1 * u2
+            r_g = gc12_2 + gc12_3 * v - x
+            if r_g + _sg - 4.5 * z >= 0.0 or r_g >= _log(z):
+                lam_p = x * (gk_base_h * gk_state_h * inv_12)
+                break
+        if lam_p <= 0.0:
+            gk_p_h = 0
+        elif lam_p < 30.0:
+            L_p = _exp(-lam_p)
+            k_p = 0
+            p_p = 1.0
+            while p_p > L_p:
+                k_p += 1
+                p_p *= r_rand()
+            gk_p_h = k_p - 1
+        else:
+            _gkv = int(round(r_gauss(lam_p, _sqrt(lam_p))))
+            gk_p_h = _gkv if _gkv > 0 else 0
+        if missed_clear_a <= 0 or p_gk_given_miss <= 0.0:
+            _gkc_h = 0
+        elif p_gk_given_miss >= 1.0:
+            _gkc_h = missed_clear_a
+        elif missed_clear_a == 1:
+            _gkc_h = 1 if r_rand() < p_gk_given_miss else 0
+        elif gt_pgk_miss:
+            _q_pgk = 1.0 - p_gk_given_miss
+            if missed_clear_a * _q_pgk < 10.0:
+                if not c_pgk_miss:
+                    _gkc_h = missed_clear_a
+                else:
+                    x_b = y_b = 0
+                    while True:
+                        y_b += int(_log2(r_rand()) / c_pgk_miss) + 1
+                        if y_b > missed_clear_a:
+                            _gkc_h = missed_clear_a - x_b
+                            break
+                        x_b += 1
+            else:
+                _gkc_h = r_binom(missed_clear_a, p_gk_given_miss)
+        else:
+            _gkc_h = _fast_binom_const(missed_clear_a, p_gk_given_miss, c_pgk_miss, gt_pgk_miss, r_rand, r_binom)
+        gkicks_h = gk_p_h + _gkc_h
+
+        while True:
+            u1 = r_rand()
+            if not 1e-7 < u1 < 0.9999999:
+                continue
+            u2 = 1.0 - r_rand()
+            v = _log(u1 / (1.0 - u1)) / gc12_1
+            x = 12.0 * _exp(v)
+            z = u1 * u1 * u2
+            r_g = gc12_2 + gc12_3 * v - x
+            if r_g + _sg - 4.5 * z >= 0.0 or r_g >= _log(z):
+                lam_p = x * (gk_base_a * gk_state_a * inv_12)
+                break
+        if lam_p <= 0.0:
+            gk_p_a = 0
+        elif lam_p < 30.0:
+            L_p = _exp(-lam_p)
+            k_p = 0
+            p_p = 1.0
+            while p_p > L_p:
+                k_p += 1
+                p_p *= r_rand()
+            gk_p_a = k_p - 1
+        else:
+            _gkv = int(round(r_gauss(lam_p, _sqrt(lam_p))))
+            gk_p_a = _gkv if _gkv > 0 else 0
+        if missed_clear_h <= 0 or p_gk_given_miss <= 0.0:
+            _gkc_a = 0
+        elif p_gk_given_miss >= 1.0:
+            _gkc_a = missed_clear_h
+        elif missed_clear_h == 1:
+            _gkc_a = 1 if r_rand() < p_gk_given_miss else 0
+        elif gt_pgk_miss:
+            _q_pgk = 1.0 - p_gk_given_miss
+            if missed_clear_h * _q_pgk < 10.0:
+                if not c_pgk_miss:
+                    _gkc_a = missed_clear_h
+                else:
+                    x_b = y_b = 0
+                    while True:
+                        y_b += int(_log2(r_rand()) / c_pgk_miss) + 1
+                        if y_b > missed_clear_h:
+                            _gkc_a = missed_clear_h - x_b
+                            break
+                        x_b += 1
+            else:
+                _gkc_a = r_binom(missed_clear_h, p_gk_given_miss)
+        else:
+            _gkc_a = _fast_binom_const(missed_clear_h, p_gk_given_miss, c_pgk_miss, gt_pgk_miss, r_rand, r_binom)
+        gkicks_a = gk_p_a + _gkc_a
 
         # 6. Fouls & Cards (damped tempo + asymmetric leading/trailing card modulation + Gamma-Poisson, inst_09)
         foul_pace = (1.0 + 0.28 * (tempo - 1.0)) * (1.03 if abs_diff_1 <= 1 else 0.96)
@@ -1791,9 +2465,76 @@ def simulate_fixture_ft90(
         foul_state_a = 0.88 if (goals_a - goals_h >= 2 or diff_1 <= -2) else (1.06 if (goals_h - goals_a >= 2 or diff_1 >= 2) else 1.0)
         mf_h = h_exp_fouls * foul_pace * foul_mult_h * foul_state_h
         mf_a = a_exp_fouls * foul_pace * foul_mult_a * foul_state_a
-        fouls_h = _fast_poisson(_fast_gamma(20.0, gc_20[1], gc_20[2], gc_20[3], mf_h * inv_20, r_rand), r_rand, r_gauss) if mf_h > 0.0 else 0
-        fouls_a = _fast_poisson(_fast_gamma(20.0, gc_20[1], gc_20[2], gc_20[3], mf_a * inv_20, r_rand), r_rand, r_gauss) if mf_a > 0.0 else 0
-        card_disp = _fast_gamma(4.5, gc_card[1], gc_card[2], gc_card[3], 1.0 / 4.5, r_rand)
+        if mf_h > 0.0:
+            while True:
+                u1 = r_rand()
+                if not 1e-7 < u1 < 0.9999999:
+                    continue
+                u2 = 1.0 - r_rand()
+                v = _log(u1 / (1.0 - u1)) / gc20_1
+                x = 20.0 * _exp(v)
+                z = u1 * u1 * u2
+                r_g = gc20_2 + gc20_3 * v - x
+                if r_g + _sg - 4.5 * z >= 0.0 or r_g >= _log(z):
+                    lam_p = x * (mf_h * inv_20)
+                    break
+            if lam_p <= 0.0:
+                fouls_h = 0
+            elif lam_p < 30.0:
+                L_p = _exp(-lam_p)
+                k_p = 0
+                p_p = 1.0
+                while p_p > L_p:
+                    k_p += 1
+                    p_p *= r_rand()
+                fouls_h = k_p - 1
+            else:
+                _fv = int(round(r_gauss(lam_p, _sqrt(lam_p))))
+                fouls_h = _fv if _fv > 0 else 0
+        else:
+            fouls_h = 0
+
+        if mf_a > 0.0:
+            while True:
+                u1 = r_rand()
+                if not 1e-7 < u1 < 0.9999999:
+                    continue
+                u2 = 1.0 - r_rand()
+                v = _log(u1 / (1.0 - u1)) / gc20_1
+                x = 20.0 * _exp(v)
+                z = u1 * u1 * u2
+                r_g = gc20_2 + gc20_3 * v - x
+                if r_g + _sg - 4.5 * z >= 0.0 or r_g >= _log(z):
+                    lam_p = x * (mf_a * inv_20)
+                    break
+            if lam_p <= 0.0:
+                fouls_a = 0
+            elif lam_p < 30.0:
+                L_p = _exp(-lam_p)
+                k_p = 0
+                p_p = 1.0
+                while p_p > L_p:
+                    k_p += 1
+                    p_p *= r_rand()
+                fouls_a = k_p - 1
+            else:
+                _fv = int(round(r_gauss(lam_p, _sqrt(lam_p))))
+                fouls_a = _fv if _fv > 0 else 0
+        else:
+            fouls_a = 0
+
+        while True:
+            u1 = r_rand()
+            if not 1e-7 < u1 < 0.9999999:
+                continue
+            u2 = 1.0 - r_rand()
+            v = _log(u1 / (1.0 - u1)) / gc_card_1
+            x = gc_card_0 * _exp(v)
+            z = u1 * u1 * u2
+            r_g = gc_card_2 + gc_card_3 * v - x
+            if r_g + _sg - 4.5 * z >= 0.0 or r_g >= _log(z):
+                card_disp = x * inv_4_5
+                break
         if script_name == "BLOWOUT_MERCY_THROTTLE":
             if goals_h - goals_a >= 2:
                 card_state_h, card_state_a = 0.72, 1.08
@@ -1805,14 +2546,52 @@ def simulate_fixture_ft90(
             card_state_h, card_state_a = 0.76, 1.12
         elif goals_a - goals_h >= 2 or diff_1 <= -2:
             card_state_h, card_state_a = 1.12, 0.76
-        elif abs(goals_h - goals_a) <= 1 and (goals_h + goals_a) >= 2:
+        elif -1 <= goals_h - goals_a <= 1 and (goals_h + goals_a) >= 2:
             card_state_h = card_state_a = 1.06
         else:
             card_state_h = card_state_a = 0.98
-        p_card_h = min(0.48, max(0.02, (h_exp_cards * card_state_h * card_disp) * inv_h_fouls))
-        p_card_a = min(0.48, max(0.02, (a_exp_cards * card_state_a * card_disp) * inv_a_fouls))
-        cards_h = _fast_binom(fouls_h, p_card_h, r_rand, r_binom)
-        cards_a = _fast_binom(fouls_a, p_card_a, r_rand, r_binom)
+        _pc_h = (h_exp_cards * card_state_h * card_disp) * inv_h_fouls_card
+        p_card_h = 0.02 if _pc_h < 0.02 else (0.48 if _pc_h > 0.48 else _pc_h)
+        _pc_a = (a_exp_cards * card_state_a * card_disp) * inv_a_fouls_card
+        p_card_a = 0.02 if _pc_a < 0.02 else (0.48 if _pc_a > 0.48 else _pc_a)
+
+        if fouls_h <= 0:
+            cards_h = 0
+        elif fouls_h == 1:
+            cards_h = 1 if r_rand() < p_card_h else 0
+        elif fouls_h * p_card_h < 10.0:
+            c_b = _log2(1.0 - p_card_h)
+            if not c_b:
+                cards_h = 0
+            else:
+                x_b = y_b = 0
+                while True:
+                    y_b += int(_log2(r_rand()) / c_b) + 1
+                    if y_b > fouls_h:
+                        cards_h = x_b
+                        break
+                    x_b += 1
+        else:
+            cards_h = r_binom(fouls_h, p_card_h)
+
+        if fouls_a <= 0:
+            cards_a = 0
+        elif fouls_a == 1:
+            cards_a = 1 if r_rand() < p_card_a else 0
+        elif fouls_a * p_card_a < 10.0:
+            c_b = _log2(1.0 - p_card_a)
+            if not c_b:
+                cards_a = 0
+            else:
+                x_b = y_b = 0
+                while True:
+                    y_b += int(_log2(r_rand()) / c_b) + 1
+                    if y_b > fouls_a:
+                        cards_a = x_b
+                        break
+                    x_b += 1
+        else:
+            cards_a = r_binom(fouls_a, p_card_a)
 
         # 7. Tackles, Throw-ins & Passes (coupled to damped tempo, fouls, rival shot pressure, and game state)
         fouls_total = fouls_h + fouls_a
@@ -1821,303 +2600,665 @@ def simulate_fixture_ft90(
         duel_factor_a = 0.50 * tackle_tempo + 0.25 * (fouls_h * inv_h_fouls) + 0.25 * (shots_h * inv_h_eff_sh)
         mt_h = h_exp_tackles * (0.45 + 0.55 * duel_factor_h)
         mt_a = a_exp_tackles * (0.45 + 0.55 * duel_factor_a)
-        tackles_h = _fast_poisson(_fast_gamma(18.0, gc_18[1], gc_18[2], gc_18[3], mt_h * inv_18, r_rand), r_rand, r_gauss) if mt_h > 0.0 else 0
-        tackles_a = _fast_poisson(_fast_gamma(18.0, gc_18[1], gc_18[2], gc_18[3], mt_a * inv_18, r_rand), r_rand, r_gauss) if mt_a > 0.0 else 0
+        if mt_h > 0.0:
+            while True:
+                u1 = r_rand()
+                if not 1e-7 < u1 < 0.9999999:
+                    continue
+                u2 = 1.0 - r_rand()
+                v = _log(u1 / (1.0 - u1)) / gc18_1
+                x = 18.0 * _exp(v)
+                z = u1 * u1 * u2
+                r_g = gc18_2 + gc18_3 * v - x
+                if r_g + _sg - 4.5 * z >= 0.0 or r_g >= _log(z):
+                    lam_p = x * (mt_h * inv_18)
+                    break
+            if lam_p <= 0.0:
+                tackles_h = 0
+            elif lam_p < 30.0:
+                L_p = _exp(-lam_p)
+                k_p = 0
+                p_p = 1.0
+                while p_p > L_p:
+                    k_p += 1
+                    p_p *= r_rand()
+                tackles_h = k_p - 1
+            else:
+                _tv = int(round(r_gauss(lam_p, _sqrt(lam_p))))
+                tackles_h = _tv if _tv > 0 else 0
+        else:
+            tackles_h = 0
+
+        if mt_a > 0.0:
+            while True:
+                u1 = r_rand()
+                if not 1e-7 < u1 < 0.9999999:
+                    continue
+                u2 = 1.0 - r_rand()
+                v = _log(u1 / (1.0 - u1)) / gc18_1
+                x = 18.0 * _exp(v)
+                z = u1 * u1 * u2
+                r_g = gc18_2 + gc18_3 * v - x
+                if r_g + _sg - 4.5 * z >= 0.0 or r_g >= _log(z):
+                    lam_p = x * (mt_a * inv_18)
+                    break
+            if lam_p <= 0.0:
+                tackles_a = 0
+            elif lam_p < 30.0:
+                L_p = _exp(-lam_p)
+                k_p = 0
+                p_p = 1.0
+                while p_p > L_p:
+                    k_p += 1
+                    p_p *= r_rand()
+                tackles_a = k_p - 1
+            else:
+                _tv = int(round(r_gauss(lam_p, _sqrt(lam_p))))
+                tackles_a = _tv if _tv > 0 else 0
+        else:
+            tackles_a = 0
         tackles_total = tackles_h + tackles_a
 
-        lat_factor = max(0.75, min(1.30, 1.0 + 0.18 * (tempo - 1.0) + 0.10 * (tackles_total * inv_tackles_total - 1.0)))
+        _lf_raw = 1.0 + 0.18 * (tempo - 1.0) + 0.10 * (tackles_total * inv_tackles_total - 1.0)
+        lat_factor = 0.75 if _lf_raw < 0.75 else (1.30 if _lf_raw > 1.30 else _lf_raw)
         mth_h = h_exp_throwins * lat_factor
         mth_a = a_exp_throwins * lat_factor
-        throwins_h = _fast_poisson(_fast_gamma(18.0, gc_18[1], gc_18[2], gc_18[3], mth_h * inv_18, r_rand), r_rand, r_gauss) if mth_h > 0.0 else 0
-        throwins_a = _fast_poisson(_fast_gamma(18.0, gc_18[1], gc_18[2], gc_18[3], mth_a * inv_18, r_rand), r_rand, r_gauss) if mth_a > 0.0 else 0
+        if mth_h > 0.0:
+            while True:
+                u1 = r_rand()
+                if not 1e-7 < u1 < 0.9999999:
+                    continue
+                u2 = 1.0 - r_rand()
+                v = _log(u1 / (1.0 - u1)) / gc18_1
+                x = 18.0 * _exp(v)
+                z = u1 * u1 * u2
+                r_g = gc18_2 + gc18_3 * v - x
+                if r_g + _sg - 4.5 * z >= 0.0 or r_g >= _log(z):
+                    lam_p = x * (mth_h * inv_18)
+                    break
+            if lam_p <= 0.0:
+                throwins_h = 0
+            elif lam_p < 30.0:
+                L_p = _exp(-lam_p)
+                k_p = 0
+                p_p = 1.0
+                while p_p > L_p:
+                    k_p += 1
+                    p_p *= r_rand()
+                throwins_h = k_p - 1
+            else:
+                _thv = int(round(r_gauss(lam_p, _sqrt(lam_p))))
+                throwins_h = _thv if _thv > 0 else 0
+        else:
+            throwins_h = 0
+
+        if mth_a > 0.0:
+            while True:
+                u1 = r_rand()
+                if not 1e-7 < u1 < 0.9999999:
+                    continue
+                u2 = 1.0 - r_rand()
+                v = _log(u1 / (1.0 - u1)) / gc18_1
+                x = 18.0 * _exp(v)
+                z = u1 * u1 * u2
+                r_g = gc18_2 + gc18_3 * v - x
+                if r_g + _sg - 4.5 * z >= 0.0 or r_g >= _log(z):
+                    lam_p = x * (mth_a * inv_18)
+                    break
+            if lam_p <= 0.0:
+                throwins_a = 0
+            elif lam_p < 30.0:
+                L_p = _exp(-lam_p)
+                k_p = 0
+                p_p = 1.0
+                while p_p > L_p:
+                    k_p += 1
+                    p_p *= r_rand()
+                throwins_a = k_p - 1
+            else:
+                _thv = int(round(r_gauss(lam_p, _sqrt(lam_p))))
+                throwins_a = _thv if _thv > 0 else 0
+        else:
+            throwins_a = 0
 
         dead_balls = corners_h + corners_a + gkicks_h + gkicks_a
-        bip_factor = max(
-            0.74,
-            min(
-                1.18,
-                1.0
-                + 0.14 * (tempo - 1.0)
-                - 0.0055 * (fouls_total - 22.5)
-                - 0.004 * max(0, dead_balls - 25),
-            ),
-        )
+        _db_ex = dead_balls - 25
+        if _db_ex < 0:
+            _db_ex = 0
+        _bf_raw = 1.0 + 0.14 * (tempo - 1.0) - 0.0055 * (fouls_total - 22.5) - 0.004 * _db_ex
+        bip_factor = 0.74 if _bf_raw < 0.74 else (1.18 if _bf_raw > 1.18 else _bf_raw)
         pass_state_h = trail_pass_h if diff_1 < 0 else (0.91 if diff_1 >= 1 else 1.0)
         pass_state_a = trail_pass_a if diff_1 > 0 else (0.91 if diff_1 <= -1 else 1.0)
         mu_pass_h = h_exp_passes * bip_factor * pass_state_h
         mu_pass_a = a_exp_passes * bip_factor * pass_state_a
-        sig_pass_h = max(48.0, 0.138 * mu_pass_h)
-        sig_pass_a = max(48.0, 0.138 * mu_pass_a)
-        passes_h = max(80, int(round(r_gauss(mu_pass_h, sig_pass_h))))
-        passes_a = max(80, int(round(r_gauss(mu_pass_a, sig_pass_a))))
+        _sph = 0.138 * mu_pass_h
+        sig_pass_h = _sph if _sph > 48.0 else 48.0
+        _spa = 0.138 * mu_pass_a
+        sig_pass_a = _spa if _spa > 48.0 else 48.0
+        _ph = int(round(r_gauss(mu_pass_h, sig_pass_h)))
+        passes_h = _ph if _ph > 80 else 80
+        _pa = int(round(r_gauss(mu_pass_a, sig_pass_a)))
+        passes_a = _pa if _pa > 80 else 80
 
         # 8. Order-invariant player-level shots & SOT conditioned symmetrically on team totals
-        player_stats: Dict[str, Tuple[int, int]] = {}
-        for side_tag, default_sot_p, gk_zeros, active_profs, sot_rates_buf, eff_shares, p_shots, p_sots in side_precomputed:
-            for gk_nm in gk_zeros:
-                player_stats[gk_nm] = (0, 0)
-            m_cnt = len(active_profs)
-            if m_cnt == 0:
-                continue
-            if side_tag == "home":
-                team_shots = shots_h
-                team_sot = sot_h
-                team_trailing = diff_1 < 0
-            else:
-                team_shots = shots_a
-                team_sot = sot_a
-                team_trailing = diff_1 > 0
+        player_stats = gk_zero_template.copy()
+        if run_vec_players:
+            h_sh_buf[sim_idx] = shots_h
+            h_sot_buf[sim_idx] = sot_h
+            a_sh_buf[sim_idx] = shots_a
+            a_sot_buf[sim_idx] = sot_a
+            d1_buf[sim_idx] = diff_1
+            rec_players[sim_idx] = player_stats
+        else:
+            for (
+                is_home_side,
+                default_sot_p,
+                m_cnt,
+                idx_range,
+                p_names,
+                p_modes,
+                p_n1,
+                p_t1,
+                p_n2,
+                p_t2,
+                p_cn1,
+                p_ct1,
+                p_cn2,
+                p_ct2,
+                sot_rates_buf,
+                _p_seeds,
+                p_rands,
+                p_binoms,
+                eff_shares,
+                c_effs,
+                p_shots,
+                p_sots,
+            ) in side_precomputed:
+                if m_cnt == 0:
+                    continue
+                if is_home_side:
+                    team_shots = shots_h
+                    team_sot = sot_h
+                    b1 = p_t1 if diff_1 < 0 else p_n1
+                    b2 = p_t2 if diff_1 < 0 else p_n2
+                    cb1 = p_ct1 if diff_1 < 0 else p_cn1
+                    cb2 = p_ct2 if diff_1 < 0 else p_cn2
+                else:
+                    team_shots = shots_a
+                    team_sot = sot_a
+                    b1 = p_t1 if diff_1 > 0 else p_n1
+                    b2 = p_t2 if diff_1 > 0 else p_n2
+                    cb1 = p_ct1 if diff_1 > 0 else p_cn1
+                    cb2 = p_ct2 if diff_1 > 0 else p_cn2
 
-            sum_eff_shares = 0.0
-            for idx_p, tup in enumerate(active_profs):
-                _pn, mode, n1, t1, n2, t2, g_alpha, g_ainv, g_bbb, g_ccc, g_beta, _psr, p_rand, _p_binom = tup
-                if mode == 0:
-                    while True:
-                        u1 = p_rand()
-                        if not 1e-7 < u1 < 0.9999999:
-                            continue
-                        u2 = 1.0 - p_rand()
-                        v = _log(u1 / (1.0 - u1)) / g_ainv
-                        x = g_alpha * _exp(v)
-                        z = u1 * u1 * u2
-                        r_g = g_bbb + g_ccc * v - x
-                        if r_g + _sg - 4.5 * z >= 0.0 or r_g >= _log(z):
-                            share_disp = x * g_beta
-                            break
-                    base_v = t1 if team_trailing else n1
-                    eff_sh = base_v * share_disp
-                    if eff_sh > 0.70:
-                        eff_sh = 0.70
-                elif mode == 1:
-                    u_rot = p_rand()
-                    if u_rot < 0.10:
-                        eff_sh = t1 if team_trailing else n1
-                    else:
+                sum_eff_shares = 0.0
+                for idx_p in idx_range:
+                    mode = p_modes[idx_p]
+                    p_rand = p_rands[idx_p]
+                    c_pre = 0.0
+                    if mode == 0:
                         while True:
                             u1 = p_rand()
                             if not 1e-7 < u1 < 0.9999999:
                                 continue
                             u2 = 1.0 - p_rand()
-                            v = _log(u1 / (1.0 - u1)) / g_ainv
-                            x = g_alpha * _exp(v)
+                            v = _log(u1 / (1.0 - u1)) / gc18_1
+                            x = 18.0 * _exp(v)
                             z = u1 * u1 * u2
-                            r_g = g_bbb + g_ccc * v - x
+                            r_g = gc18_2 + gc18_3 * v - x
                             if r_g + _sg - 4.5 * z >= 0.0 or r_g >= _log(z):
-                                share_disp = x * g_beta
+                                share_disp = x * inv_18
                                 break
-                        base_v = t2 if team_trailing else n2
-                        eff_sh = base_v * share_disp
+                        eff_sh = b1[idx_p] * share_disp
                         if eff_sh > 0.70:
                             eff_sh = 0.70
-                else:
-                    u_rot = p_rand()
-                    if u_rot < 0.25:
-                        eff_sh = 0.0
-                    elif u_rot < 0.80:
-                        eff_sh = t1 if team_trailing else n1
-                    else:
-                        eff_sh = t2 if team_trailing else n2
-                eff_shares[idx_p] = eff_sh
-                if eff_sh > 0.0:
-                    sum_eff_shares += eff_sh
-
-            if sum_eff_shares > 0.92:
-                scale_sh = 0.92 / sum_eff_shares
-                for idx_p in range(m_cnt):
-                    eff_shares[idx_p] *= scale_sh
-
-            total_p_shots = 0
-            if team_shots > 0:
-                for idx_p in range(m_cnt):
-                    eff_sh = eff_shares[idx_p]
-                    if eff_sh <= 0.0:
-                        p_shots[idx_p] = 0
-                    elif eff_sh >= 1.0:
-                        p_shots[idx_p] = team_shots
-                        total_p_shots += team_shots
-                    else:
-                        tup = active_profs[idx_p]
-                        p_rand = tup[12]
-                        if team_shots == 1:
-                            sh_val = 1 if p_rand() < eff_sh else 0
-                        elif eff_sh <= 0.5 and team_shots * eff_sh < 10.0:
-                            c_b = _log2(1.0 - eff_sh)
-                            if not c_b:
-                                sh_val = 0
-                            else:
-                                x_b = y_b = 0
-                                while True:
-                                    y_b += int(_log2(p_rand()) / c_b) + 1
-                                    if y_b > team_shots:
-                                        sh_val = x_b
-                                        break
-                                    x_b += 1
+                    elif mode == 1:
+                        u_rot = p_rand()
+                        if u_rot < 0.10:
+                            eff_sh = b1[idx_p]
+                            c_pre = cb1[idx_p]
                         else:
-                            sh_val = tup[13](team_shots, eff_sh)
-                        p_shots[idx_p] = sh_val
-                        total_p_shots += sh_val
-            else:
-                for idx_p in range(m_cnt):
-                    p_shots[idx_p] = 0
+                            while True:
+                                u1 = p_rand()
+                                if not 1e-7 < u1 < 0.9999999:
+                                    continue
+                                u2 = 1.0 - p_rand()
+                                v = _log(u1 / (1.0 - u1)) / gc11_1
+                                x = 11.0 * _exp(v)
+                                z = u1 * u1 * u2
+                                r_g = gc11_2 + gc11_3 * v - x
+                                if r_g + _sg - 4.5 * z >= 0.0 or r_g >= _log(z):
+                                    share_disp = x * inv_11_0
+                                    break
+                            eff_sh = b2[idx_p] * share_disp
+                            if eff_sh > 0.70:
+                                eff_sh = 0.70
+                    elif mode == 3:
+                        while True:
+                            u1 = p_rand()
+                            if not 1e-7 < u1 < 0.9999999:
+                                continue
+                            u2 = 1.0 - p_rand()
+                            v = _log(u1 / (1.0 - u1)) / gc5_1
+                            x = 5.5 * _exp(v)
+                            z = u1 * u1 * u2
+                            r_g = gc5_2 + gc5_3 * v - x
+                            if r_g + _sg - 4.5 * z >= 0.0 or r_g >= _log(z):
+                                share_disp = x * inv_5_5
+                                break
+                        eff_sh = b1[idx_p] * share_disp
+                        if eff_sh > 0.70:
+                            eff_sh = 0.70
+                    else:
+                        u_rot = p_rand()
+                        if u_rot < 0.25:
+                            eff_sh = 0.0
+                        elif u_rot < 0.80:
+                            eff_sh = b1[idx_p]
+                            c_pre = cb1[idx_p]
+                        else:
+                            eff_sh = b2[idx_p]
+                            c_pre = cb2[idx_p]
+                    eff_shares[idx_p] = eff_sh
+                    c_effs[idx_p] = c_pre
+                    if eff_sh > 0.0:
+                        sum_eff_shares += eff_sh
 
-            # Enforce sum(player_shots) <= team_shots proportionally via Hamilton largest-remainder + sim_idx rotation (zero alphabetical bias)
-            if total_p_shots > team_shots and total_p_shots > 0:
-                excess = total_p_shots - team_shots
-                exact_cuts = [(sh * excess) / total_p_shots for sh in p_shots]
-                floor_cuts = [min(sh, int(ex)) for sh, ex in zip(p_shots, exact_cuts)]
-                rem_excess = excess
-                for idx_e, fc in enumerate(floor_cuts):
-                    p_shots[idx_e] -= fc
-                    rem_excess -= fc
-                if rem_excess == 1:
-                    best_i = -1
-                    best_key = (1.0, m_cnt)
-                    for i in range(m_cnt):
-                        if p_shots[i] > 0:
-                            k_t = (-(exact_cuts[i] - floor_cuts[i]), (i - sim_idx) % m_cnt)
-                            if k_t < best_key:
-                                best_key = k_t
-                                best_i = i
-                    if best_i >= 0:
-                        p_shots[best_i] -= 1
-                elif rem_excess > 1:
-                    cands = [
-                        (-(exact_cuts[i] - floor_cuts[i]), (i - sim_idx) % m_cnt, i)
-                        for i in range(m_cnt)
-                        if p_shots[i] > 0
-                    ]
-                    cands.sort()
-                    for _, _, i in cands[:rem_excess]:
-                        p_shots[i] -= 1
-                total_p_shots = team_shots
+                scaled = sum_eff_shares > 0.92
+                if scaled:
+                    scale_sh = 0.92 / sum_eff_shares
+                    for idx_p in idx_range:
+                        eff_shares[idx_p] *= scale_sh
 
-            if team_sot > 0 and total_p_shots > 0:
+                total_p_shots = 0
                 p_shot_sot_exp = 0.0
-                for idx_p in range(m_cnt):
-                    sh_val = p_shots[idx_p]
-                    if sh_val > 0:
-                        p_shot_sot_exp += sh_val * sot_rates_buf[idx_p]
-                expected_p_sot_cond = p_shot_sot_exp + max(0, team_shots - total_p_shots) * default_sot_p
-                cond_sot_scale = min(2.25, max(0.0, team_sot / expected_p_sot_cond)) if expected_p_sot_cond > 1e-6 else 0.0
-                total_p_sot = 0
-                if cond_sot_scale > 0.0:
-                    for idx_p in range(m_cnt):
-                        sh_val = p_shots[idx_p]
-                        if sh_val <= 0:
-                            p_sots[idx_p] = 0
+                if team_shots > 0:
+                    for idx_p in idx_range:
+                        eff_sh = eff_shares[idx_p]
+                        if eff_sh <= 0.0:
+                            p_shots[idx_p] = 0
+                        elif eff_sh >= 1.0:
+                            p_shots[idx_p] = team_shots
+                            total_p_shots += team_shots
+                            p_shot_sot_exp += team_shots * sot_rates_buf[idx_p]
                         else:
-                            tup = active_profs[idx_p]
-                            p_s = sot_rates_buf[idx_p] * cond_sot_scale
-                            if p_s > 0.98:
-                                p_s = 0.98
-                            p_rand = tup[12]
-                            if sh_val == 1:
-                                sot_val = 1 if p_rand() < p_s else 0
-                            elif p_s <= 0.5 and sh_val * p_s < 10.0:
-                                c_b = _log2(1.0 - p_s)
+                            p_rand = p_rands[idx_p]
+                            if team_shots == 1:
+                                sh_val = 1 if p_rand() < eff_sh else 0
+                            elif eff_sh <= 0.5 and team_shots * eff_sh < 10.0:
+                                c_b = c_effs[idx_p] if (not scaled and c_effs[idx_p] != 0.0) else _log2(1.0 - eff_sh)
                                 if not c_b:
-                                    sot_val = 0
+                                    sh_val = 0
                                 else:
                                     x_b = y_b = 0
                                     while True:
                                         y_b += int(_log2(p_rand()) / c_b) + 1
-                                        if y_b > sh_val:
-                                            sot_val = x_b
+                                        if y_b > team_shots:
+                                            sh_val = x_b
                                             break
                                         x_b += 1
                             else:
-                                sot_val = tup[13](sh_val, p_s)
-                            p_sots[idx_p] = sot_val
-                            total_p_sot += sot_val
+                                sh_val = p_binoms[idx_p](team_shots, eff_sh)
+                            p_shots[idx_p] = sh_val
+                            if sh_val > 0:
+                                total_p_shots += sh_val
+                                p_shot_sot_exp += sh_val * sot_rates_buf[idx_p]
+                else:
+                    for idx_p in idx_range:
+                        p_shots[idx_p] = 0
 
-                    # Enforce sum(player_sot) <= team_sot via Hamilton largest-remainder + sim_idx rotation (zero alphabetical bias)
-                    if total_p_sot > team_sot and total_p_sot > 0:
-                        excess_s = total_p_sot - team_sot
-                        exact_cuts_s = [(st * excess_s) / total_p_sot for st in p_sots]
-                        floor_cuts_s = [min(st, int(ex)) for st, ex in zip(p_sots, exact_cuts_s)]
+                if total_p_shots > team_shots and total_p_shots > 0:
+                    excess = total_p_shots - team_shots
+                    exact_cuts = [(sh * excess) / total_p_shots for sh in p_shots]
+                    floor_cuts = [sh if sh < int(ex) else int(ex) for sh, ex in zip(p_shots, exact_cuts)]
+                    rem_excess = excess
+                    for idx_e, fc in enumerate(floor_cuts):
+                        p_shots[idx_e] -= fc
+                        rem_excess -= fc
+                    if rem_excess == 1:
+                        best_i = -1
+                        best_key = (1.0, m_cnt)
+                        for i in idx_range:
+                            if p_shots[i] > 0:
+                                k_t = (-(exact_cuts[i] - floor_cuts[i]), (i - sim_idx) % m_cnt)
+                                if k_t < best_key:
+                                    best_key = k_t
+                                    best_i = i
+                        if best_i >= 0:
+                            p_shots[best_i] -= 1
+                    elif rem_excess > 1:
+                        cands = [
+                            (-(exact_cuts[i] - floor_cuts[i]), (i - sim_idx) % m_cnt, i)
+                            for i in idx_range
+                            if p_shots[i] > 0
+                        ]
+                        cands.sort()
+                        for _, _, i in cands[:rem_excess]:
+                            p_shots[i] -= 1
+                    total_p_shots = team_shots
+                    p_shot_sot_exp = 0.0
+                    for idx_p in idx_range:
+                        sh_val = p_shots[idx_p]
+                        if sh_val > 0:
+                            p_shot_sot_exp += sh_val * sot_rates_buf[idx_p]
+
+                if team_sot > 0 and total_p_shots > 0:
+                    rem_team_sh = team_shots - total_p_shots
+                    expected_p_sot_cond = p_shot_sot_exp + (rem_team_sh if rem_team_sh > 0 else 0) * default_sot_p
+                    if expected_p_sot_cond > 1e-6:
+                        cs_raw = team_sot / expected_p_sot_cond
+                        cond_sot_scale = 2.25 if cs_raw > 2.25 else (cs_raw if cs_raw > 0.0 else 0.0)
+                    else:
+                        cond_sot_scale = 0.0
+                    if cond_sot_scale > 0.0:
+                        total_p_sot = 0
+                        for idx_p in idx_range:
+                            sh_val = p_shots[idx_p]
+                            if sh_val <= 0:
+                                p_sots[idx_p] = 0
+                            else:
+                                p_s = sot_rates_buf[idx_p] * cond_sot_scale
+                                if p_s > 0.98:
+                                    p_s = 0.98
+                                p_rand = p_rands[idx_p]
+                                if sh_val == 1:
+                                    sot_val = 1 if p_rand() < p_s else 0
+                                elif p_s <= 0.5 and sh_val * p_s < 10.0:
+                                    c_b = _log2(1.0 - p_s)
+                                    if not c_b:
+                                        sot_val = 0
+                                    else:
+                                        x_b = y_b = 0
+                                        while True:
+                                            y_b += int(_log2(p_rand()) / c_b) + 1
+                                            if y_b > sh_val:
+                                                sot_val = x_b
+                                                break
+                                            x_b += 1
+                                else:
+                                    sot_val = p_binoms[idx_p](sh_val, p_s)
+                                p_sots[idx_p] = sot_val
+                                total_p_sot += sot_val
+                                player_stats[p_names[idx_p]] = pair_cache[sh_val][sot_val if sot_val <= sh_val else sh_val] if sh_val < 32 else (sh_val, sot_val if sot_val <= sh_val else sh_val)
+
+                        if total_p_sot > team_sot and total_p_sot > 0:
+                            excess_s = total_p_sot - team_sot
+                            exact_cuts_s = [(st * excess_s) / total_p_sot for st in p_sots]
+                            floor_cuts_s = [st if st < int(ex) else int(ex) for st, ex in zip(p_sots, exact_cuts_s)]
+                            rem_excess_s = excess_s
+                            for idx_e, fc in enumerate(floor_cuts_s):
+                                p_sots[idx_e] -= fc
+                                rem_excess_s -= fc
+                            if rem_excess_s == 1:
+                                best_i = -1
+                                best_key = (1.0, m_cnt)
+                                for i in idx_range:
+                                    if p_sots[i] > 0:
+                                        k_t = (-(exact_cuts_s[i] - floor_cuts_s[i]), (i - sim_idx) % m_cnt)
+                                        if k_t < best_key:
+                                            best_key = k_t
+                                            best_i = i
+                                if best_i >= 0:
+                                    p_sots[best_i] -= 1
+                            elif rem_excess_s > 1:
+                                cands_s = [
+                                    (-(exact_cuts_s[i] - floor_cuts_s[i]), (i - sim_idx) % m_cnt, i)
+                                    for i in idx_range
+                                    if p_sots[i] > 0
+                                ]
+                                cands_s.sort()
+                                for _, _, i in cands_s[:rem_excess_s]:
+                                    p_sots[i] -= 1
+                            for idx_p in idx_range:
+                                sh_val = p_shots[idx_p]
+                                if sh_val > 0:
+                                    sot_val = p_sots[idx_p]
+                                    if sot_val > sh_val:
+                                        sot_val = sh_val
+                                    player_stats[p_names[idx_p]] = pair_cache[sh_val][sot_val] if sh_val < 32 else (sh_val, sot_val)
+                    else:
+                        for idx_p in idx_range:
+                            sh_val = p_shots[idx_p]
+                            if sh_val > 0:
+                                player_stats[p_names[idx_p]] = pair_cache[sh_val][0] if sh_val < 32 else (sh_val, 0)
+                elif total_p_shots > 0:
+                    for idx_p in idx_range:
+                        sh_val = p_shots[idx_p]
+                        if sh_val > 0:
+                            player_stats[p_names[idx_p]] = pair_cache[sh_val][0] if sh_val < 32 else (sh_val, 0)
+
+        if not invariant_errors:
+            if sot_h > shots_h or sot_a > shots_a:
+                invariant_errors.append(f"Sim {sim_idx}: SOT > Shots")
+            elif goals_h > sot_h or goals_a > sot_a:
+                invariant_errors.append(f"Sim {sim_idx}: Goals > SOT")
+
+        records[sim_idx] = {
+            "tempo": tempo,
+            "goals_h_1": goals_h_1,
+            "goals_a_1": goals_a_1,
+            "goals_h": goals_h,
+            "goals_a": goals_a,
+            "goals_total": goals_h + goals_a,
+            "goal_diff": goals_h - goals_a,
+            "shots_h": shots_h,
+            "shots_a": shots_a,
+            "shots_total": shots_h + shots_a,
+            "sot_h": sot_h,
+            "sot_a": sot_a,
+            "sot_total": sot_h + sot_a,
+            "off_target_or_blocked_h": off_target_h,
+            "off_target_or_blocked_a": off_target_a,
+            "saves_h": saves_h,
+            "saves_a": saves_a,
+            "saves_total": saves_h + saves_a,
+            "corners_h": corners_h,
+            "corners_a": corners_a,
+            "corners_total": corners_h + corners_a,
+            "fouls_h": fouls_h,
+            "fouls_a": fouls_a,
+            "fouls_total": fouls_total,
+            "cards_h": cards_h,
+            "cards_a": cards_a,
+            "cards_total": cards_h + cards_a,
+            "gkicks_h": gkicks_h,
+            "gkicks_a": gkicks_a,
+            "gkicks_total": gkicks_h + gkicks_a,
+            "throwins_h": throwins_h,
+            "throwins_a": throwins_a,
+            "throwins_total": throwins_h + throwins_a,
+            "tackles_h": tackles_h,
+            "tackles_a": tackles_a,
+            "tackles_total": tackles_total,
+            "passes_h": passes_h,
+            "passes_a": passes_a,
+            "passes_total": passes_h + passes_a,
+            "script": script_name,
+            "players": player_stats,
+        }
+
+    if run_vec_players:
+        d1_arr = _np.asarray(d1_buf, dtype=_np.int64)
+        for (
+            is_home_side,
+            default_sot_p,
+            m_cnt,
+            idx_range,
+            p_names,
+            p_modes,
+            p_n1,
+            p_t1,
+            p_n2,
+            p_t2,
+            _p_cn1,
+            _p_ct1,
+            _p_cn2,
+            _p_ct2,
+            sot_rates_buf,
+            p_seeds,
+            _p_rands,
+            _p_binoms,
+            _eff_shares,
+            _c_effs,
+            _p_shots,
+            _p_sots,
+        ) in side_precomputed:
+            if m_cnt == 0:
+                continue
+            team_shots_arr = _np.asarray(h_sh_buf if is_home_side else a_sh_buf, dtype=_np.int64)
+            team_sot_arr = _np.asarray(h_sot_buf if is_home_side else a_sot_buf, dtype=_np.int64)
+            trailing_arr = (d1_arr < 0) if is_home_side else (d1_arr > 0)
+
+            eff_mat = _np.empty((m_cnt, n_sims_pos), dtype=_np.float64)
+            gens: List[Any] = [None] * m_cnt
+            for idx_p in idx_range:
+                g = _np.random.default_rng(p_seeds[idx_p])
+                gens[idx_p] = g
+                mode = p_modes[idx_p]
+                if mode == 0:
+                    disp = g.gamma(18.0, inv_18, size=n_sims_pos)
+                    b1_v = _np.where(trailing_arr, p_t1[idx_p], p_n1[idx_p])
+                    eff_mat[idx_p] = _np.minimum(0.70, b1_v * disp)
+                elif mode == 3:
+                    disp = g.gamma(5.5, inv_5_5, size=n_sims_pos)
+                    b1_v = _np.where(trailing_arr, p_t1[idx_p], p_n1[idx_p])
+                    eff_mat[idx_p] = _np.minimum(0.70, b1_v * disp)
+                elif mode == 1:
+                    u_rot = g.random(n_sims_pos)
+                    disp = g.gamma(11.0, inv_11_0, size=n_sims_pos)
+                    cameo = _np.where(trailing_arr, p_t1[idx_p], p_n1[idx_p])
+                    full = _np.minimum(0.70, _np.where(trailing_arr, p_t2[idx_p], p_n2[idx_p]) * disp)
+                    eff_mat[idx_p] = _np.where(u_rot < 0.10, cameo, full)
+                else:
+                    u_rot = g.random(n_sims_pos)
+                    b1_v = _np.where(trailing_arr, p_t1[idx_p], p_n1[idx_p])
+                    b2_v = _np.where(trailing_arr, p_t2[idx_p], p_n2[idx_p])
+                    eff_mat[idx_p] = _np.where(u_rot < 0.25, 0.0, _np.where(u_rot < 0.80, b1_v, b2_v))
+
+            sum_eff = eff_mat.sum(axis=0)
+            over_92 = sum_eff > 0.92
+            if over_92.any():
+                eff_mat[:, over_92] *= (0.92 / sum_eff[over_92])
+            eff_mat = _np.clip(eff_mat, 0.0, 1.0)
+
+            p_shots_mat = _np.empty((m_cnt, n_sims_pos), dtype=_np.int64)
+            for idx_p in idx_range:
+                p_shots_mat[idx_p] = gens[idx_p].binomial(team_shots_arr, eff_mat[idx_p])
+
+            tot_p = p_shots_mat.sum(axis=0)
+            over_sh_mask = (tot_p > team_shots_arr) & (tot_p > 0)
+            if over_sh_mask.any():
+                over_sims = _np.flatnonzero(over_sh_mask).tolist()
+                sh_sub = p_shots_mat[:, over_sh_mask].T.tolist()
+                tot_sub = tot_p[over_sh_mask].tolist()
+                cap_sub = team_shots_arr[over_sh_mask].tolist()
+                for k_pos, sim_idx in enumerate(over_sims):
+                    row_sh = sh_sub[k_pos]
+                    t_cap = cap_sub[k_pos]
+                    t_tot = tot_sub[k_pos]
+                    excess = t_tot - t_cap
+                    exact_cuts = [(sh * excess) / t_tot for sh in row_sh]
+                    floor_cuts = [sh if sh < int(ex) else int(ex) for sh, ex in zip(row_sh, exact_cuts)]
+                    rem_excess = excess
+                    for idx_e, fc in enumerate(floor_cuts):
+                        row_sh[idx_e] -= fc
+                        rem_excess -= fc
+                    if rem_excess == 1:
+                        best_i = -1
+                        best_key = (1.0, m_cnt)
+                        for i in idx_range:
+                            if row_sh[i] > 0:
+                                k_t = (-(exact_cuts[i] - floor_cuts[i]), (i - sim_idx) % m_cnt)
+                                if k_t < best_key:
+                                    best_key = k_t
+                                    best_i = i
+                        if best_i >= 0:
+                            row_sh[best_i] -= 1
+                    elif rem_excess > 1:
+                        cands = [
+                            (-(exact_cuts[i] - floor_cuts[i]), (i - sim_idx) % m_cnt, i)
+                            for i in idx_range
+                            if row_sh[i] > 0
+                        ]
+                        cands.sort()
+                        for _, _, i in cands[:rem_excess]:
+                            row_sh[i] -= 1
+                p_shots_mat[:, over_sh_mask] = _np.asarray(sh_sub, dtype=_np.int64).T
+                tot_p[over_sh_mask] = team_shots_arr[over_sh_mask]
+
+            sot_rates_arr = _np.asarray(sot_rates_buf, dtype=_np.float64)
+            p_shot_sot_exp = (sot_rates_arr[:, None] * p_shots_mat).sum(axis=0)
+            rem_sh = _np.maximum(0, team_shots_arr - tot_p)
+            expected_p_sot_cond = p_shot_sot_exp + rem_sh * default_sot_p
+            active_sot = (team_sot_arr > 0) & (tot_p > 0) & (expected_p_sot_cond > 1e-6)
+            if active_sot.any():
+                cond_scale = _np.zeros(n_sims_pos, dtype=_np.float64)
+                cond_scale[active_sot] = _np.minimum(
+                    2.25,
+                    _np.maximum(0.0, team_sot_arr[active_sot] / expected_p_sot_cond[active_sot]),
+                )
+                p_sots_mat = _np.empty((m_cnt, n_sims_pos), dtype=_np.int64)
+                for idx_p in idx_range:
+                    p_s_arr = _np.clip(sot_rates_buf[idx_p] * cond_scale, 0.0, 0.98)
+                    p_sots_mat[idx_p] = gens[idx_p].binomial(p_shots_mat[idx_p], p_s_arr)
+                tot_sot = p_sots_mat.sum(axis=0)
+                over_sot_mask = (tot_sot > team_sot_arr) & (tot_sot > 0)
+                if over_sot_mask.any():
+                    over_sot_sims = _np.flatnonzero(over_sot_mask).tolist()
+                    st_sub = p_sots_mat[:, over_sot_mask].T.tolist()
+                    tot_st_sub = tot_sot[over_sot_mask].tolist()
+                    cap_st_sub = team_sot_arr[over_sot_mask].tolist()
+                    for k_pos, sim_idx in enumerate(over_sot_sims):
+                        row_st = st_sub[k_pos]
+                        s_cap = cap_st_sub[k_pos]
+                        s_tot = tot_st_sub[k_pos]
+                        excess_s = s_tot - s_cap
+                        exact_cuts_s = [(st * excess_s) / s_tot for st in row_st]
+                        floor_cuts_s = [st if st < int(ex) else int(ex) for st, ex in zip(row_st, exact_cuts_s)]
                         rem_excess_s = excess_s
                         for idx_e, fc in enumerate(floor_cuts_s):
-                            p_sots[idx_e] -= fc
+                            row_st[idx_e] -= fc
                             rem_excess_s -= fc
                         if rem_excess_s == 1:
                             best_i = -1
                             best_key = (1.0, m_cnt)
-                            for i in range(m_cnt):
-                                if p_sots[i] > 0:
+                            for i in idx_range:
+                                if row_st[i] > 0:
                                     k_t = (-(exact_cuts_s[i] - floor_cuts_s[i]), (i - sim_idx) % m_cnt)
                                     if k_t < best_key:
                                         best_key = k_t
                                         best_i = i
                             if best_i >= 0:
-                                p_sots[best_i] -= 1
+                                row_st[best_i] -= 1
                         elif rem_excess_s > 1:
                             cands_s = [
                                 (-(exact_cuts_s[i] - floor_cuts_s[i]), (i - sim_idx) % m_cnt, i)
-                                for i in range(m_cnt)
-                                if p_sots[i] > 0
+                                for i in idx_range
+                                if row_st[i] > 0
                             ]
                             cands_s.sort()
                             for _, _, i in cands_s[:rem_excess_s]:
-                                p_sots[i] -= 1
-                else:
-                    for idx_p in range(m_cnt):
-                        p_sots[idx_p] = 0
+                                row_st[i] -= 1
+                    p_sots_mat[:, over_sot_mask] = _np.asarray(st_sub, dtype=_np.int64).T
+                p_sots_mat = _np.minimum(p_sots_mat, p_shots_mat)
             else:
-                for idx_p in range(m_cnt):
-                    p_sots[idx_p] = 0
+                p_sots_mat = _np.zeros((m_cnt, n_sims_pos), dtype=_np.int64)
 
-            for idx_p in range(m_cnt):
-                sh_val = p_shots[idx_p]
-                sot_val = p_sots[idx_p]
-                player_stats[active_profs[idx_p][0]] = (sh_val, sot_val if sot_val <= sh_val else sh_val)
+            for idx_p in idx_range:
+                p_nm = p_names[idx_p]
+                sh_row = p_shots_mat[idx_p]
+                st_row = p_sots_mat[idx_p]
+                nz_idx = _np.flatnonzero(sh_row > 0)
+                if len(nz_idx) > 0:
+                    for s_i, sv, tv in zip(nz_idx.tolist(), sh_row[nz_idx].tolist(), st_row[nz_idx].tolist()):
+                        rec_players[s_i][p_nm] = pair_cache[sv][tv] if sv < 32 else (sv, tv)
 
-        records_append(
-            {
-                "tempo": tempo,
-                "goals_h_1": goals_h_1,
-                "goals_a_1": goals_a_1,
-                "goals_h": goals_h,
-                "goals_a": goals_a,
-                "goals_total": goals_h + goals_a,
-                "goal_diff": goals_h - goals_a,
-                "shots_h": shots_h,
-                "shots_a": shots_a,
-                "shots_total": shots_h + shots_a,
-                "sot_h": sot_h,
-                "sot_a": sot_a,
-                "sot_total": sot_h + sot_a,
-                "off_target_or_blocked_h": off_target_h,
-                "off_target_or_blocked_a": off_target_a,
-                "saves_h": saves_h,
-                "saves_a": saves_a,
-                "saves_total": saves_h + saves_a,
-                "corners_h": corners_h,
-                "corners_a": corners_a,
-                "corners_total": corners_h + corners_a,
-                "fouls_h": fouls_h,
-                "fouls_a": fouls_a,
-                "fouls_total": fouls_total,
-                "cards_h": cards_h,
-                "cards_a": cards_a,
-                "cards_total": cards_h + cards_a,
-                "gkicks_h": gkicks_h,
-                "gkicks_a": gkicks_a,
-                "gkicks_total": gkicks_h + gkicks_a,
-                "throwins_h": throwins_h,
-                "throwins_a": throwins_a,
-                "throwins_total": throwins_h + throwins_a,
-                "tackles_h": tackles_h,
-                "tackles_a": tackles_a,
-                "tackles_total": tackles_total,
-                "passes_h": passes_h,
-                "passes_a": passes_a,
-                "passes_total": passes_h + passes_a,
-                "script": script_name,
-                "players": player_stats,
-            }
-        )
-
-    invariants_ok, invariant_errors = verify_simulation_invariants(records)
+    if n_sims_pos <= 0:
+        invariants_ok = False
+        invariant_errors = ["Empty simulation records"]
+    else:
+        invariants_ok = len(invariant_errors) == 0
+    inv_n_sims = 1.0 / max(1, n_sims)
     return {
         "n_sims": n_sims,
         "seed": seed,
@@ -2128,7 +3269,13 @@ def simulate_fixture_ft90(
         "dixon_coles_rho": dixon_coles_rho,
         "invariants_ok": invariants_ok,
         "invariant_errors": invariant_errors,
-        "script_distribution": {k: round(v / max(1, n_sims), 4) for k, v in script_counts.items()},
+        "script_distribution": {
+            "0_0_DEADLOCK_SIEGE": round(sc_deadlock * inv_n_sims, 4),
+            "BALANCED_1_1_FRICTION": round(sc_balanced * inv_n_sims, 4),
+            "HIGH_EVENT_DRAW_TRANSITION": round(sc_highevent * inv_n_sims, 4),
+            "EARLY_BREAKTHROUGH_OPEN": round(sc_early * inv_n_sims, 4),
+            "BLOWOUT_MERCY_THROTTLE": round(sc_blowout * inv_n_sims, 4),
+        },
         "records": records,
     }
 
@@ -2194,7 +3341,27 @@ _METRIC_MAP = {
 }
 
 
-def _resolve_offer_side(offer: Dict[str, Any], home: TeamParams, away: TeamParams) -> str:
+def _apply_player_alias(raw_name: str, player_aliases: Optional[Dict[str, str]] = None) -> str:
+    """Resolves a raw player string against optional bundle player_aliases (exact or NFKD-slug)."""
+    clean = str(raw_name or "").strip()
+    if not clean or not isinstance(player_aliases, dict) or not player_aliases:
+        return clean
+    if clean in player_aliases and str(player_aliases[clean]).strip():
+        return str(player_aliases[clean]).strip()
+    slug = _normalize_player_slug(clean)
+    if slug:
+        for k, v in player_aliases.items():
+            if k and v and _normalize_player_slug(str(k)) == slug:
+                return str(v).strip()
+    return clean
+
+
+def _resolve_offer_side(
+    offer: Dict[str, Any],
+    home: TeamParams,
+    away: TeamParams,
+    player_aliases: Optional[Dict[str, str]] = None,
+) -> str:
     """
     Resolves whether an offer targets 'home', 'away', or 'total' across explicit tags
     ('home'/'away'/'local'/'visitante'/'1'/'2'), player profiles (e.g., Cat 25 GK saves
@@ -2205,7 +3372,7 @@ def _resolve_offer_side(offer: Dict[str, Any], home: TeamParams, away: TeamParam
         return "home"
     if target in ("away", "visitante", "2"):
         return "away"
-    raw_player = str(offer.get("player_name") or "").strip()
+    raw_player = str(offer.get("player_name") or offer.get("goalkeeper_name") or "").strip()
     if target in ("total", "both", "ambos") and not raw_player:
         return "total"
 
@@ -2214,6 +3381,7 @@ def _resolve_offer_side(offer: Dict[str, Any], home: TeamParams, away: TeamParam
         if target not in ("", "player", "total", "match", "both", "ambos")
         else ""
     )
+    cand_player = _apply_player_alias(cand_player, player_aliases)
     if cand_player:
         home_names = [
             str(p.get("player") or p.get("player_name") or p.get("name") or "")
@@ -2417,6 +3585,13 @@ def _compute_adverse_mask_np(
             mask = (t < 0.90) | (d1 >= (2 if ah_gt0 else 1))
     elif group == 5:
         mask = (t > 1.10) | (gs >= 2)
+    elif group == 7:
+        if sub == 0:
+            cond_d = (d1 >= 2) if is_h else ((-d1 >= 2) if is_a else (_np.abs(d1) >= 2))
+            mask = (t < 0.92) | cond_d
+        else:
+            cond_d = (-d1 < 0) if is_h else ((d1 < 0) if is_a else (_np.abs(d1) == 1))
+            mask = (t > 1.08) | cond_d
     else:
         mask = (t < 0.92) | (gs == 0)
 
@@ -2488,7 +3663,7 @@ def _compute_adverse_mask_from_cols(
         else:
             mask = [(t > 1.08) or (-1 <= d1 <= 1 and gs >= 1) for t, d1, gs in zip(tempo_col, d1_col, g1_sum_col)]
     elif group == 3:
-        if sub == 0:  # saves/gkicks over
+        if sub == 0:  # gkicks over
             if is_h:
                 mask = [(t < 0.92) or (-d1 >= 1) for t, d1 in zip(tempo_col, d1_col)]
             elif is_a:
@@ -2515,6 +3690,21 @@ def _compute_adverse_mask_from_cols(
             mask = [(t < 0.90) or (d1 >= thresh) for t, d1 in zip(tempo_col, d1_col)]
     elif group == 5:
         mask = [(t > 1.10) or (gs >= 2) for t, gs in zip(tempo_col, g1_sum_col)]
+    elif group == 7:
+        if sub == 0:  # Cat 25 saves over (adverse when own team leads comfortably >=2 or slow tempo)
+            if is_h:
+                mask = [(t < 0.92) or (d1 >= 2) for t, d1 in zip(tempo_col, d1_col)]
+            elif is_a:
+                mask = [(t < 0.92) or (-d1 >= 2) for t, d1 in zip(tempo_col, d1_col)]
+            else:
+                mask = [(t < 0.92) or (d1 >= 2 or d1 <= -2) for t, d1 in zip(tempo_col, d1_col)]
+        else:  # Cat 25 saves under
+            if is_h:
+                mask = [(t > 1.08) or (-d1 < 0) for t, d1 in zip(tempo_col, d1_col)]
+            elif is_a:
+                mask = [(t > 1.08) or (d1 < 0) for t, d1 in zip(tempo_col, d1_col)]
+            else:
+                mask = [(t > 1.08) or (d1 == 1 or d1 == -1) for t, d1 in zip(tempo_col, d1_col)]
     else:
         mask = [(t < 0.92) or (gs == 0) for t, gs in zip(tempo_col, g1_sum_col)]
 
@@ -2542,7 +3732,7 @@ def _finalize_py_eval_stats(
     hit_mask = _pack_64bit_chunks(chunks)
     half_win_mask = _pack_64bit_chunks(hw_chunks) if has_half_win else 0
 
-    non_push_denom = (n - pushes) if cat_id in ("03", "06") and n > pushes else n
+    non_push_denom = (n - pushes) if (pushes > 0 and n > pushes) else n
     prob = wins / non_push_denom
     push_prob = pushes / n
     stat_n = len(stat_values)
@@ -2570,6 +3760,7 @@ def evaluate_offer_on_simulations(
     sim_bundle: Dict[str, Any],
     home: TeamParams,
     away: TeamParams,
+    player_aliases: Optional[Dict[str, str]] = None,
 ) -> Dict[str, Any]:
     """
     Maps a specific market offer (from any of the 40 categories) to:
@@ -2593,8 +3784,18 @@ def evaluate_offer_on_simulations(
             "direction": direction,
             "line": line,
             "target": offer.get("target", ""),
+            "resolved_player": "",
             "raw_team_expected_shots": None,
             "effective_team_shots": None,
+            "gk_side": None,
+            "own_ppda": None,
+            "own_possession_share": None,
+            "own_field_tilt": None,
+            "rival_effective_shots": None,
+            "rival_field_tilt": None,
+            "rival_expected_sot": None,
+            "rival_block_rate": None,
+            "gk_idle_dominant_trap": False,
             "starter_confirmed": True,
             "player_role": "",
             "player_status": "",
@@ -2619,10 +3820,11 @@ def evaluate_offer_on_simulations(
             "half_win_mask": 0,
         }
 
-    resolved_side = _resolve_offer_side(offer, home, away)
-    raw_p_name = offer.get("player_name") or offer.get("target") or ""
-    if str(raw_p_name).strip().lower() in ("home", "away", "local", "visitante", "match"):
-        raw_p_name = offer.get("player_name") or ""
+    resolved_side = _resolve_offer_side(offer, home, away, player_aliases=player_aliases)
+    raw_p_name = offer.get("player_name") or offer.get("goalkeeper_name") or offer.get("target") or ""
+    if str(raw_p_name).strip().lower() in ("home", "away", "local", "visitante", "match", "total", "player", "ambos", "both"):
+        raw_p_name = offer.get("player_name") or offer.get("goalkeeper_name") or ""
+    raw_p_name = _apply_player_alias(str(raw_p_name), player_aliases)
 
     r0 = records[0]
     has_full_cols = (
@@ -2661,22 +3863,38 @@ def evaluate_offer_on_simulations(
     player_idx = 0 if cat_id == "17" else 1
     is_home_target = cat_id in ("11", "14", "18", "21", "27", "29", "32", "35", "38") or resolved_side == "home"
     is_away_target = cat_id in ("12", "15", "19", "22", "28", "30", "33", "36", "39") or resolved_side == "away"
+    dnb_is_home = (
+        direction in ("1", "home", "local", "dnb_1", "home_dnb", "local_dnb")
+        or (direction in ("dnb", "draw_no_bet", "empate_apuesta_no_valida") and resolved_side == "home")
+    )
+    dnb_is_away = (
+        direction in ("2", "away", "visitante", "dnb_2", "away_dnb", "visitante_dnb")
+        or (direction in ("dnb", "draw_no_bet", "empate_apuesta_no_valida") and resolved_side == "away")
+    )
+    if cat_id == "03" and not dnb_is_home and not dnb_is_away:
+        side_ambiguous = True
 
     # Pre-resolve Sistema H5 stress rule outside the simulation loop
     if cat_id in ("38", "39", "40"):
         stress_sig = (0, 0 if direction == "over" else 1, is_home_target, is_away_target, False)
-    elif cat_id in ("07", "08", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24"):
+    elif cat_id in ("07", "08", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "32", "33", "34"):
         stress_sig = (1, 0 if direction == "over" else 1, is_home_target, is_away_target, False)
     elif cat_id in ("09", "10", "26", "27", "28", "35", "36", "37"):
         stress_sig = (2, 0 if direction == "over" else 1, False, False, False)
-    elif cat_id in ("25", "29", "30", "31"):
+    elif cat_id == "25":
+        stress_sig = (7, 0 if direction == "over" else 1, is_home_target, is_away_target, False)
+    elif cat_id in ("29", "30", "31"):
         stress_sig = (3, 0 if direction == "over" else 1, is_home_target, is_away_target, False)
     elif cat_id in ("01", "02", "03", "06"):
         if direction in ("x", "draw", "empate"):
             stress_sig = (4, 0, False, False, False)
         elif direction in ("12", "home_or_away", "1_2"):
             stress_sig = (4, 1, False, False, False)
-        elif (cat_id in ("01", "02", "03") and direction in ("1", "home", "local", "1x", "home_or_draw", "1_x")) or (cat_id == "06" and resolved_side == "home"):
+        elif (
+            (cat_id in ("01", "02") and direction in ("1", "home", "local", "1x", "home_or_draw", "1_x"))
+            or (cat_id == "03" and dnb_is_home)
+            or (cat_id == "06" and resolved_side == "home")
+        ):
             stress_sig = (4, 2, False, False, cat_id == "06" and lv > 0.0)
         else:
             stress_sig = (4, 3, False, False, cat_id == "06" and lv > 0.0)
@@ -2689,6 +3907,7 @@ def evaluate_offer_on_simulations(
     pushes = 0.0
     stress_trials = 0
     stress_hits = 0.0
+    stress_pushes = 0.0
     hit_vector: List[int] = []
     hit_append = hit_vector.append
     chunks: List[int] = []
@@ -2731,6 +3950,7 @@ def evaluate_offer_on_simulations(
                 hit_bool = _np.zeros(n, dtype=_np.bool_)
             wins = float(hit_bool.sum())
             stress_hits = float((hit_bool & np_adv).sum()) if stress_trials else 0.0
+            stress_pushes = float((push_bool & np_adv).sum()) if (stress_trials and pushes > 0.0) else 0.0
         else:
             gh_arr = np_cols.get("goals_h")
             if gh_arr is None:
@@ -2773,14 +3993,15 @@ def evaluate_offer_on_simulations(
                 stat_arr = gd_arr
                 push_bool = gh_arr == ga_arr
                 pushes = float(push_bool.sum())
-                if direction in ("1", "home", "local"):
+                if dnb_is_home:
                     hit_bool = gh_arr > ga_arr
-                elif direction in ("2", "away", "visitante"):
+                elif dnb_is_away:
                     hit_bool = ga_arr > gh_arr
                 else:
                     hit_bool = _np.zeros(n, dtype=_np.bool_)
                 wins = float(hit_bool.sum())
                 stress_hits = float((hit_bool & np_adv).sum()) if stress_trials else 0.0
+                stress_pushes = float((push_bool & np_adv).sum()) if (stress_trials and pushes > 0.0) else 0.0
             elif cat_id == "04":
                 btts_arr = np_cols.get("_btts")
                 if btts_arr is None:
@@ -2816,6 +4037,11 @@ def evaluate_offer_on_simulations(
                     if stress_trials
                     else 0.0
                 )
+                stress_pushes = (
+                    float((push_exact & np_adv).sum()) + 0.5 * float(((hw_bool | hl_bool) & np_adv).sum())
+                    if (stress_trials and pushes > 0.0)
+                    else 0.0
+                )
             else:
                 stat_arr = _np.zeros(n, dtype=_np.float64)
                 hit_bool = _np.zeros(n, dtype=_np.bool_)
@@ -2829,7 +4055,7 @@ def evaluate_offer_on_simulations(
             else 0
         )
 
-        non_push_denom = (n - pushes) if cat_id in ("03", "06") and n > pushes else n
+        non_push_denom = (n - pushes) if (pushes > 0 and n > pushes) else n
         prob = wins / non_push_denom
         push_prob = pushes / n
         expected_stat = float(stat_arr.mean())
@@ -2869,6 +4095,7 @@ def evaluate_offer_on_simulations(
                         hit_append(0)
                         if is_adv:
                             stress_trials += 1
+                            stress_pushes += 1.0
                     elif val > lv:
                         wins += 1.0
                         hit_append(1)
@@ -2892,6 +4119,7 @@ def evaluate_offer_on_simulations(
                         hit_append(0)
                         if is_adv:
                             stress_trials += 1
+                            stress_pushes += 1.0
                     elif val < lv:
                         wins += 1.0
                         hit_append(1)
@@ -2912,6 +4140,8 @@ def evaluate_offer_on_simulations(
                 for val, is_adv in zip(val_col, adv_col):
                     if lv_lo < val < lv_hi:
                         pushes += 1.0
+                        if is_adv:
+                            stress_pushes += 1.0
                     hit_append(0)
                     if is_adv:
                         stress_trials += 1
@@ -2978,13 +4208,14 @@ def evaluate_offer_on_simulations(
                         bit = 1
             elif cat_id == "03":
                 stat_values = gd_col
-                mode_03 = 1 if direction in ("1", "home", "local") else (2 if direction in ("2", "away", "visitante") else -1)
+                mode_03 = 1 if dnb_is_home else (2 if dnb_is_away else -1)
                 for gh, ga, is_adv in zip(gh_col, ga_col, adv_col):
                     if gh == ga:
                         pushes += 1.0
                         hit_append(0)
                         if is_adv:
                             stress_trials += 1
+                            stress_pushes += 1.0
                     elif (mode_03 == 1 and gh > ga) or (mode_03 == 2 and ga > gh):
                         wins += 1.0
                         hit_append(1)
@@ -3041,6 +4272,7 @@ def evaluate_offer_on_simulations(
                         hit_append(0)
                         if is_adv:
                             stress_trials += 1
+                            stress_pushes += 1.0
                     elif 0.25 - 1e-9 < adj < 0.25 + 1e-9:
                         wins += 0.5
                         pushes += 0.5
@@ -3050,11 +4282,13 @@ def evaluate_offer_on_simulations(
                         if is_adv:
                             stress_trials += 1
                             stress_hits += 0.5
+                            stress_pushes += 0.5
                     elif -0.25 - 1e-9 < adj < -0.25 + 1e-9:
                         pushes += 0.5
                         hit_append(0)
                         if is_adv:
                             stress_trials += 1
+                            stress_pushes += 0.5
                     elif adj > 0.25:
                         wins += 1.0
                         hit_append(1)
@@ -3095,11 +4329,13 @@ def evaluate_offer_on_simulations(
             hit = 0
             half_win = 0
             win_inc = 0.0
+            push_inc = 0.0
             if direct_key is not None:
                 val = float(r[direct_key])
                 stat_append(val)
                 if lv_lo < val < lv_hi:
                     pushes += 1.0
+                    push_inc = 1.0
                 elif direction == "over" and val > lv:
                     win_inc = 1.0
                     hit = 1
@@ -3112,6 +4348,7 @@ def evaluate_offer_on_simulations(
                 stat_append(val)
                 if lv_lo < val < lv_hi:
                     pushes += 1.0
+                    push_inc = 1.0
                 elif direction == "over" and val > lv:
                     win_inc = 1.0
                     hit = 1
@@ -3147,10 +4384,11 @@ def evaluate_offer_on_simulations(
                 gh, ga = r["goals_h"], r["goals_a"]
                 if gh == ga:
                     pushes += 1.0
-                elif direction in ("1", "home", "local") and gh > ga:
+                    push_inc = 1.0
+                elif dnb_is_home and gh > ga:
                     win_inc = 1.0
                     hit = 1
-                elif direction in ("2", "away", "visitante") and ga > gh:
+                elif dnb_is_away and ga > gh:
                     win_inc = 1.0
                     hit = 1
             elif cat_id == "04":
@@ -3168,12 +4406,15 @@ def evaluate_offer_on_simulations(
                 adj = diff + lv
                 if -1e-9 < adj < 1e-9:
                     pushes += 1.0
+                    push_inc = 1.0
                 elif 0.25 - 1e-9 < adj < 0.25 + 1e-9:
                     win_inc = 0.5
                     pushes += 0.5
+                    push_inc = 0.5
                     half_win = 1
                 elif -0.25 - 1e-9 < adj < -0.25 + 1e-9:
                     pushes += 0.5
+                    push_inc = 0.5
                 elif adj > 0.25:
                     win_inc = 1.0
                     hit = 1
@@ -3229,11 +4470,17 @@ def evaluate_offer_on_simulations(
                     is_adverse = (t_val < 0.90) or (d1 >= ah_thresh)
             elif group == 5:
                 is_adverse = (t_val > 1.10) or ((g1_h + g1_a) >= 2)
+            elif group == 7:
+                if sub == 0:
+                    is_adverse = (t_val < 0.92) or (d1 >= 2 if is_h else (-d1 >= 2 if is_a else abs(d1) >= 2))
+                else:
+                    is_adverse = (t_val > 1.08) or (-d1 < 0 if is_h else (d1 < 0 if is_a else abs(d1) == 1))
             else:
                 is_adverse = (t_val < 0.92) or ((g1_h + g1_a) == 0)
             if is_adverse:
                 stress_trials += 1
                 stress_hits += win_inc
+                stress_pushes += push_inc
 
         hit_mask, half_win_mask, prob, push_prob, expected_stat, std_stat, skew = _finalize_py_eval_stats(
             wins, pushes, n, cat_id, chunks, hw_chunks, chunk, hw_chunk, bit, has_half_win, stat_values
@@ -3246,8 +4493,7 @@ def evaluate_offer_on_simulations(
             z_raw = (expected_stat - lv) / max(0.25, std_stat)
             z_buffer = z_raw + (0.05 * skew if is_count_cat else 0.0)
         elif direction == "under":
-            z_raw = (lv - expected_stat) / max(0.25, std_stat)
-            z_buffer = z_raw - (0.12 * skew if is_count_cat else 0.0)
+            z_buffer = (lv - expected_stat) / max(0.25, std_stat)
         else:
             z_buffer = (prob - 0.50) / math.sqrt(max(0.01, prob * (1.0 - prob)))
     else:
@@ -3256,9 +4502,21 @@ def evaluate_offer_on_simulations(
     tail_safety = 1.0 / (1.0 + math.exp(tail_exp))
 
     # Endogenous stress survival (Sistema H5 — never exceeds baseline prob on low-prob picks)
-    p_stress = (stress_hits / stress_trials) if stress_trials >= 20 else prob
+    eff_stress_denom = (stress_trials - stress_pushes) if (stress_pushes > 0.0 and stress_trials > stress_pushes) else float(stress_trials)
+    p_stress = (stress_hits / eff_stress_denom) if (stress_trials >= 20 and eff_stress_denom > 1e-9) else prob
     if cat_id in ("07", "08") and direction == "over":
         p_stress = min(p_stress, prob * 0.95)
+    elif (
+        cat_id
+        in (
+            "11", "12", "13", "14", "15", "16", "17",
+            "18", "19", "20", "21", "22", "23", "24", "25",
+            "26", "27", "28", "29", "30", "31",
+            "32", "33", "34", "35", "36", "37",
+        )
+        and direction == "over"
+    ):
+        p_stress = min(p_stress, prob * 0.965)
     retention = min(1.0, p_stress / max(0.05, prob))
     computed_stress_survival = min(0.96, max(0.10, min(prob, p_stress) * (0.72 + 0.28 * retention)))
 
@@ -3274,6 +4532,7 @@ def evaluate_offer_on_simulations(
     poacher_isolation_risk = False
     player_role = ""
     player_status = ""
+    resolved_player = ""
     is_pk_or_fk = False
     if spec and spec.is_player_market and cat_id in ("17", "24"):
         has_any_profiles = bool(home.player_profiles or away.player_profiles)
@@ -3284,11 +4543,15 @@ def evaluate_offer_on_simulations(
             for prof in (prof_team.player_profiles or []):
                 prof_name = str(prof.get("player") or prof.get("player_name") or prof.get("name") or "")
                 if prof_name == target_key or _normalize_player_slug(prof_name) == target_norm:
+                    resolved_player = prof_name
                     starter_confirmed = bool(prof.get("starter_confirmed", True))
                     player_role = str(prof.get("role") or "").strip().upper()
                     player_status = str(prof.get("status") or "").strip().upper()
                     is_pk_or_fk = _is_pk_or_fk_taker(prof)
                     poacher_isolation_risk = _has_poacher_isolation_risk(prof, prof_team)
+                    if player_status in _UNAVAILABLE_STATUSES:
+                        starter_confirmed = False
+                        offer_status = "NO_DISPONIBLE"
                     matched_prof = True
                     break
             if matched_prof:
@@ -3298,6 +4561,8 @@ def evaluate_offer_on_simulations(
             offer_status = "NO_DISPONIBLE"
         elif not resolved_player_key:
             offer_status = "NO_DISPONIBLE"
+        elif not resolved_player:
+            resolved_player = str(resolved_player_key)
         xi_mult = (1.85 if poacher_isolation_risk else 1.15) if starter_confirmed else 2.40
         if poacher_isolation_risk:
             computed_stress_survival = round(max(0.10, computed_stress_survival * 0.88), 4)
@@ -3322,12 +4587,18 @@ def evaluate_offer_on_simulations(
             elif len(gk_profiles) == 1:
                 matched_gk = gk_profiles[0]
             if matched_gk is not None:
+                resolved_player = str(matched_gk.get("player") or matched_gk.get("player_name") or matched_gk.get("name") or "")
                 starter_confirmed = bool(matched_gk.get("starter_confirmed", True))
                 player_role = str(matched_gk.get("role") or "GK").strip().upper()
                 player_status = str(matched_gk.get("status") or "").strip().upper()
+                if player_status in _UNAVAILABLE_STATUSES:
+                    starter_confirmed = False
+                    offer_status = "NO_DISPONIBLE"
                 if not starter_confirmed:
                     xi_mult = 1.60
                 break
+        if not resolved_player and raw_p_name:
+            resolved_player = str(raw_p_name).strip()
     else:
         xi_mult = 0.65
 
@@ -3344,16 +4615,63 @@ def evaluate_offer_on_simulations(
         effective_team_shots = sim_bundle.get("effective_shots_away")
 
     gk_side: Optional[str] = None
+    own_ppda: Optional[float] = None
+    own_possession_share: Optional[float] = None
+    own_field_tilt: Optional[float] = None
     rival_effective_shots: Optional[float] = None
     rival_field_tilt: Optional[float] = None
     rival_expected_sot: Optional[float] = None
+    rival_block_rate: Optional[float] = None
+    gk_idle_dominant_trap: bool = False
     if cat_id == "25" and resolved_side in ("home", "away"):
         gk_side = resolved_side
+        own_team = home if resolved_side == "home" else away
         rival_team = away if resolved_side == "home" else home
+        rival_block_rate = round(float(getattr(rival_team, "opponent_block_rate", 0.0) or 0.0), 4)
+        own_ppda = round(float(own_team.ppda), 4) if getattr(own_team, "ppda", None) is not None else None
+        own_possession_share = (
+            round(float(own_team.possession_share), 4)
+            if getattr(own_team, "possession_share", None) is not None
+            else None
+        )
+        own_field_tilt = (
+            round(float(own_team.field_tilt), 4)
+            if getattr(own_team, "field_tilt", None) is not None
+            else None
+        )
         rival_effective_shots = sim_bundle.get("effective_shots_away" if resolved_side == "home" else "effective_shots_home")
         rival_field_tilt = round(float(getattr(rival_team, "field_tilt", 0.50) or 0.50), 4)
-        base_r_shots = float(rival_effective_shots if rival_effective_shots is not None else rival_team.expected_shots)
-        rival_expected_sot = round(base_r_shots * float(rival_team.sot_accuracy_rate), 3)
+        base_r_shots = float(
+            rival_effective_shots
+            if rival_effective_shots is not None
+            else compute_effective_team_shots(rival_team, opponent=own_team)
+        )
+        eff_r_sot_rate = min(
+            0.80,
+            max(0.05, float(rival_team.sot_accuracy_rate) * (1.0 - 0.32 * max(0.0, float(rival_team.opponent_block_rate) - 0.25))),
+        )
+        if rival_field_tilt <= 0.45 and (
+            (own_ppda is not None and own_ppda <= 10.5)
+            or (own_possession_share is not None and own_possession_share >= 0.60)
+        ):
+            eff_r_sot_rate = max(0.05, eff_r_sot_rate * 0.84)
+        rival_expected_sot = round(base_r_shots * eff_r_sot_rate, 3)
+        own_dominant = (
+            (own_ppda is not None and own_ppda <= 10.5)
+            or (own_possession_share is not None and own_possession_share >= 0.58)
+            or (own_field_tilt is not None and own_field_tilt >= 0.58)
+        )
+        rival_suppressed = (
+            base_r_shots <= 12.2
+            or rival_field_tilt <= 0.44
+            or rival_expected_sot <= 3.60
+        )
+        gk_idle_dominant_trap = bool(
+            direction == "over"
+            and lv >= 1.5
+            and own_dominant
+            and rival_suppressed
+        )
 
     offer_key = str(offer.get("selection_key") or "")
     return {
@@ -3363,12 +4681,18 @@ def evaluate_offer_on_simulations(
         "direction": direction,
         "line": line,
         "target": offer.get("target", ""),
+        "resolved_player": resolved_player,
         "raw_team_expected_shots": raw_team_expected_shots,
         "effective_team_shots": effective_team_shots,
         "gk_side": gk_side,
+        "own_ppda": own_ppda,
+        "own_possession_share": own_possession_share,
+        "own_field_tilt": own_field_tilt,
         "rival_effective_shots": rival_effective_shots,
         "rival_field_tilt": rival_field_tilt,
         "rival_expected_sot": rival_expected_sot,
+        "rival_block_rate": rival_block_rate,
+        "gk_idle_dominant_trap": gk_idle_dominant_trap,
         "starter_confirmed": starter_confirmed,
         "player_role": player_role,
         "player_status": player_status,

@@ -570,7 +570,15 @@ def evaluate_universal_eligibility(
     has_shot_block_duel = bool(meta_info.get("has_shot_block_duel", False))
     has_def_crisis = bool(meta_info.get("has_def_crisis", False))
     tactical_traps = set(meta_info.get("tactical_traps", [])) if isinstance(meta_info.get("tactical_traps"), list) else set()
+    raw_dom_side = str(meta_info.get("dominant_side") or "home").strip().lower()
+    dominant_side = raw_dom_side if raw_dom_side in ("home", "away") else "home"
+    subordinate_side = "away" if dominant_side == "home" else "home"
     has_active_graph = any(k != "__meta__" for k in graph_map.keys())
+    norm_ck_map = (
+        {str(k).strip().lower().replace(".", "_"): v for k, v in contradictions_by_node.items()}
+        if isinstance(contradictions_by_node, dict)
+        else {}
+    )
 
     # Stable sort so graph-connected offers are evaluated before orphan duplicates on the same canonical line
     ordered_offers = (
@@ -610,30 +618,30 @@ def evaluate_universal_eligibility(
         )
 
         if not spec:
-            rejected.append({"selection_key": sel_key, "reason": "INVALID_CATEGORY_ID"})
+            rejected.append({"selection_key": sel_key, "category_id": cat_id, "reason": "INVALID_CATEGORY_ID"})
             continue
         if not is_period_allowed(period):
-            rejected.append({"selection_key": sel_key, "reason": "FORBIDDEN_PERIOD_NOT_FT90"})
+            rejected.append({"selection_key": sel_key, "category_id": cat_id, "reason": "FORBIDDEN_PERIOD_NOT_FT90"})
             continue
         if offer.get("is_synthetic_test", False):
-            rejected.append({"selection_key": sel_key, "reason": "SYNTHETIC_TEST_LINE_FORBIDDEN"})
+            rejected.append({"selection_key": sel_key, "category_id": cat_id, "reason": "SYNTHETIC_TEST_LINE_FORBIDDEN"})
             continue
         if not offer.get("authentic_offer", True):
-            rejected.append({"selection_key": sel_key, "reason": "UNVERIFIED_OFFER_SOURCE"})
+            rejected.append({"selection_key": sel_key, "category_id": cat_id, "reason": "UNVERIFIED_OFFER_SOURCE"})
             continue
         if spec.is_player_market and not offer.get("dnp_rule_verified", True):
-            rejected.append({"selection_key": sel_key, "reason": "UNVERIFIED_DNP_SETTLEMENT_RULE"})
+            rejected.append({"selection_key": sel_key, "category_id": cat_id, "reason": "UNVERIFIED_DNP_SETTLEMENT_RULE"})
             continue
         if dedup_sig in seen_canonical_keys:
-            rejected.append({"selection_key": sel_key, "reason": "DUPLICATE_ALTERNATIVE_LINE"})
+            rejected.append({"selection_key": sel_key, "category_id": cat_id, "reason": "DUPLICATE_ALTERNATIVE_LINE"})
             continue
         if sel_key not in evaluated_sim_map:
-            rejected.append({"selection_key": sel_key, "reason": "NO_MODEL_DISTRIBUTION"})
+            rejected.append({"selection_key": sel_key, "category_id": cat_id, "reason": "NO_MODEL_DISTRIBUTION"})
             continue
 
         sim_res = evaluated_sim_map[sel_key]
         if sim_res.get("status") == "NO_DISPONIBLE":
-            rejected.append({"selection_key": sel_key, "reason": "PLAYER_UNAVAILABLE_NO_DISPONIBLE"})
+            rejected.append({"selection_key": sel_key, "category_id": cat_id, "reason": "PLAYER_UNAVAILABLE_NO_DISPONIBLE"})
             continue
         prob = float(sim_res["probability"])
         odds_dec = offer.get("odds_decimal")
@@ -650,16 +658,90 @@ def evaluate_universal_eligibility(
             and prob >= 0.95
         )
         if (cat_id in ("01", "02", "03") and prob > 0.89) or is_zero_var_under or "trivial" in sel_key.lower() or offer.get("is_trivial", False):
-            rejected.append({"selection_key": sel_key, "reason": "TRIVIAL_LOW_INFORMATION_LINE"})
+            rejected.append({"selection_key": sel_key, "category_id": cat_id, "reason": "TRIVIAL_LOW_INFORMATION_LINE"})
             continue
 
-        norm_ck_map = {str(k).strip().lower().replace(".", "_"): v for k, v in contradictions_by_node.items()}
-        conflict = (
-            contradictions_by_node.get(sel_key)
-            or norm_ck_map.get(str(sel_key).strip().lower().replace(".", "_"))
-            or contradictions_by_node.get(f"cat_{cat_id}")
-            or contradictions_by_node.get(f"mkt_{cat_id}")
+        offer_dir = str(offer.get("direction", "OVER")).upper()
+        offer_tgt = str(offer.get("target", "")).strip().lower()
+        raw_dir_l = offer_dir.lower()
+
+        if raw_dir_l in ("over", "mas", "más"):
+            dir_aliases = ["over"]
+        elif raw_dir_l in ("under", "menos"):
+            dir_aliases = ["under"]
+        elif raw_dir_l in ("yes", "si", "sí", "btts_yes", "ambos_si"):
+            dir_aliases = ["yes", "si"]
+        elif raw_dir_l in ("no", "btts_no", "ambos_no"):
+            dir_aliases = ["no"]
+        elif raw_dir_l in ("1", "home", "local", "1x", "home_or_draw", "1_x", "dnb_1", "home_dnb", "local_dnb") or (
+            raw_dir_l in ("dnb", "draw_no_bet", "empate_apuesta_no_valida") and offer_tgt in ("home", "local", "1")
+        ):
+            dir_aliases = list(dict.fromkeys([raw_dir_l, "home", "1"]))
+        elif raw_dir_l in ("2", "away", "visitante", "x2", "draw_or_away", "x_2", "dnb_2", "away_dnb", "visitante_dnb") or (
+            raw_dir_l in ("dnb", "draw_no_bet", "empate_apuesta_no_valida") and offer_tgt in ("away", "visitante", "2")
+        ):
+            dir_aliases = list(dict.fromkeys([raw_dir_l, "away", "2"]))
+        else:
+            dir_aliases = [raw_dir_l] if raw_dir_l else []
+
+        tgt_aliases: List[str] = []
+        if offer_tgt:
+            tgt_aliases.append(offer_tgt)
+            if offer_tgt == "total":
+                tgt_aliases.append("match")
+            elif offer_tgt == "match":
+                tgt_aliases.append("total")
+
+        line_tok = ""
+        if norm_line is not None:
+            line_tok = (f"{norm_line:g}" if norm_line != int(norm_line) else f"{norm_line:.1f}").replace(".", "_")
+
+        has_opposing_side_clash = (
+            offer_tgt in ("home", "local") and raw_dir_l in ("2", "away", "visitante", "x2", "draw_or_away", "x_2")
+        ) or (
+            offer_tgt in ("away", "visitante") and raw_dir_l in ("1", "home", "local", "1x", "home_or_draw", "1_x")
         )
+
+        conflict_cands: List[str] = [str(sel_key).strip().lower().replace(".", "_")]
+        if line_tok:
+            for t_al in tgt_aliases:
+                for d_al in dir_aliases:
+                    conflict_cands.append(f"mkt_{cat_id}_{t_al}_{d_al}_{line_tok}")
+                    conflict_cands.append(f"cat_{cat_id}_{t_al}_{d_al}_{line_tok}")
+            for d_al in dir_aliases:
+                conflict_cands.append(f"cat_{cat_id}_{d_al}_{line_tok}")
+                conflict_cands.append(f"mkt_{cat_id}_{d_al}_{line_tok}")
+        for t_al in tgt_aliases:
+            for d_al in dir_aliases:
+                conflict_cands.append(f"mkt_{cat_id}_{t_al}_{d_al}")
+                conflict_cands.append(f"cat_{cat_id}_{t_al}_{d_al}")
+        for d_al in dir_aliases:
+            conflict_cands.append(f"cat_{cat_id}_{d_al}")
+            conflict_cands.append(f"mkt_{cat_id}_{d_al}")
+        if offer_tgt and not has_opposing_side_clash:
+            conflict_cands.append(f"cat_{cat_id}_{offer_tgt}")
+            conflict_cands.append(f"mkt_{cat_id}_{offer_tgt}")
+        conflict_cands.append(f"cat_{cat_id}")
+        conflict_cands.append(f"mkt_{cat_id}")
+        if parent_cat and parent_cat != cat_id:
+            for t_al in tgt_aliases:
+                for d_al in dir_aliases:
+                    conflict_cands.append(f"cat_{parent_cat}_{t_al}_{d_al}")
+            for d_al in dir_aliases:
+                conflict_cands.append(f"cat_{parent_cat}_{d_al}")
+                conflict_cands.append(f"mkt_{parent_cat}_{d_al}")
+            if offer_tgt and not has_opposing_side_clash:
+                conflict_cands.append(f"cat_{parent_cat}_{offer_tgt}")
+            conflict_cands.append(f"cat_{parent_cat}")
+            conflict_cands.append(f"mkt_{parent_cat}")
+
+        conflict = contradictions_by_node.get(sel_key) if isinstance(contradictions_by_node, dict) else None
+        if conflict is None and norm_ck_map:
+            for ck_cand in conflict_cands:
+                hit_conf = norm_ck_map.get(ck_cand)
+                if hit_conf is not None:
+                    conflict = hit_conf
+                    break
         if isinstance(conflict, dict):
             frustration_penalty = float(conflict.get("frustration_score", 0.0))
         elif isinstance(conflict, (int, float)):
@@ -671,9 +753,14 @@ def evaluate_universal_eligibility(
         tail_safety = float(sim_res.get("tail_safety", 0.70))
         raw_tactical_support = float(offer.get("tactical_support_score", 0.70))
 
-        # Hierarchical causal support resolution (Solution 2 / Feature 5)
-        offer_dir = str(offer.get("direction", "OVER")).upper()
-        offer_tgt = str(offer.get("target", "")).lower()
+        # Hierarchical causal support resolution (Solution 2 / Feature 5):
+        # Prefer canonical resolved_player from simulation/profile alias resolution so aliased offers bind to N_PLAYER_* nodes.
+        resolved_player_name = str(
+            sim_res.get("resolved_player")
+            or offer.get("player_name")
+            or offer.get("goalkeeper_name")
+            or ""
+        ).strip()
 
         g_info = resolve_market_graph_support(
             sel_key=sel_key,
@@ -683,6 +770,7 @@ def evaluate_universal_eligibility(
             family=spec.family,
             graph_map=graph_map,
             line=offer.get("line"),
+            player_name=resolved_player_name,
         )
 
         if g_info and int(g_info.get("n_edges") or 0) > 0:
@@ -719,15 +807,33 @@ def evaluate_universal_eligibility(
             tactical_support = raw_tactical_support
             graph_orphan = False
 
-        # Apply inst_06_blocked_shots_split, tactical traps, Cat 25 GK asymmetry, and player/poacher risk modulations
-        direction = str(offer.get("direction", "OVER")).upper()
-        dir_l = direction.lower()
+        # Apply inst_06_blocked_shots_split, directional tactical traps, Cat 25 GK asymmetry, and player/poacher risk modulations
+        direction = offer_dir
+        dir_l = raw_dir_l
         starter_confirmed = bool(sim_res.get("starter_confirmed", offer.get("starter_confirmed", True)))
         poacher_isolation_risk = bool(sim_res.get("poacher_isolation_risk", offer.get("poacher_isolation_risk", False)))
+
+        if dominant_side == "home":
+            dom_win_dirs = {"1", "1x", "home", "local", "home_or_draw", "1_x"}
+            sub_win_dirs = {"2", "x2", "away", "visitante", "draw_or_away", "x_2"}
+            dom_team_shot_cats = {"11", "14"}
+            dom_team_sot_cats = {"18", "21"}
+            sub_toks = ("away", "visitante", "2", "x2")
+        else:
+            dom_win_dirs = {"2", "x2", "away", "visitante", "draw_or_away", "x_2"}
+            sub_win_dirs = {"1", "1x", "home", "local", "home_or_draw", "1_x"}
+            dom_team_shot_cats = {"12", "15"}
+            dom_team_sot_cats = {"19", "22"}
+            sub_toks = ("home", "local", "1", "1x")
+        offer_side = "home" if offer_tgt in ("home", "local") else ("away" if offer_tgt in ("away", "visitante") else "")
+        attenuate_sub_ah_stress = False
+
         if has_shot_block_duel and direction == "OVER":
             if cat_id in {"07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17"}:
                 tactical_support = min(0.98, tactical_support + 0.025)
-            elif cat_id in {"18", "19", "20", "21", "22", "23", "24"}:
+            elif cat_id in {"18", "19", "20", "21", "22", "23", "24"} or (
+                cat_id == "25" and float(sim_res.get("rival_block_rate") or 0.0) >= 0.27
+            ):
                 tactical_support = max(0.05, tactical_support - 0.045)
         if cat_id in {"17", "24"} and direction == "OVER":
             if not starter_confirmed:
@@ -741,38 +847,53 @@ def evaluate_universal_eligibility(
                 tactical_support = min(0.98, tactical_support + 0.015)
         if "HIGH_PRESS_BUILDUP_TRAP" in tactical_traps:
             if (
-                cat_id in {"01", "02", "03", "11", "13", "14", "16", "18", "20", "21", "23"}
-                and (direction == "OVER" or dir_l in ("1", "1x", "home", "local"))
-            ) or (cat_id == "05" and direction == "OVER"):
+                cat_id in {"01", "02", "03"}
+                and (dir_l in dom_win_dirs or (offer_side == dominant_side and dir_l not in sub_win_dirs))
+            ) or (
+                cat_id in (dom_team_shot_cats | dom_team_sot_cats | {"13", "16", "20", "23"}) and direction == "OVER"
+            ) or (
+                cat_id == "05" and direction == "OVER"
+            ):
                 tactical_support = min(0.98, tactical_support + 0.025)
             elif cat_id in {"07", "08"} and direction == "OVER":
                 tactical_support = max(0.05, tactical_support - (0.045 if has_def_crisis else 0.025))
+            elif (
+                has_def_crisis
+                and cat_id == "06"
+                and (offer_side == subordinate_side or dir_l in sub_win_dirs)
+                and has_active_graph
+            ):
+                norm_sk_cmp = str(sel_key).strip().lower().replace(".", "_")
+                dir_06_keys = {f"cat_06_{tok}" for tok in sub_toks} | {f"cat_06:{tok}" for tok in sub_toks} | {f"mkt_06_{tok}" for tok in sub_toks}
+                has_explicit_sub_06 = any(
+                    isinstance(gk, str)
+                    and gk != "__meta__"
+                    and (
+                        gk.strip().lower().replace(".", "_") == norm_sk_cmp
+                        or gk.strip().lower().replace(".", "_") in dir_06_keys
+                    )
+                    and isinstance(gv, dict)
+                    and int(gv.get("n_edges") or 0) > 0
+                    and float(gv.get("graph_support") or gv.get("causal_support") or 0.0) >= 0.52
+                    for gk, gv in graph_map.items()
+                )
+                if not has_explicit_sub_06:
+                    tactical_support = max(0.05, tactical_support - 0.065)
+                    attenuate_sub_ah_stress = True
         if "LOW_BLOCK_COUNTER_TRAP" in tactical_traps:
             if (
-                (cat_id in {"02", "03"} and dir_l in ("1", "1x", "home", "local"))
-                or (cat_id in {"07", "08", "11", "14"} and direction == "OVER")
+                (
+                    cat_id in {"02", "03"}
+                    and (dir_l in dom_win_dirs or (offer_side == dominant_side and dir_l not in sub_win_dirs))
+                )
+                or (cat_id == "07" and direction == "OVER")
+                or (cat_id == "08" and direction == "OVER" and offer_side != subordinate_side)
+                or (cat_id in dom_team_shot_cats and direction == "OVER")
                 or (cat_id == "05" and direction == "UNDER")
             ):
                 tactical_support = min(0.98, tactical_support + 0.025)
             elif (cat_id == "05" and direction == "OVER") or (cat_id == "04" and dir_l in ("yes", "si", "sí")):
                 tactical_support = max(0.05, tactical_support - 0.045)
-
-        gk_low_rival_pressure_penalty = 0.0
-        if cat_id == "25" and direction == "OVER":
-            r_eff_sh = sim_res.get("rival_effective_shots")
-            r_tilt = sim_res.get("rival_field_tilt")
-            r_sot = sim_res.get("rival_expected_sot")
-            is_low_rival_pressure = (
-                (r_eff_sh is not None and float(r_eff_sh) < 10.5)
-                or (r_tilt is not None and float(r_tilt) <= 0.44)
-                or (r_sot is not None and float(r_sot) < 3.45)
-            )
-            if is_low_rival_pressure:
-                tactical_support = max(0.05, tactical_support - (0.075 if "HIGH_PRESS_BUILDUP_TRAP" in tactical_traps else 0.060))
-                tail_safety = max(0.05, tail_safety - 0.040)
-                gk_low_rival_pressure_penalty = 0.030
-            elif r_sot is not None and float(r_sot) >= 4.4:
-                tactical_support = min(0.98, tactical_support + 0.025)
 
         comp_stress = float(sim_res.get("computed_stress_survival", prob))
         if "stress_test_survival" in offer and offer["stress_test_survival"] is not None:
@@ -780,9 +901,80 @@ def evaluate_universal_eligibility(
         else:
             stress_robustness = comp_stress
 
+        if attenuate_sub_ah_stress:
+            stress_robustness = max(0.05, stress_robustness - 0.045)
+
+        gk_low_rival_pressure_penalty = 0.0
+        gk_idle_dominant_trap = bool(sim_res.get("gk_idle_dominant_trap", False))
+        gk_low_block_wall_trap = False
+        if cat_id == "25" and direction == "OVER":
+            r_eff_sh = sim_res.get("rival_effective_shots")
+            r_tilt = sim_res.get("rival_field_tilt")
+            r_sot = sim_res.get("rival_expected_sot")
+            r_blk = float(sim_res.get("rival_block_rate") or 0.0)
+            own_ppda = sim_res.get("own_ppda")
+            own_pos = sim_res.get("own_possession_share")
+            own_tilt = sim_res.get("own_field_tilt")
+            low_sh_sig = r_eff_sh is not None and float(r_eff_sh) < 10.5
+            low_tilt_sig = r_tilt is not None and float(r_tilt) <= 0.44
+            low_sot_sig = r_sot is not None and float(r_sot) < 3.45
+            signals = int(low_sh_sig) + int(low_tilt_sig) + int(low_sot_sig)
+            is_low_rival_pressure = signals > 0 or gk_idle_dominant_trap
+
+            gk_side_norm = str(sim_res.get("gk_side") or offer_side or "").strip().lower()
+            if own_ppda is not None or own_pos is not None or own_tilt is not None:
+                own_is_dominant = (
+                    (own_ppda is not None and float(own_ppda) <= 10.5)
+                    or (own_pos is not None and float(own_pos) >= 0.58)
+                    or (own_tilt is not None and float(own_tilt) >= 0.58)
+                )
+            else:
+                own_is_dominant = (signals >= 2) or (
+                    signals >= 1 and "HIGH_PRESS_BUILDUP_TRAP" in tactical_traps and gk_side_norm == dominant_side
+                )
+            gk_line_f = float(offer["line"]) if offer.get("line") is not None else 0.0
+            rival_suppressed_for_trap = (
+                is_low_rival_pressure
+                or (r_eff_sh is not None and float(r_eff_sh) <= 12.2)
+                or (r_sot is not None and float(r_sot) <= 3.60)
+            )
+            if gk_line_f >= 1.5 and own_is_dominant and rival_suppressed_for_trap:
+                gk_idle_dominant_trap = True
+            if gk_line_f >= 2.5 and r_blk >= 0.27:
+                gk_low_block_wall_trap = True
+                stress_robustness = max(0.05, stress_robustness - 0.065)
+                tail_safety = max(0.05, tail_safety - 0.040)
+                if not starter_confirmed:
+                    tactical_support = max(0.05, tactical_support - 0.050)
+
+            if is_low_rival_pressure:
+                eff_signals = max(1, signals)
+                tactical_support = max(0.05, tactical_support - (0.075 if "HIGH_PRESS_BUILDUP_TRAP" in tactical_traps else 0.060))
+                tail_safety = max(0.05, tail_safety - 0.040)
+                stress_drop = 0.085 + 0.020 * max(0, eff_signals - 1)
+                stress_robustness = max(0.05, stress_robustness - stress_drop)
+                gk_low_rival_pressure_penalty = round(
+                    min(
+                        0.085,
+                        0.042
+                        + 0.014 * max(0, eff_signals - 1)
+                        + (0.015 if (gk_idle_dominant_trap or "HIGH_PRESS_BUILDUP_TRAP" in tactical_traps) else 0.0),
+                    ),
+                    4,
+                )
+            elif r_sot is not None and float(r_sot) >= 4.4 and r_blk < 0.27:
+                tactical_support = min(0.98, tactical_support + 0.025)
+
         orphan_penalty = 0.14 if graph_orphan else 0.0
         player_risk_penalty = (
-            (0.08 if (cat_id in {"17", "24"} and not starter_confirmed) else 0.0)
+            (
+                0.08
+                if (
+                    (cat_id in {"17", "24"} or (cat_id == "25" and is_individual_player_market(offer)))
+                    and not starter_confirmed
+                )
+                else 0.0
+            )
             + (0.055 if (cat_id in {"17", "24"} and poacher_isolation_risk) else 0.0)
         )
 
@@ -795,7 +987,7 @@ def evaluate_universal_eligibility(
         std_stat_val = max(0.85, float(sim_res.get("std_stat", 1.0)))
         line_val_f = float(offer["line"]) if offer.get("line") is not None else None
         if (
-            cat_id in {"07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "18", "19", "20", "21", "22", "23"}
+            cat_id in ({"07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "18", "19", "20", "21", "22", "23", "25"} | {f"{i:02d}" for i in range(26, 41)})
             and direction == "OVER"
             and line_val_f is not None
             and line_val_f >= 1.5
@@ -817,6 +1009,7 @@ def evaluate_universal_eligibility(
                 )
                 or (z_gap >= 1.35 and (shot_comp_ratio >= 0.08 or ratio_gap >= 1.95))
                 or (not is_shots_team_cat and ratio_gap >= 1.95 and z_gap >= 1.25)
+                or (not is_shots_team_cat and ratio_gap >= 2.35 and z_gap >= 1.10)
             )
             if triggered_div:
                 market_line_divergence_warn = True
@@ -855,6 +1048,8 @@ def evaluate_universal_eligibility(
                 "market_line_divergence_warn": market_line_divergence_warn,
                 "market_divergence_penalty": market_divergence_penalty,
                 "gk_low_rival_pressure_penalty": gk_low_rival_pressure_penalty,
+                "gk_idle_dominant_trap": gk_idle_dominant_trap,
+                "gk_low_block_wall_trap": gk_low_block_wall_trap,
                 "frustration_penalty": round(frustration_penalty, 4),
                 "tactical_support_score": round(tactical_support, 4),
                 "graph_causal_support": round(graph_causal_support, 4),
@@ -904,6 +1099,9 @@ def generate_comparisons_and_select_top3(
             "portfolio_metrics": empty_portfolio,
             "coverage_certificate": {
                 "total_elegibles": 0,
+                "real_elegibles": 0,
+                "synthetic_benchmarks": 0,
+                "synthetic_fallback_used": False,
                 "evaluadas_universalmente": 0,
                 "pareto_optimal_count": 0,
                 "potenciales_top3": 0,
@@ -925,7 +1123,10 @@ def generate_comparisons_and_select_top3(
         and not c.get("is_synthetic_benchmark")
         and c.get("status", "OK") != "NO_DISPONIBLE"
     ]
-    exclude_synthetic_benchmarks = len(real_pool_candidates) >= 3
+    real_elegibles = len(real_pool_candidates)
+    synthetic_benchmarks = max(0, total_eligibles - real_elegibles)
+    exclude_synthetic_benchmarks = real_elegibles >= 3
+    synthetic_fallback_used = bool(synthetic_benchmarks > 0 and not exclude_synthetic_benchmarks)
     if exclude_synthetic_benchmarks:
         pool_source_raw = real_pool_candidates
     else:
@@ -979,10 +1180,17 @@ def generate_comparisons_and_select_top3(
     max_gk_pool = 0 if max_player_props == 0 else 2
     player_pool_count = 0
     gk_pool_count = 0
+    sheaf_blocked_pareto: List[Tuple[str, float]] = []
 
-    # 1. Include non-dominated candidates: global Pareto optimal and collective Pareto optimal
+    # 1. Include non-dominated candidates meeting robustness threshold and Sheaf non-frustration:
+    #    global Pareto optimal and collective Pareto optimal
     for c in pool_source:
         if c.get("is_pareto_optimal") or c.get("is_collective_pareto_optimal"):
+            if c.get("frustration_penalty", 0.0) >= 0.40:
+                sheaf_blocked_pareto.append((c["selection_key"], float(c.get("frustration_penalty", 0.0))))
+                continue
+            if c["universal_robustness_score"] < min_robustness_threshold:
+                continue
             is_raw_p = is_individual_player_market(c)
             is_gk = _is_gk_saves_market(c) and is_raw_p
             is_p = is_raw_p and not is_gk
@@ -1140,7 +1348,11 @@ def generate_comparisons_and_select_top3(
     # Step 3: Select Top 3 enforcing threshold, hard Graphify orphan veto, non-contradictory pairs,
     # dual collinearity cap (Lift + Phi), and Structural Portfolio Balance (Collective vs Player props)
     selected: List[Dict[str, Any]] = []
-    rejected_frontier_reasons: List[str] = []
+    rejected_frontier_reasons: List[str] = [
+        f"{sk_id}: bloqueado por contradicción crítica Sheaf ({fp:.3f})"
+        for sk_id, fp in sheaf_blocked_pareto
+        if sk_id not in selected_pool_keys
+    ]
     coupled_volume_families = {"shots", "sot", "saves", "corners", "shots_player", "sot_player"}
     non_orphan_groups = set()
     non_divergent_groups = set()
@@ -1172,6 +1384,7 @@ def generate_comparisons_and_select_top3(
         and not c.get("market_line_divergence_warn", False)
         and (not c.get("graph_orphan", False) or non_orphan_eligible_count < 3)
     ]
+    non_gk_robust_collective_count = sum(1 for c in robust_collective_candidates if not _is_gk_saves_market(c))
     # Deduplicate collective candidates by distinct parent category and target
     # so alternative lines of the same market don't artificially inflate effective_min_collective
     distinct_collective_groups = set()
@@ -1209,6 +1422,47 @@ def generate_comparisons_and_select_top3(
         tgt = str(cand.get("target") or "").strip().lower()
         return tgt in _COLLECTIVE_TARGETS
 
+    def _is_gk_idle_dominant_veto(cand: Dict[str, Any]) -> bool:
+        if not _is_gk_saves_market(cand):
+            return False
+        if str(cand.get("direction", "")).strip().lower() != "over":
+            return False
+        c_line = cand.get("line")
+        if c_line is None or float(c_line) < 1.5:
+            return False
+        if cand.get("gk_idle_dominant_trap", False):
+            return True
+        o_ppda = cand.get("own_ppda")
+        o_pos = cand.get("own_possession_share")
+        o_tilt = cand.get("own_field_tilt")
+        own_dom = (
+            (o_ppda is not None and float(o_ppda) <= 10.5)
+            or (o_pos is not None and float(o_pos) >= 0.58)
+            or (o_tilt is not None and float(o_tilt) >= 0.58)
+        )
+        r_eff = cand.get("rival_effective_shots")
+        r_tilt = cand.get("rival_field_tilt")
+        r_sot = cand.get("rival_expected_sot")
+        riv_sup = (
+            float(cand.get("gk_low_rival_pressure_penalty", 0.0)) > 0.0
+            or (r_eff is not None and float(r_eff) <= 12.2)
+            or (r_tilt is not None and float(r_tilt) <= 0.44)
+            or (r_sot is not None and float(r_sot) <= 3.60)
+        )
+        return bool(own_dom and riv_sup)
+
+    def _is_gk_low_block_wall_veto(cand: Dict[str, Any]) -> bool:
+        if not _is_gk_saves_market(cand):
+            return False
+        if str(cand.get("direction", "")).strip().lower() != "over":
+            return False
+        c_line = cand.get("line")
+        if c_line is None or float(c_line) < 2.5:
+            return False
+        if cand.get("gk_low_block_wall_trap", False):
+            return True
+        return float(cand.get("rival_block_rate") or 0.0) >= 0.27
+
     qualifying_families: set[str] = set()
     for c in pool_source:
         if (
@@ -1225,6 +1479,8 @@ def generate_comparisons_and_select_top3(
             if _is_rp and not c.get("starter_confirmed", True) and not _gk_ex and len(robust_collective_candidates) >= 2:
                 continue
             if _is_rp and c.get("poacher_isolation_risk", False) and len(robust_collective_candidates) >= 2:
+                continue
+            if (_is_gk_idle_dominant_veto(c) or _is_gk_low_block_wall_veto(c)) and non_gk_robust_collective_count >= 2:
                 continue
             qualifying_families.add(str(c.get("canonical_family") or "other"))
     enforce_distinct_families = len(qualifying_families) >= 3
@@ -1321,7 +1577,7 @@ def generate_comparisons_and_select_top3(
                 ):
                     return True, f"{cand['selection_key']}: colinealidad mecánica entre familias acopladas {fam_a}/{fam_c} (phi={phi:.3f} > {max_phi_coupled_volume}) con {already['selection_key']}"
 
-                if abs_phi > 0.45 or (lift > max_correlation_lift and (fam_a == fam_c or {fam_a, fam_c} <= coupled_volume_families)):
+                if abs_phi > 0.45 or lift > max_correlation_lift:
                     return True, f"{cand['selection_key']}: violación universal de colinealidad/dependencia (phi={phi:.3f}, Lift={lift:.2f}x) con {already['selection_key']}"
 
                 # Require strict orthogonality (|phi| <= 0.30) when pairing a GK saves prop (Cat 25) with an outfield player prop (Cat 17/24)
@@ -1376,6 +1632,16 @@ def generate_comparisons_and_select_top3(
         if is_raw_p and cand.get("poacher_isolation_risk", False) and len(robust_collective_candidates) >= 2:
             rejected_frontier_reasons.append(
                 f"{cand['selection_key']}: vetado del Top 3 por riesgo de aislamiento de #9 (poacher_isolation_risk=True sin balón parado ante bloque/embudo exterior)"
+            )
+            continue
+        if _is_gk_idle_dominant_veto(cand) and non_gk_robust_collective_count >= 2:
+            rejected_frontier_reasons.append(
+                f"{cand['selection_key']}: vetado del Top 3 por asimetría Cat 25 (arquero de equipo dominante con línea >= 1.5 ante ataque rival suprimido)"
+            )
+            continue
+        if _is_gk_low_block_wall_veto(cand) and non_gk_robust_collective_count >= 2:
+            rejected_frontier_reasons.append(
+                f"{cand['selection_key']}: vetado del Top 3 por muro de bloqueo Cat 25 (línea >= 2.5 con rival_block_rate >= 0.27; Opta excluye bloqueados de SOT/Atajadas)"
             )
             continue
 
@@ -1438,6 +1704,8 @@ def generate_comparisons_and_select_top3(
                 continue
             if is_raw_p and ((not cand.get("starter_confirmed", True) and not gk_exempt) or cand.get("poacher_isolation_risk", False)) and len(robust_collective_candidates) >= 2:
                 continue
+            if (_is_gk_idle_dominant_veto(cand) or _is_gk_low_block_wall_veto(cand)) and non_gk_robust_collective_count >= 2:
+                continue
             total_ind_selected = player_selected_count + gk_selected_count
             if is_gk and (
                 gk_selected_count >= 1
@@ -1487,6 +1755,8 @@ def generate_comparisons_and_select_top3(
             if is_raw_p and max_player_props == 0:
                 continue
             if is_raw_p and ((not cand.get("starter_confirmed", True) and not gk_exempt) or cand.get("poacher_isolation_risk", False)) and len(robust_collective_candidates) >= 2:
+                continue
+            if (_is_gk_idle_dominant_veto(cand) or _is_gk_low_block_wall_veto(cand)) and non_gk_robust_collective_count >= 2:
                 continue
             total_ind_selected = player_selected_count + gk_selected_count
             if is_gk and (
@@ -1605,6 +1875,9 @@ def generate_comparisons_and_select_top3(
 
     coverage_certificate = {
         "total_elegibles": total_eligibles,
+        "real_elegibles": real_elegibles,
+        "synthetic_benchmarks": synthetic_benchmarks,
+        "synthetic_fallback_used": synthetic_fallback_used,
         "evaluadas_universalmente": total_eligibles,
         "pareto_optimal_count": pareto_optimal_count,
         "family_pareto_optimal_count": sum(1 for c in eligible_candidates if c.get("is_family_pareto_optimal")),

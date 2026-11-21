@@ -8,9 +8,9 @@ description: >-
 # Graphify Knowledge Graph & MCP Bridge (`Graphify-Labs/graphify`)
 
 ## 1. Exportación Automática en Cada Corrida
-Cada ejecución de `cli.py run-pipeline` (o `pony_run_pipeline` MCP) exporta automáticamente el grafo causal del partido en formato `NetworkX node-link` compatible con `Graphify`:
-- `D:\GOAL\runs\<run_id>\graphify-out\graph.json`
-- `D:\GOAL\graphify-out\graph.json` (grafo activo del workspace conectado a `graphify-mcp`).
+Cada ejecución de `cli.py run-pipeline` (o `pony_run_pipeline` MCP) exporta automáticamente el grafo causal del partido en formato `NetworkX node-link` compatible con `Graphify` (con partición determinista en 5 comunidades):
+- `D:\GOAL\runs\<run_id>\graphify-out\graph.json` y `D:\GOAL\runs\latest_match_graph.json` (siempre generados en cada corrida).
+- `D:\GOAL\graphify-out\graph.json` (grafo activo del workspace conectado a `graphify-mcp`, actualizado automáticamente en corridas reales vía `pony_run_pipeline` MCP cuando `PONY_DB_PATH` no está redirigido, o pasando `--update-workspace-graph` en `cli.py run-pipeline`).
 
 ## 2. Conexión Directa Grafo → Selector (`compute_market_graph_support`)
 El grafo NO es decorativo:
@@ -24,4 +24,4 @@ El grafo NO es decorativo:
   - `graphify explain "<node_id_exacto>" --graph D:\GOAL\graphify-out\graph.json`
   - `graphify path "<source_node_id>" "<target_node_id>" --graph D:\GOAL\graphify-out\graph.json` *(usa `node_id` exacto como `mkt_05_goals_o25` para evitar ambigüedad con `Over 1.5`; NO uses `graphify affected`, ya que ese subcomando solo inspecciona AST de código y no aristas futbolísticas).*
 - **MCP `pony-ultra-mcp` (`pony_query_hypergraph`) y `graphify-mcp`:**
-  - En `graphify-mcp`, usa `graph_stats`, `god_nodes`, `query_graph`, `get_node`, `get_neighbors`, `get_community` y `shortest_path` para inspeccionar el grafo del partido (`list_prs`, `get_pr_impact` y `triage_prs` pertenecen a repositorios de código/PRs, no al grafo de partido). Nota: `D:\GOAL\graphify-out\graph.json` refleja la última corrida ejecutada; para corridas históricas, inspecciona `D:\GOAL\runs\<run_id>\graphify-out\graph.json` o `pony_query_hypergraph(fixture_id, run_id)`.
+  - En `graphify-mcp`, usa `graph_stats`, `god_nodes`, `query_graph`, `get_node`, `get_neighbors`, `get_community` y `shortest_path` para inspeccionar el grafo del partido (`list_prs`, `get_pr_impact` y `triage_prs` pertenecen a repositorios de código/PRs, no al grafo de partido). Nota: `D:\GOAL\graphify-out\graph.json` y `D:\GOAL\runs\latest_match_graph.json` reflejan la última corrida ejecutada; para corridas específicas o aisladas, pasa `project_path="D:\\GOAL\\runs\\<run_id>"` en `query_graph(question="...", project_path="D:\\GOAL\\runs\\<run_id>")`, inspecciona `D:\GOAL\runs\<run_id>\graphify-out\graph.json` o usa `pony_query_hypergraph(fixture_id, run_id)`.

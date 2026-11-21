@@ -2,7 +2,7 @@
 PONY-ULTRA 3.6 — Langfuse Pro Cloud (ClickHouse v4.78 EU + OpenTelemetry OTLP v4) Bridge (D:\\GOAL\\pony_engine\\langfuse_bridge.py).
 100% Python stdlib (zero non-stdlib dependencies, <45 KB single OTLP trace + score batch, deterministic UUIDv5 hex IDs).
 Connects:
-1. Native OpenTelemetry v4 Trace & 12-Span Multi-Agent Hierarchy (`POST /api/public/otel/v1/traces` with `x-langfuse-ingestion-version: 4`):
+1. Native OpenTelemetry v4 Trace & 13-Span Multi-Agent Hierarchy (`POST /api/public/otel/v1/traces` with `x-langfuse-ingestion-version: 4`):
    - Populates Home, Dashboards, Tracing, Sessions (`fixture_id`), Users (`competition`), and Model Usage/Tokens in real time.
 2. Pre-Match Quantitative & Integrity Scores (21 scores per run with Top 3 selections: 11 trace-level, 1 red-judge verdict, 9 pick-level [3 per pick]
    linked to 32-hex `traceId` + 16-hex `observationId` and registered `configId` under `environment="default"`).
@@ -171,6 +171,20 @@ PONY_SCORE_CONFIGS: Dict[str, Dict[str, Any]] = {
     },
 }
 
+_SYNTHETIC_SCORE_NAMES = frozenset({"test_score", "test_bool_score", "synthetic_test_score"})
+
+
+def _is_synthetic_test_score_name(name: Any) -> bool:
+    s = str(name or "").strip()
+    return (not s) or (s in _SYNTHETIC_SCORE_NAMES) or s.startswith("test_")
+
+
+def _is_push_outcome(item: Any) -> bool:
+    if not isinstance(item, dict):
+        return False
+    return str(item.get("settlement_status", "")).strip().upper() in ("PUSH", "VOID", "DNP_VOID")
+
+
 _SCORE_CONFIG_CACHE: Dict[str, str] = {}
 _PROJECT_ID: Optional[str] = None
 _SCORE_CONFIG_CACHE_BY_CONTEXT: Dict[Tuple[str, str], Dict[str, str]] = {}
@@ -184,7 +198,7 @@ _ORIG_URLOPEN = urllib.request.urlopen
 
 
 def _get_http_pool() -> Any:
-    """Lazily initializes a thread-safe urllib3.PoolManager for TLS connection reuse."""
+    """Lazily initializes a thread-safe urllib3.PoolManager with a single shared SSLContext."""
     global _HTTP_POOL
     if _HTTP_POOL is not None:
         return _HTTP_POOL
@@ -199,12 +213,23 @@ def _get_http_pool() -> Any:
                     "retries": False,
                 }
                 try:
-                    import certifi
+                    import ssl
 
-                    pool_kw["cert_reqs"] = "CERT_REQUIRED"
-                    pool_kw["ca_certs"] = certifi.where()
+                    try:
+                        import certifi
+
+                        ssl_ctx = ssl.create_default_context(cafile=certifi.where())
+                    except Exception:
+                        ssl_ctx = ssl.create_default_context()
+                    pool_kw["ssl_context"] = ssl_ctx
                 except Exception:
-                    pass
+                    try:
+                        import certifi
+
+                        pool_kw["cert_reqs"] = "CERT_REQUIRED"
+                        pool_kw["ca_certs"] = certifi.where()
+                    except Exception:
+                        pass
                 _HTTP_POOL = urllib3.PoolManager(**pool_kw)
             except Exception:
                 _HTTP_POOL = None
@@ -435,7 +460,7 @@ def ensure_score_configs(force: bool = False) -> Dict[str, Any]:
     for item in resp.get("data", []):
         c_name = item.get("name")
         c_id = item.get("id")
-        if c_name and c_id:
+        if c_name and c_id and not _is_synthetic_test_score_name(c_name):
             existing[c_name] = c_id
         if not _PROJECT_ID and item.get("projectId"):
             _PROJECT_ID = item["projectId"]
@@ -471,7 +496,7 @@ def ensure_score_configs(force: bool = False) -> Dict[str, Any]:
             errors.append({"name": name, "http_status": c_code, "error": c_resp})
 
     for name, cid in existing.items():
-        if name not in _SCORE_CONFIG_CACHE:
+        if name in PONY_SCORE_CONFIGS and name not in _SCORE_CONFIG_CACHE:
             _SCORE_CONFIG_CACHE[name] = cid
 
     with _CACHE_LOCK:
@@ -862,50 +887,44 @@ def _resolve_span_windows_ns(
             fval = default_ms
         return max(min_ns, round(max(0.001, fval) * ms))
 
-    cur = base_ns
-    p0_s = cur
+    p0_s = base_ns
     p0_e = p0_s + _dur_ns("phase0_temporal_ms", 2.0)
-    cur = p0_e
 
-    p1_s = cur
+    p1_s = base_ns + 2 * ms
     p1_e = p1_s + _dur_ns("phase5c_inventory_ms" if "phase1_ms" not in timings_ms else "phase1_ms", 2.0)
-    p2_s = cur
+    p2_s = base_ns + 3 * ms
     p2_e = p2_s + _dur_ns("phase2_ms", 1.0)
-    p4a_s = cur
+    p4a_s = base_ns + 4 * ms
     p4a_e = p4a_s + _dur_ns("phase4a_ms", 1.0)
-    cur = max(p1_e, p2_e, p4a_e)
 
-    p4b_s = cur
+    p4b_s = base_ns + 5 * ms
     p4b_e = p4b_s + _dur_ns("phase4b_graphify_ms", 20.0)
-    cur = p4b_e
 
-    p5a_s = cur
+    p5a_s = base_ns + 6 * ms
     p5a_e = p5a_s + _dur_ns("phase5a_params_ms", 10.0)
-    cur = p5a_e
 
-    p5b_s = cur
+    p5b_s = base_ns + 7 * ms
     p5b_e = p5b_s + _dur_ns("phase5b_simulate_ms", 100.0)
-    cur = p5b_e
 
-    p6a_s = cur
+    p6a_s = base_ns + 8 * ms
     p6a_dur = _dur_ns("phase6a_selector_ms", 50.0, min_ns=10_000)
     p6a_e = p6a_s + p6a_dur
 
     p6b_s = p6a_s
     p6b_e = p6a_s + max(2_000, p6a_dur // 2)
-    rem_ns = max(3_000, p6a_e - p6b_e)
-    slot_cnt = max(1, n_picks)
-    step_ns = max(1_000, rem_ns // slot_cnt)
+    pick_dur_ns = max(1_000, p6a_dur // max(1, n_picks))
     picks_win: Dict[int, Tuple[int, int]] = {}
     for r in range(1, max(4, n_picks + 1)):
-        ps = min(p6a_e - 1_000, p6b_e + (r - 1) * step_ns)
-        pe = min(p6a_e, ps + step_ns)
-        if pe <= ps:
-            pe = ps + 1_000
+        ps = p6a_s + r * 2_000
+        pe = ps + pick_dur_ns
         picks_win[r] = (ps, pe)
 
     root_total_ns = _dur_ns("total_cpu_ms", 10.0)
-    root_e = max(p6a_e, base_ns + root_total_ns)
+    root_e = max(
+        p0_e, p1_e, p2_e, p4a_e, p4b_e, p5a_e, p5b_e, p6a_e, p6b_e,
+        *(pe for _, pe in picks_win.values()),
+        base_ns + root_total_ns,
+    )
 
     return {
         "timing_source": "perf_counter",
@@ -959,7 +978,7 @@ def build_run_ingestion_batch(
 ) -> Dict[str, Any]:
     """
     Builds both:
-    1. `otlp_payload`: Native OpenTelemetry v4 payload (`POST /api/public/otel/v1/traces`) with 12-13 hierarchical spans:
+    1. `otlp_payload`: Native OpenTelemetry v4 payload (`POST /api/public/otel/v1/traces`) with 13 hierarchical spans:
        - Root Agent (`dir-orchestrator`)
        - Phase 0 (`temporal-core` tool)
        - Phase 1 (`mkt-scanner-40` generation + prompt link, with explicit not_offered_verified auditing)
@@ -1068,6 +1087,11 @@ def build_run_ingestion_batch(
     }
     if isinstance(timings_ms, dict) and timings_ms:
         root_metadata["pipeline_timings_ms"] = timings_ms
+    r_aud = master_output.get("reasoning_audit")
+    if isinstance(r_aud, dict) and r_aud:
+        root_metadata["reasoning_coefficient"] = r_aud.get("reasoning_coefficient")
+        root_metadata["reasoning_grade"] = r_aud.get("reasoning_grade")
+        root_metadata["lazy_agent_flags"] = r_aud.get("lazy_agent_flags", [])
 
     # 1. Root Agent Span (dir-orchestrator)
     spans.append(
@@ -1790,19 +1814,28 @@ def ingest_post_mortem_scores(
     ts = _iso_now()
     cal = calibration_res.get("calibration", {})
     outcomes = calibration_res.get("evaluated_outcomes") or evaluated_outcomes or []
+    non_push_outcomes = [
+        x
+        for x in outcomes
+        if isinstance(x, dict) and x.get("actual_outcome") is not None and not _is_push_outcome(x)
+    ]
+    n_valid = int(cal["n"]) if cal.get("n") is not None else len(non_push_outcomes)
     brier = float(cal.get("brier_score", 0.0))
     logloss = float(cal.get("log_loss", 0.0))
-    bss = float(cal.get("brier_skill_score", round(1.0 - (brier / 0.25), 5) if cal.get("n", 0) else 0.0))
-    hits = sum(float(x.get("actual_outcome", 0)) for x in outcomes if x.get("actual_outcome") is not None)
-    hit_rate = round(hits / max(1, len(outcomes)), 4) if outcomes else 0.0
+    bss = float(cal.get("brier_skill_score", round(1.0 - (brier / 0.25), 5) if n_valid else 0.0))
+    hits = sum(float(x["actual_outcome"]) for x in non_push_outcomes)
+    if cal.get("hit_rate") is not None:
+        hit_rate = round(float(cal["hit_rate"]), 4)
+    else:
+        hit_rate = round(hits / len(non_push_outcomes), 4) if non_push_outcomes else 0.0
     ece = float(cal.get("ece", 0.0))
 
     events = []
     for s_name, s_val, comment in (
-        ("empirical_brier_score", brier, f"Out-of-sample Brier Score (n={cal.get('n', len(outcomes))}, ECE={ece:.4f})"),
-        ("empirical_log_loss", logloss, f"Out-of-sample Log-Loss (n={cal.get('n', len(outcomes))})"),
-        ("empirical_brier_skill_score", bss, f"Out-of-sample Brier Skill Score vs 0.25 (n={cal.get('n', len(outcomes))})"),
-        ("empirical_hit_rate", hit_rate, f"Empirical Hit Rate ({hits}/{len(outcomes)})"),
+        ("empirical_brier_score", brier, f"Out-of-sample Brier Score (n={n_valid}, ECE={ece:.4f})"),
+        ("empirical_log_loss", logloss, f"Out-of-sample Log-Loss (n={n_valid})"),
+        ("empirical_brier_skill_score", bss, f"Out-of-sample Brier Skill Score vs 0.25 (n={n_valid})"),
+        ("empirical_hit_rate", hit_rate, f"Empirical Hit Rate ({hits}/{len(non_push_outcomes)})"),
     ):
         sc_id = deterministic_id(f"score:{trace_id_hex}:{s_name}")
         b_body: Dict[str, Any] = {
@@ -1826,9 +1859,24 @@ def ingest_post_mortem_scores(
             }
         )
 
+    ranked_top3 = [
+        x for x in outcomes if isinstance(x, dict) and x.get("pick_rank") in (1, 2, 3)
+    ]
+    if ranked_top3:
+        ranked_top3.sort(key=lambda x: int(x["pick_rank"]))
+        seen_ranks = set()
+        pick_items: List[Dict[str, Any]] = []
+        for x in ranked_top3:
+            rk = int(x["pick_rank"])
+            if rk not in seen_ranks:
+                seen_ranks.add(rk)
+                pick_items.append(x)
+    else:
+        pick_items = [x for x in outcomes if isinstance(x, dict)][:3]
+
     has_anomaly = False
-    for idx, item in enumerate(outcomes[:3], start=1):
-        if item.get("actual_outcome") is None:
+    for idx, item in enumerate(pick_items, start=1):
+        if item.get("actual_outcome") is None or _is_push_outcome(item):
             continue
         rank = int(item.get("pick_rank") or idx)
         p_span_id_hex = deterministic_span_id_hex(f"{trace_id_hex}:pick:{rank}")
@@ -2169,7 +2217,7 @@ def run_langfuse_dataset_experiment(
             {
                 "datasetItemId": item_id,
                 "runName": exp_name,
-                "runDescription": f"PONY-ULTRA {ENGINE_VERSION} OTLP v4 12-span simulation with all Graphify/FT_90 bug fixes verified.",
+                "runDescription": f"PONY-ULTRA {ENGINE_VERSION} OTLP v4 13-span simulation with all Graphify/FT_90 bug fixes verified.",
                 "traceId": exp_trace_id_hex,
                 "observationId": root_span_id_hex,
                 "metadata": {
@@ -2260,13 +2308,11 @@ def query_langfuse_metrics_v2(from_days: int = 7) -> Dict[str, Any]:
     if obs_code == 200 and isinstance(obs_resp, dict) and obs_resp.get("data"):
         total_obs = obs_resp["data"][0].get("count_count", 0)
 
-    _SYNTHETIC_SCORE_NAMES = {"test_score", "test_bool_score", "synthetic_test_score"}
-
     numeric_avgs: Dict[str, float] = {}
     if num_code == 200 and isinstance(num_resp, dict):
         for row in num_resp.get("data", []):
             s_name = str(row.get("name") or "")
-            if s_name in _SYNTHETIC_SCORE_NAMES or s_name.startswith("test_"):
+            if _is_synthetic_test_score_name(s_name):
                 continue
             if s_name and "avg_value" in row:
                 try:
@@ -2278,7 +2324,7 @@ def query_langfuse_metrics_v2(from_days: int = 7) -> Dict[str, Any]:
     if bool_code == 200 and isinstance(bool_resp, dict):
         for row in bool_resp.get("data", []):
             s_name = str(row.get("name") or "")
-            if s_name in _SYNTHETIC_SCORE_NAMES or s_name.startswith("test_"):
+            if _is_synthetic_test_score_name(s_name):
                 continue
             if s_name and "avg_value" in row:
                 try:
@@ -2339,10 +2385,18 @@ def query_langfuse_metrics(limit: int = 15) -> Dict[str, Any]:
         m2_res = f_m2.result()
 
     observations = o_resp.get("data", []) if isinstance(o_resp, dict) else []
-    scores = s_resp.get("data", []) if isinstance(s_resp, dict) else []
+    raw_scores = s_resp.get("data", []) if isinstance(s_resp, dict) else []
+    scores = [
+        s for s in raw_scores
+        if isinstance(s, dict) and not _is_synthetic_test_score_name(s.get("name"))
+    ]
     prompts = p_resp.get("data", []) if isinstance(p_resp, dict) else []
     skills = sk_resp.get("data", []) if isinstance(sk_resp, dict) else []
-    configs = sc_resp.get("data", []) if isinstance(sc_resp, dict) else []
+    raw_configs = sc_resp.get("data", []) if isinstance(sc_resp, dict) else []
+    configs = [
+        c for c in raw_configs
+        if isinstance(c, dict) and not _is_synthetic_test_score_name(c.get("name"))
+    ]
     experiments = exp_resp.get("data", []) if isinstance(exp_resp, dict) else []
 
     return {

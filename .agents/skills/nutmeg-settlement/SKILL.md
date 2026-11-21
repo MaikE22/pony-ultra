@@ -15,7 +15,8 @@ description: >-
    - **NO incluye** disparos bloqueados por defensores ni tiros al poste que no entran.
    - Solo cuenta goles o disparos que habrían entrado de no ser por atajada del arquero o despeje de último hombre sobre la línea.
 3. **Atajadas de Arquero (`25` — `OPTA_GK_SAVES_VS_SOT`):**
-   - Identidad contable estricta en cada simulación: $\text{Saves}_{\text{GK A}} = \max(0, \text{SOT}_{\text{Equipo B}} - \text{Goles}_{\text{Equipo B}})$.
+   - Identidad contable estricta en cada simulación: $\text{Saves}_{\text{GK A}} = \max(0, \text{SOT}_{\text{Equipo B}} - \text{Goles}_{\text{Equipo B}}) \le \text{SOT}_{\text{Equipo B}}$.
+   - Como $\text{SOT}$ excluye disparos bloqueados, cuando la defensa de `GK A` presenta alto bloqueo frontal (`rival_block_rate >= 0.27`), los remates desviados por centrales van a `11–17`/`07–08` y **no** cuentan como atajadas (`gk_low_block_wall_trap` en `line >= 2.5`).
 4. **Tarjetas (`09`–`10`) y Entradas (`35`–`37`):**
    - Tarjetas (`BETANO_CARDS_PITCH_PLAYERS`): excluye cuerpo técnico y suplentes que no ingresan al campo.
    - Entradas (`OPTA_TACKLES_ATTEMPTED_WON_CHECK`): entradas totales donde el defensor disputa y desconecta al portador, sin mezclar intercepciones pasivas.

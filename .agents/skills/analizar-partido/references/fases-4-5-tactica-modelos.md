@@ -14,6 +14,7 @@
     "name": "Equipo Local",
     "coach": "DT Local",
     "coach_tenure_matches": 12,
+    "coach_touchline_ban": false,
     "expected_goals": 1.55,
     "expected_xg": 1.48,
     "expected_xga": 1.10,
@@ -23,7 +24,7 @@
     "sot_accuracy_rate": 0.36,
     "opponent_block_rate": 0.25,
     "wide_funnel_attack": false,
-    "trailing_volume_boost": 0.14,
+    "trailing_volume_boost": 1.14,
     "expected_corners": 5.8,
     "expected_fouls": 11.2,
     "expected_cards": 2.1,
@@ -35,13 +36,14 @@
     "sample_n": 12,
     "xi_uncertainty": 0.06,
     "player_profiles": [
-      {"player": "Delantero Local", "share": 0.26, "sot_rate": 0.42, "starter_confirmed": true}
+      {"player": "Delantero Local", "role": "ST", "share": 0.22, "sot_rate": 0.42, "penalty_taker": false, "fk_taker": false, "starter_confirmed": false, "status": "PROJECTED_STARTER", "expected_minutes": 82}
     ]
   },
   "away_params": {
     "name": "Equipo Visitante",
     "coach": "DT Visitante",
     "coach_tenure_matches": 10,
+    "coach_touchline_ban": false,
     "expected_goals": 1.10,
     "expected_xg": 1.18,
     "expected_xga": 1.42,
@@ -50,7 +52,7 @@
     "expected_shots": 10.8,
     "sot_accuracy_rate": 0.33,
     "opponent_block_rate": 0.24,
-    "trailing_volume_boost": 0.15,
+    "trailing_volume_boost": 1.15,
     "expected_corners": 4.4,
     "expected_fouls": 12.6,
     "expected_cards": 2.6,
@@ -62,7 +64,7 @@
     "sample_n": 12,
     "xi_uncertainty": 0.08,
     "player_profiles": [
-      {"player": "Delantero Visitante", "share": 0.24, "sot_rate": 0.38, "starter_confirmed": true}
+      {"player": "Delantero Visitante", "role": "ST", "share": 0.20, "sot_rate": 0.38, "penalty_taker": false, "fk_taker": false, "starter_confirmed": false, "status": "PROJECTED_STARTER", "expected_minutes": 80}
     ]
   },
   "nodes": [
@@ -89,6 +91,7 @@
       "line": 12.5,
       "target": "home",
       "odds_decimal": 1.85,
+      "provider": "Betano",
       "settlement_period": "FT_90",
       "tactical_support_score": 0.82,
       "stress_test_survival": 0.80
