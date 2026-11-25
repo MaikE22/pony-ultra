@@ -5,7 +5,7 @@ Integrates:
 - SessionStart: Injects Temporal-Core UTC timestamp, SQLite Hypergraph stats, active Instincts,
   and confirms RTK + Graphify + pony-ultra-mcp status.
 - PreToolUse (run_command | write_file | edit_file):
-  * Blocks destructive shell commands.
+  * Blocks destructive shell commands (including shell, base64 -EncodedCommand, rtk, and uv wrappers).
   * Validates `input_bundle.json` BEFORE disk write/edit: blocks forbidden periods (1T/2T/HT-FT),
     invalid category IDs outside 01..40, missing player_profiles for Categories 17/24, or malformed JSON.
 - Zero wasted PostToolUse process spawns.
@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    import re
     from typing import Any, Dict, List, Optional, Set, Tuple
 
 _DEFAULT_BASE_DIR = Path(__file__).absolute().parent.parent
@@ -44,6 +45,8 @@ _TRANSLIT_MAP = str.maketrans(
         "ß": "ss",
         "Đ": "D",
         "đ": "d",
+        "Ð": "D",
+        "ð": "d",
         "Þ": "TH",
         "þ": "th",
         "İ": "I",
@@ -52,6 +55,14 @@ _TRANSLIT_MAP = str.maketrans(
         "ş": "s",
         "Ğ": "G",
         "ğ": "g",
+        "Ħ": "H",
+        "ħ": "h",
+        "Ŧ": "T",
+        "ŧ": "t",
+        "Ŋ": "NG",
+        "ŋ": "ng",
+        "Ə": "E",
+        "ə": "e",
     }
 )
 
@@ -79,6 +90,129 @@ _SUBSTRING_FORBIDDEN_KEYWORDS = tuple(
     k for k in _FORBIDDEN_MARKET_KEYWORDS if k not in _SHORT_BOUNDED_PERIOD_KEYWORDS
 )
 
+_INVALID_ROLE_PLACEHOLDERS = frozenset(
+    {
+        "",
+        "?",
+        "-",
+        "N/A",
+        "NA",
+        "NONE",
+        "NULL",
+        "TBD",
+        "UNKNOWN",
+        "UNSPECIFIED",
+        "PENDING",
+        "PLAYER",
+        "STARTER",
+        "TITULAR",
+        "NO_DISPONIBLE",
+    }
+)
+_UNAVAILABLE_PLAYER_STATUSES = frozenset(
+    {
+        "OUT",
+        "INJURED",
+        "SUSPENDED",
+        "UNAVAILABLE",
+        "RULED_OUT",
+        "ABSENT",
+        "BAJA",
+        "LESIONADO",
+        "SUSPENDIDO",
+        "DNP",
+    }
+)
+_BENCH_OR_DOUBTFUL_STATUSES = frozenset(
+    {
+        "BENCH",
+        "SUB",
+        "SUBSTITUTE",
+        "SUPLENTE",
+        "RESERVE",
+        "DOUBTFUL",
+        "QUESTIONABLE",
+        "DUDA",
+    }
+)
+_PROJECTED_STARTER_STATUSES = frozenset(
+    {"PROJECTED_STARTER", "STARTER", "PROBABLE_STARTER", "LIKELY_STARTER"}
+)
+_GK_ROLES_UPPER = frozenset({"GK", "GOALKEEPER", "PORTERO", "ARQUERO", "1"})
+_FIXED_HOME_MONOTONIC_CATS = frozenset({"11", "14", "18", "21", "27", "29", "32", "35", "38"})
+_FIXED_AWAY_MONOTONIC_CATS = frozenset({"12", "15", "19", "22", "28", "30", "33", "36", "39"})
+_FIXED_TOTAL_MONOTONIC_CATS = frozenset({"07", "09", "13", "16", "20", "23", "26", "31", "34", "37", "40"})
+
+_COMPILED_FORBIDDEN_PERIOD_RES: Any = None
+
+
+def _is_valid_player_role(raw_role: Any) -> bool:
+    if raw_role is None or isinstance(raw_role, bool):
+        return False
+    cleaned = str(raw_role).strip()
+    if not cleaned:
+        return False
+    return cleaned.upper() not in _INVALID_ROLE_PLACEHOLDERS
+
+
+def _is_active_xi_candidate(p_dict: Dict[str, Any]) -> bool:
+    if p_dict.get("starter_projected") is False:
+        return False
+    status_u = str(p_dict.get("status") or "").strip().upper()
+    if status_u in _UNAVAILABLE_PLAYER_STATUSES or status_u in _BENCH_OR_DOUBTFUL_STATUSES:
+        return False
+    if p_dict.get("starter_confirmed") is False and status_u and status_u not in _PROJECTED_STARTER_STATUSES:
+        return False
+    return True
+
+
+def _extract_bundle_nodes_edges(bundle: Dict[str, Any]) -> Tuple[List[Any], List[Any]]:
+    raw_nodes = bundle.get("nodes")
+    if raw_nodes is None:
+        raw_nodes = bundle.get("graph_nodes")
+    if raw_nodes is None:
+        raw_nodes = bundle.get("causal_nodes")
+    raw_edges = bundle.get("causal_edges")
+    if raw_edges is None:
+        raw_edges = bundle.get("graph_edges")
+    if raw_edges is None:
+        raw_edges = bundle.get("edges")
+    return (raw_nodes if isinstance(raw_nodes, list) else []), (raw_edges if isinstance(raw_edges, list) else [])
+
+
+def _extract_coach_name(side_params: Dict[str, Any], bundle: Dict[str, Any], side_prefix: str) -> Optional[str]:
+    for cand in (
+        side_params.get("coach") if "coach" in side_params else None,
+        side_params.get("coach_name") if "coach_name" in side_params else None,
+        bundle.get(f"{side_prefix}_coach") if f"{side_prefix}_coach" in bundle else None,
+    ):
+        if cand is None:
+            continue
+        if isinstance(cand, dict):
+            s = str(cand.get("name") or cand.get("coach") or "").strip()
+        else:
+            s = str(cand).strip()
+        return s
+    return None
+
+
+def _get_forbidden_period_regexes() -> Tuple[Any, Any]:
+    global _COMPILED_FORBIDDEN_PERIOD_RES
+    if _COMPILED_FORBIDDEN_PERIOD_RES is None:
+        import re
+
+        short_re = re.compile(r"(?:^|[^a-z0-9])(1h|2h|1t|2t)(?:$|[^a-z0-9])")
+        phrase_re = re.compile(
+            r"(?:^|[^a-z0-9])("
+            r"1st[\s\-]+half|2nd[\s\-]+half|first[\s\-]+half|second[\s\-]+half|"
+            r"half[\s\-]+time|ht[\s]*[/\-][\s]*ft|extra[\s\-]+time|"
+            r"primer[\s\-]+tiempo|segundo[\s\-]+tiempo|1er[\s\-]+tiempo|2do[\s\-]+tiempo|"
+            r"1[ªa][\s\-]+parte|2[ªa][\s\-]+parte"
+            r")(?:$|[^a-z0-9])"
+        )
+        _COMPILED_FORBIDDEN_PERIOD_RES = (short_re, phrase_re)
+    return _COMPILED_FORBIDDEN_PERIOD_RES
+
 
 def _find_forbidden_period_keyword(text: str, extra_keywords: Any = ()) -> Optional[str]:
     """Detects forbidden non-FT_90 period markers in selection_key or market_title."""
@@ -100,12 +234,15 @@ def _find_forbidden_period_keyword(text: str, extra_keywords: Any = ()) -> Optio
                 and kw_l in low
             ):
                 return kw_l
+    short_re, phrase_re = _get_forbidden_period_regexes()
     if any(tok in low for tok in ("1h", "2h", "1t", "2t")):
-        import re
-
-        m = re.search(r"(?:^|[^a-z0-9])(1h|2h|1t|2t)(?:$|[^a-z0-9])", low)
+        m = short_re.search(low)
         if m:
             return m.group(1)
+    if any(tok in low for tok in ("half", "ht", "time", "tiempo", "parte")):
+        m_p = phrase_re.search(low)
+        if m_p:
+            return m_p.group(1)
     return None
 
 
@@ -141,12 +278,20 @@ def _resolve_player_target(
     raw_clean = str(target).strip()
     aliases = aliases or {}
 
-    # 1. Alias lookup
+    # 1. Alias lookup (exact + case-insensitive fallback)
     if raw_clean in aliases:
         alias_target = aliases[raw_clean]
         if alias_target in all_profiles:
             return True, "OK", alias_target
         raw_clean = alias_target
+    elif aliases:
+        low_clean = raw_clean.lower()
+        for ak, av in aliases.items():
+            if str(ak).strip().lower() == low_clean:
+                if av in all_profiles:
+                    return True, "OK", av
+                raw_clean = str(av).strip()
+                break
 
     # 2. Exact match
     if raw_clean in all_profiles:
@@ -157,11 +302,18 @@ def _resolve_player_target(
     if not norm_target:
         return False, "nombre de jugador vacío o no especificado.", None
 
-    norm_map = {_normalize_player_slug(p): p for p in all_profiles}
+    norm_map: Dict[str, List[str]] = {}
+    for p in all_profiles:
+        ps = _normalize_player_slug(p)
+        if ps:
+            norm_map.setdefault(ps, []).append(p)
     if norm_target in norm_map:
-        return True, "OK", norm_map[norm_target]
+        cands_exact = norm_map[norm_target]
+        if len(cands_exact) == 1:
+            return True, "OK", cands_exact[0]
+        return False, f"apunta a jugador='{raw_clean}' que es ambiguo (coincide con múltiples perfiles: {cands_exact}).", None
 
-    # 5. Token subset or surname match (strictly non-empty tokens to prevent empty wildcard match)
+    # 4. Token subset or surname match (strictly non-empty tokens to prevent empty wildcard match)
     target_tokens = set(norm_target.split())
     if target_tokens:
         matches = []
@@ -176,7 +328,10 @@ def _resolve_player_target(
 
         # Check single surname
         target_surname = norm_target.split()[-1]
-        surname_matches = [p for p in all_profiles if _normalize_player_slug(p).split()[-1] == target_surname]
+        surname_matches = [
+            p for p in all_profiles
+            if _normalize_player_slug(p).split() and _normalize_player_slug(p).split()[-1] == target_surname
+        ]
         if len(surname_matches) == 1:
             return True, "OK", surname_matches[0]
         elif len(surname_matches) > 1:
@@ -195,13 +350,65 @@ def read_stdin_json(timeout_sec: float = 0.5) -> dict:
         except Exception:
             return {}
 
+    prefix_str = ""
+    if os.name == "nt":
+        try:
+            import _winapi
+            import msvcrt
+            import stat
+
+            fd = sys.stdin.fileno()
+            st_mode = os.fstat(fd).st_mode
+            if stat.S_ISREG(st_mode):
+                chunks_reg: List[bytes] = []
+                while True:
+                    blk = os.read(fd, 65536)
+                    if not blk:
+                        break
+                    chunks_reg.append(blk)
+                raw_reg = b"".join(chunks_reg).decode("utf-8", errors="replace").strip()
+                return json.loads(raw_reg) if raw_reg else {}
+            if stat.S_ISFIFO(st_mode):
+                osf_handle = msvcrt.get_osfhandle(fd)
+                _, avail, _ = _winapi.PeekNamedPipe(osf_handle, 0)
+                if avail > 0:
+                    pipe_chunks: List[bytes] = []
+                    while avail > 0:
+                        blk = os.read(fd, min(avail, 65536))
+                        if not blk:
+                            break
+                        pipe_chunks.append(blk)
+                        try:
+                            _, avail, _ = _winapi.PeekNamedPipe(osf_handle, 0)
+                        except OSError:
+                            break
+                    raw_pipe = b"".join(pipe_chunks).decode("utf-8", errors="replace")
+                    stripped_pipe = raw_pipe.strip()
+                    if not stripped_pipe:
+                        return {}
+                    try:
+                        return json.loads(stripped_pipe)
+                    except ValueError:
+                        # Multi-chunk payload still arriving on pipe; continue in bounded reader thread
+                        prefix_str = raw_pipe
+        except Exception:
+            pass
+
     result = {}
     started = threading.Event()
     done = threading.Event()
+    if prefix_str:
+        started.set()
 
     def _reader():
         nonlocal result
         try:
+            if prefix_str:
+                rest_all = sys.stdin.read()
+                full_txt = (prefix_str + (rest_all or "")).strip()
+                if full_txt:
+                    result = json.loads(full_txt)
+                return
             line = sys.stdin.readline()
             if not line:
                 return
@@ -401,6 +608,118 @@ def _extract_profile_list_for_reconcile(raw_profs: Any, team_name: str) -> List[
     return sanitized
 
 
+def _reconcile_set_pieces_stdlib(
+    entries: List[Tuple[str, Dict[str, Any]]],
+    side_prefix: str,
+    set_piece_info: Optional[Dict[str, Any]],
+) -> List[Dict[str, Any]]:
+    import re
+
+    out = [dict(d) for _, d in entries]
+    if not out or not isinstance(set_piece_info, dict):
+        return out
+    names_set = {nm for nm, _ in entries if nm and nm != "?"}
+    if not names_set:
+        return out
+
+    pen_entry = (
+        set_piece_info.get(f"{side_prefix}_pen_taker")
+        or set_piece_info.get(f"{side_prefix}_penalty_taker")
+        or set_piece_info.get(f"{side_prefix}_pk_taker")
+    )
+    if isinstance(pen_entry, dict) and pen_entry.get("player"):
+        raw_pen_p = str(pen_entry["player"]).strip()
+        ok_p, _, matched_k = _resolve_player_target(raw_pen_p, names_set)
+        if not ok_p:
+            matched_k = None
+        unverified = (
+            pen_entry.get("verified_with_costarters") is False
+            or str(pen_entry.get("epistemic_tag", "")).strip().upper() == "AMBIGUOUS"
+        )
+        for idx, (nm, _) in enumerate(entries):
+            p = out[idx]
+            if matched_k and nm == matched_k:
+                if unverified:
+                    p["pk_unverified"] = True
+                    p["penalty_taker"] = False
+                    if "is_pk_taker" in p:
+                        p["is_pk_taker"] = False
+                elif not (p.get("penalty_taker") or p.get("is_pk_taker")):
+                    p["penalty_taker"] = True
+            elif not unverified:
+                if matched_k and (p.get("penalty_taker") or p.get("is_pk_taker")):
+                    p["penalty_taker"] = False
+                    if "is_pk_taker" in p:
+                        p["is_pk_taker"] = False
+                elif "penalty_taker" not in p and "is_pk_taker" not in p:
+                    p["penalty_taker"] = False
+
+    fk_entry = set_piece_info.get(f"{side_prefix}_fk_taker") or set_piece_info.get(f"{side_prefix}_free_kick_taker")
+    if isinstance(fk_entry, dict) and (fk_entry.get("player") or fk_entry.get("players")):
+        raw_fk_list = fk_entry.get("players") if isinstance(fk_entry.get("players"), list) else [fk_entry.get("player")]
+        matched_fk_set: Set[str] = set()
+        for raw_fk in raw_fk_list:
+            if not raw_fk:
+                continue
+            for part in re.split(r"\s*[/,]\s*", str(raw_fk)):
+                part_s = part.strip()
+                if part_s:
+                    ok_fk, _, mk_fk = _resolve_player_target(part_s, names_set)
+                    if ok_fk and mk_fk:
+                        matched_fk_set.add(mk_fk)
+        fk_unverified = (
+            fk_entry.get("verified_with_costarters") is False
+            or str(fk_entry.get("epistemic_tag", "")).strip().upper() == "AMBIGUOUS"
+        )
+        if matched_fk_set and not fk_unverified:
+            for idx, (nm, _) in enumerate(entries):
+                p = out[idx]
+                if nm in matched_fk_set:
+                    p["fk_taker"] = True
+                elif p.get("fk_taker"):
+                    p["fk_taker"] = False
+    return out
+
+
+def _profiles_need_context_reconcile(
+    h_raw: Any,
+    a_raw: Any,
+    nodes: Optional[List[Dict[str, Any]]],
+    edges: Optional[List[Dict[str, Any]]],
+    set_piece_info: Optional[Dict[str, Any]],
+) -> bool:
+    has_graph_ctx = bool(nodes or edges)
+    has_any_ctx = bool(has_graph_ctx or set_piece_info)
+    for raw_profs in (h_raw, a_raw):
+        items = (
+            raw_profs
+            if isinstance(raw_profs, list)
+            else (list(raw_profs.values()) if isinstance(raw_profs, dict) else [])
+        )
+        if not items:
+            continue
+        for p in items:
+            if not isinstance(p, dict):
+                continue
+            if not _is_valid_player_role(p.get("role")):
+                if has_any_ctx or len(items) >= 4:
+                    return True
+            raw_sh = p.get("share")
+            if raw_sh is not None and not isinstance(raw_sh, bool):
+                try:
+                    if (
+                        float(raw_sh) > 0.22
+                        and has_graph_ctx
+                        and not isinstance(set_piece_info, dict)
+                        and "penalty_taker" not in p
+                        and "is_pk_taker" not in p
+                    ):
+                        return True
+                except (TypeError, ValueError):
+                    pass
+    return False
+
+
 def _validate_player_profiles_list(
     h_raw: Any,
     a_raw: Any,
@@ -421,9 +740,7 @@ def _validate_player_profiles_list(
     raw_by_side = (("home_params", home_name, h_raw), ("away_params", away_name, a_raw))
     reconciled_by_side: Dict[str, List[Dict[str, Any]]] = {}
 
-    if nodes is not None or edges is not None or set_piece_info is not None or (
-        isinstance(h_raw, list) and len(h_raw) >= 4
-    ) or (isinstance(a_raw, list) and len(a_raw) >= 4):
+    if _profiles_need_context_reconcile(h_raw, a_raw, nodes, edges, set_piece_info):
         from pony_engine.simulator_ft90 import TeamParams, reconcile_player_profiles_from_context
 
         h_temp = TeamParams(name=home_name, player_profiles=_extract_profile_list_for_reconcile(h_raw, home_name))
@@ -452,22 +769,57 @@ def _validate_player_profiles_list(
         confirmed_starters_count = sum(
             1 for _, orig_d in orig_entries if orig_d.get("starter_confirmed") is True
         )
+        projected_starters_count = sum(
+            1
+            for _, orig_d in orig_entries
+            if str(orig_d.get("status") or "").strip().upper() in _PROJECTED_STARTER_STATUSES
+            and orig_d.get("starter_projected") is not False
+        )
+        active_xi_entries = [orig_d for _, orig_d in orig_entries if _is_active_xi_candidate(orig_d)]
         if confirmed_starters_count > 11:
             errors.append(
                 f"{side_key}.player_profiles declara {confirmed_starters_count} titulares confirmados (starter_confirmed=True), excediendo el máximo reglamentario de 11."
+            )
+        if projected_starters_count > 11:
+            warnings.append(
+                f"{side_key}.player_profiles declares {projected_starters_count} PROJECTED_STARTER entries (> 11 XI limit)."
             )
         if 0 < len(orig_entries) < 11:
             warnings.append(
                 f"{side_key}.player_profiles declares only {len(orig_entries)} players (< 11 expected for XI/squad completeness)."
             )
+        elif len(orig_entries) >= 11:
+            if len(active_xi_entries) < 11:
+                warnings.append(
+                    f"{side_key}.player_profiles has {len(orig_entries)} squad entries but only {len(active_xi_entries)} active XI starter candidates (< 11 after excluding bench/injured/doubtful)."
+                )
+            active_gk_cnt = sum(
+                1
+                for d_xi in active_xi_entries
+                if str(d_xi.get("role") or "").strip().upper() in _GK_ROLES_UPPER
+            )
+            if active_gk_cnt > 1 and (confirmed_starters_count == 11 or projected_starters_count == 11 or len(active_xi_entries) == 11):
+                warnings.append(
+                    f"{side_key}.player_profiles declares {active_gk_cnt} active goalkeeper (GK) starters in XI (expected 1)."
+                )
 
         rec_list = reconciled_by_side.get(side_key)
+        if rec_list is None and isinstance(set_piece_info, dict):
+            rec_list = _reconcile_set_pieces_stdlib(
+                orig_entries,
+                "home" if side_key == "home_params" else "away",
+                set_piece_info,
+            )
         for idx, (p_name, orig_dict) in enumerate(orig_entries):
             p_dict = dict(orig_dict)
             if rec_list and idx < len(rec_list):
                 rec_entry = rec_list[idx]
-                for rk in ("role", "role_inferred_by", "penalty_taker", "fk_taker", "pk_unverified"):
-                    if rk not in p_dict and rk in rec_entry:
+                if not _is_valid_player_role(p_dict.get("role")):
+                    for rk in ("role", "role_inferred_by"):
+                        if rk in rec_entry:
+                            p_dict[rk] = rec_entry[rk]
+                for rk in ("penalty_taker", "is_pk_taker", "fk_taker", "pk_unverified"):
+                    if rk in rec_entry:
                         p_dict[rk] = rec_entry[rk]
 
             if "starter_confirmed" in orig_dict and not isinstance(orig_dict.get("starter_confirmed"), bool):
@@ -488,8 +840,8 @@ def _validate_player_profiles_list(
                     )
                     continue
 
-                if not str(orig_dict.get("role") or "").strip():
-                    if str(p_dict.get("role") or "").strip():
+                if not _is_valid_player_role(orig_dict.get("role")):
+                    if _is_valid_player_role(p_dict.get("role")):
                         warnings.append(
                             f"Perfil '{p_name}' en {side_key} omitió 'role' explícito; reconciliado a '{p_dict['role']}' desde {p_dict.get('role_inferred_by', 'context')}."
                         )
@@ -564,7 +916,7 @@ def _is_referee_confirmed_state(bundle: Dict[str, Any]) -> Tuple[bool, bool]:
         elif r_up not in invalid_empty:
             has_confirmed = True
 
-    nodes = bundle.get("nodes") or bundle.get("graph_nodes") or []
+    nodes, _ = _extract_bundle_nodes_edges(bundle)
     for n in nodes:
         if not isinstance(n, dict):
             continue
@@ -584,13 +936,15 @@ def _is_referee_confirmed_state(bundle: Dict[str, Any]) -> Tuple[bool, bool]:
 def _build_bundle_graph_support_map(nodes: List[Any], edges: List[Any]) -> Dict[str, Dict[str, Any]]:
     """
     Builds an in-memory graph support map from bundle nodes[] and causal_edges[] with 1:1 parity
-    on __meta__.graphed_player_cats and player_cat:{cid}:{slug} for accurate orphan_offers detection.
+    on __meta__.graphed_player_cats, player_cat:{cid}:{slug}, and referee discipline scaffolding
+    (matching PonyHypergraphDB.load_graph_bundle) for accurate orphan_offers detection.
     """
     import re
 
     edge_support_map: Dict[str, Dict[str, Any]] = {}
     player_node_slugs: Dict[str, List[str]] = {}
     player_full_slug: Dict[str, str] = {}
+    ref_node_id: Optional[str] = None
 
     for n in (nodes or []):
         if not isinstance(n, dict):
@@ -598,9 +952,15 @@ def _build_bundle_graph_support_map(nodes: List[Any], edges: List[Any]) -> Dict[
         raw_nid = str(n.get("node_id") or "").strip()
         if not raw_nid:
             continue
+        nid_u = raw_nid.upper()
         ntype_u = str(n.get("node_type") or "").strip().upper()
         raw_lbl = str(n.get("label") or "").strip()
-        if raw_nid.upper().startswith("N_PLAYER_") or ntype_u in ("PLAYER", "PLAYER_ROLE"):
+        lbl_u = raw_lbl.upper()
+        if ref_node_id is None and (
+            "REFEREE" in nid_u or "REFEREE" in ntype_u or "ARBITRO" in lbl_u or "ÁRBITRO" in lbl_u
+        ):
+            ref_node_id = raw_nid
+        if nid_u.startswith("N_PLAYER_") or ntype_u in ("PLAYER", "PLAYER_ROLE"):
             slugs: List[str] = []
             lbl_head = re.split(r"\s*(?:\(|:|,|\[|\s-\s)", raw_lbl, maxsplit=1)[0].strip()
             lbl_slug = _normalize_player_slug(lbl_head).replace(" ", "_")
@@ -617,6 +977,8 @@ def _build_bundle_graph_support_map(nodes: List[Any], edges: List[Any]) -> Dict[
     graphed_player_cats: Set[str] = set()
     player_cat_direct_counts: Dict[Tuple[str, str], int] = {}
     player_cat_mkt_counts: Dict[Tuple[str, str], int] = {}
+    edge_endpoints: Set[str] = set()
+    targeted_cats: Set[str] = set()
 
     for edge in (edges or []):
         if not isinstance(edge, dict):
@@ -625,6 +987,9 @@ def _build_bundle_graph_support_map(nodes: List[Any], edges: List[Any]) -> Dict[
         tgt = str(edge.get("target") or edge.get("target_node_id") or "").strip()
         if not tgt:
             continue
+        if src:
+            edge_endpoints.add(src)
+        edge_endpoints.add(tgt)
         entry = edge_support_map.setdefault(tgt, {"n_edges": 0, "graph_support": 0.70})
         entry["n_edges"] = int(entry["n_edges"]) + 1
         if src in player_node_slugs:
@@ -637,6 +1002,15 @@ def _build_bundle_graph_support_map(nodes: List[Any], edges: List[Any]) -> Dict[
                     player_cat_direct_counts[(pcid, src)] = player_cat_direct_counts.get((pcid, src), 0) + 1
                 else:
                     player_cat_mkt_counts[(pcid, src)] = player_cat_mkt_counts.get((pcid, src), 0) + 1
+
+    if ref_node_id:
+        for ep in edge_endpoints:
+            m_ep = re.match(r"^(?:cat|mkt)_(\d{2})(?:_|\b)", ep.lower())
+            if m_ep:
+                targeted_cats.add(f"cat_{m_ep.group(1)}")
+        for dcat in ("cat_09", "cat_10", "cat_26", "cat_27", "cat_28"):
+            if dcat not in edge_endpoints and dcat not in targeted_cats:
+                edge_support_map[dcat] = {"n_edges": 1, "graph_support": 0.70}
 
     if edge_support_map or graphed_player_cats:
         edge_support_map["__meta__"] = {"graphed_player_cats": sorted(graphed_player_cats)}
@@ -662,6 +1036,129 @@ def _build_bundle_graph_support_map(nodes: List[Any], edges: List[Any]) -> Dict[
             edge_support_map[f"player_cat:{pcid}:{sl}"] = dict(p_entry)
 
     return edge_support_map
+
+
+def _normalize_monotonic_subject(
+    cat_id: str,
+    parent_cat: str,
+    target: str,
+    canon_p: str = "",
+    offer: Optional[Dict[str, Any]] = None,
+) -> str:
+    if cat_id in ("17", "24", "25"):
+        raw_p = str(
+            canon_p
+            or (offer.get("player_name") if isinstance(offer, dict) else "")
+            or (offer.get("goalkeeper_name") if isinstance(offer, dict) else "")
+            or ""
+        ).strip()
+        if raw_p:
+            return _normalize_player_slug(raw_p)
+        if cat_id in ("17", "24"):
+            return _normalize_player_slug(target)
+    if parent_cat in _FIXED_HOME_MONOTONIC_CATS:
+        return "home"
+    if parent_cat in _FIXED_AWAY_MONOTONIC_CATS:
+        return "away"
+    if parent_cat in _FIXED_TOTAL_MONOTONIC_CATS:
+        return "total"
+    tl = str(target or "").strip().lower()
+    if tl in ("home", "local", "1"):
+        return "home"
+    if tl in ("away", "visitante", "2"):
+        return "away"
+    if tl in ("", "match", "total", "both", "ambos"):
+        return "total"
+    return tl
+
+
+def _evaluate_monotonic_groups(
+    monotonic_groups: Dict[Tuple[str, str, str], List[Tuple[float, float, str, str]]],
+    *,
+    spanish_errors: bool = False,
+) -> Tuple[List[str], List[str]]:
+    """
+    Checks Over/Under odds monotonicity per (parent_cat, normalized_subject, direction).
+    Enforces strict hard errors within the same bookmaker/provider (or untagged provider),
+    and emits non-blocking cross-provider vig warnings across distinct named bookmakers
+    so valid multi-bookmaker lines are never falsely rejected.
+    """
+    errors: List[str] = []
+    warnings: List[str] = []
+
+    for (p_cat, tgt, dir_k), items in monotonic_groups.items():
+        if len(items) < 2:
+            continue
+        by_prov: Dict[str, List[Tuple[float, float, str, str]]] = {}
+        for it in items:
+            by_prov.setdefault(it[3], []).append(it)
+
+        for prov_k, p_items in by_prov.items():
+            if len(p_items) < 2:
+                continue
+            sorted_p = sorted(p_items, key=lambda x: x[0])
+            for i in range(len(sorted_p) - 1):
+                l1, o1, k1, _ = sorted_p[i]
+                l2, o2, k2, _ = sorted_p[i + 1]
+                if l2 <= l1 + 1e-6:
+                    continue
+                if dir_k == "over" and o2 < o1 - 1e-6:
+                    if spanish_errors:
+                        errors.append(
+                            f"Invariante de monotonicidad violada (Cat {p_cat} OVER '{tgt}'): "
+                            f"'{k1}' (line={l1}, odds={o1}) vs '{k2}' (line={l2}, odds={o2})."
+                        )
+                    else:
+                        errors.append(
+                            f"Non-monotonic OVER odds in Cat {p_cat} ({tgt}): '{k1}' (line={l1}, odds={o1}) vs '{k2}' (line={l2}, odds={o2})"
+                        )
+                elif dir_k == "under" and o2 > o1 + 1e-6:
+                    if spanish_errors:
+                        errors.append(
+                            f"Invariante de monotonicidad violada (Cat {p_cat} UNDER '{tgt}'): "
+                            f"'{k1}' (line={l1}, odds={o1}) vs '{k2}' (line={l2}, odds={o2})."
+                        )
+                    else:
+                        errors.append(
+                            f"Non-monotonic UNDER odds in Cat {p_cat} ({tgt}): '{k1}' (line={l1}, odds={o1}) vs '{k2}' (line={l2}, odds={o2})"
+                        )
+
+        if len(by_prov) > 1:
+            sorted_all = sorted(items, key=lambda x: x[0])
+            for i in range(len(sorted_all) - 1):
+                l1, o1, k1, pr1 = sorted_all[i]
+                l2, o2, k2, pr2 = sorted_all[i + 1]
+                if l2 <= l1 + 1e-6 or pr1 == pr2:
+                    continue
+                if not pr1 or not pr2:
+                    if dir_k == "over" and o2 < o1 - 1e-6:
+                        if spanish_errors:
+                            errors.append(
+                                f"Invariante de monotonicidad violada (Cat {p_cat} OVER '{tgt}'): "
+                                f"'{k1}' (line={l1}, odds={o1}) vs '{k2}' (line={l2}, odds={o2})."
+                            )
+                        else:
+                            errors.append(
+                                f"Non-monotonic OVER odds in Cat {p_cat} ({tgt}): '{k1}' (line={l1}, odds={o1}) vs '{k2}' (line={l2}, odds={o2})"
+                            )
+                    elif dir_k == "under" and o2 > o1 + 1e-6:
+                        if spanish_errors:
+                            errors.append(
+                                f"Invariante de monotonicidad violada (Cat {p_cat} UNDER '{tgt}'): "
+                                f"'{k1}' (line={l1}, odds={o1}) vs '{k2}' (line={l2}, odds={o2})."
+                            )
+                        else:
+                            errors.append(
+                                f"Non-monotonic UNDER odds in Cat {p_cat} ({tgt}): '{k1}' (line={l1}, odds={o1}) vs '{k2}' (line={l2}, odds={o2})"
+                            )
+                else:
+                    if (dir_k == "over" and o2 < o1 - 1e-6) or (dir_k == "under" and o2 > o1 + 1e-6):
+                        warnings.append(
+                            f"Cross-provider {dir_k.upper()} odds vig inversion in Cat {p_cat} ({tgt}): "
+                            f"'{k1}' ({pr1}, line={l1}, odds={o1}) vs '{k2}' ({pr2}, line={l2}, odds={o2})"
+                        )
+
+    return errors, warnings
 
 
 def _validate_not_offered_categories(bundle: Dict[str, Any]) -> Tuple[List[str], List[str], Dict[str, Any]]:
@@ -859,13 +1356,17 @@ def _collect_bundle_hygiene_warnings(bundle: Dict[str, Any]) -> List[str]:
     import re
 
     warnings: List[str] = []
-    nodes = bundle.get("nodes") or bundle.get("graph_nodes") or []
-    edges = bundle.get("causal_edges") or bundle.get("graph_edges") or []
+    nodes, edges = _extract_bundle_nodes_edges(bundle)
     offers = bundle.get("offers") or []
     sources = bundle.get("sources") or []
     observations = bundle.get("observations") or []
     h_params = bundle.get("home_params") or {}
     a_params = bundle.get("away_params") or {}
+
+    if "nodes" not in bundle and ("graph_nodes" in bundle or "causal_nodes" in bundle):
+        warnings.append("Bundle uses legacy node key ('graph_nodes'/'causal_nodes'); prefer canonical 'nodes'")
+    if "causal_edges" not in bundle and ("graph_edges" in bundle or "edges" in bundle):
+        warnings.append("Bundle uses legacy edge key ('graph_edges'/'edges'); prefer canonical 'causal_edges'")
 
     node_epistemic: Dict[str, str] = {}
     has_low_block_node = False
@@ -882,17 +1383,32 @@ def _collect_bundle_hygiene_warnings(bundle: Dict[str, Any]) -> List[str]:
                 has_low_block_node = True
 
     escalated: List[str] = []
+    non_canonical_rels: List[str] = []
+    legacy_edge_ep_keys = 0
     for edge in edges:
         if not isinstance(edge, dict):
             continue
+        if ("source" not in edge and "source_node_id" in edge) or ("target" not in edge and "target_node_id" in edge):
+            legacy_edge_ep_keys += 1
         etag = str(edge.get("epistemic_tag") or edge.get("epistemic_status") or "EXTRACTED").strip().upper()
         src = str(edge.get("source") or edge.get("source_node_id") or "").strip()
+        tgt = str(edge.get("target") or edge.get("target_node_id") or "").strip()
+        rel_l = str(edge.get("relation") or edge.get("mechanism") or edge.get("edge_type") or "").strip().lower()
+        if rel_l in ("inhibited", "attenuated"):
+            non_canonical_rels.append(f"{src}->{tgt}({rel_l})")
         if etag == "EXTRACTED" and src and node_epistemic.get(src) == "INFERRED":
-            tgt = str(edge.get("target") or edge.get("target_node_id") or "").strip()
             escalated.append(f"{src}->{tgt}")
     if escalated:
         warnings.append(
             f"{len(escalated)} causal_edge(s) with epistemic_tag='EXTRACTED' connect from INFERRED node(s): {escalated[:4]}"
+        )
+    if legacy_edge_ep_keys:
+        warnings.append(
+            f"{legacy_edge_ep_keys} causal_edge(s) use 'source_node_id'/'target_node_id' instead of canonical 'source'/'target'"
+        )
+    if non_canonical_rels:
+        warnings.append(
+            f"{len(non_canonical_rels)} causal_edge(s) use non-canonical relation ('inhibited'/'attenuated'); prefer 'prevented' or 'contradicts': {non_canonical_rels[:4]}"
         )
 
     source_providers_exact: Set[str] = set()
@@ -942,14 +1458,19 @@ def _collect_bundle_hygiene_warnings(bundle: Dict[str, Any]) -> List[str]:
     missing_providers: List[str] = []
     seen_missing_prov: Set[str] = set()
     has_discipline_offers = False
+    cat05_team_targets: List[str] = []
     for offer in offers:
         if not isinstance(offer, dict):
             continue
-        if str(offer.get("offer_status", "AVAILABLE")).strip().upper() == "NOT_OFFERED_VERIFIED":
+        if str(offer.get("offer_status", "AVAILABLE")).strip().upper() in ("NOT_OFFERED_VERIFIED", "NOT_OFFERED", "UNAVAILABLE"):
             continue
         cid_o = str(offer.get("category_id", "")).zfill(2)
         if cid_o in ("09", "10", "26", "27", "28"):
             has_discipline_offers = True
+        if cid_o == "05":
+            tgt_o = str(offer.get("target") or "").strip().lower()
+            if tgt_o in ("home", "away", "local", "visitante") and not offer.get("is_synthetic_benchmark"):
+                cat05_team_targets.append(f"{offer.get('selection_key', '?')}({tgt_o})")
         raw_prov = str(offer.get("provider") or offer.get("bookmaker") or "").strip()
         if not raw_prov:
             continue
@@ -958,6 +1479,10 @@ def _collect_bundle_hygiene_warnings(bundle: Dict[str, Any]) -> List[str]:
             if prov_l not in seen_missing_prov:
                 seen_missing_prov.add(prov_l)
                 missing_providers.append(raw_prov)
+    if cat05_team_targets:
+        warnings.append(
+            f"Cat 05 ('goles_mas_menos') offer(s) specify team target instead of canonical match 'total': {cat05_team_targets[:6]}"
+        )
     if missing_providers:
         warnings.append(
             f"Offer provider(s) absent from sources[]: {missing_providers[:8]}"
@@ -1135,8 +1660,7 @@ def compute_reasoning_completeness_audit(
     and flags 'lazy agent' shortcuts (shallow market scans, missing 22 profiles, orphan offers,
     missing inhibitory counter-mechanisms, missing venue/set-piece/coach/calendar, or weak provenance).
     """
-    nodes = bundle.get("nodes") or bundle.get("graph_nodes") or []
-    edges = bundle.get("causal_edges") or bundle.get("graph_edges") or []
+    nodes, edges = _extract_bundle_nodes_edges(bundle)
     offers = bundle.get("offers") or []
     sources = bundle.get("sources") or []
     observations = bundle.get("observations") or []
@@ -1167,15 +1691,7 @@ def compute_reasoning_completeness_audit(
             from pony_engine.catalog_40 import CATALOG_BY_ID
             from pony_engine.hypergraph_db import resolve_market_graph_support
 
-            e_map: Dict[str, Dict[str, Any]] = {}
-            for e in edges:
-                if not isinstance(e, dict):
-                    continue
-                tgt = str(e.get("target") or e.get("target_node_id") or "").strip()
-                if not tgt:
-                    continue
-                ent = e_map.setdefault(tgt, {"n_edges": 0, "causal_support": 0.75})
-                ent["n_edges"] += 1
+            e_map = _build_bundle_graph_support_map(nodes, edges)
             orph_cnt = 0
             for o in real_offers:
                 cid = str(o.get("category_id", "")).zfill(2)
@@ -1207,27 +1723,55 @@ def compute_reasoning_completeness_audit(
 
     h_profs = _extract_profs(h_params.get("player_profiles"))
     a_profs = _extract_profs(a_params.get("player_profiles"))
-    h_prof_cnt = len(h_profs)
-    a_prof_cnt = len(a_profs)
+    h_xi_profs = [p for p in h_profs if _is_active_xi_candidate(p)]
+    a_xi_profs = [p for p in a_profs if _is_active_xi_candidate(p)]
+    h_prof_cnt = len(h_xi_profs)
+    a_prof_cnt = len(a_xi_profs)
     roles_complete = bool(
-        h_profs
-        and a_profs
-        and all(bool(str(p.get("role") or "").strip()) for p in (h_profs + a_profs))
+        h_xi_profs
+        and a_xi_profs
+        and all(_is_valid_player_role(p.get("role")) for p in (h_xi_profs + a_xi_profs))
     )
 
     edges_cnt = sum(1 for e in edges if isinstance(e, dict))
     nodes_cnt = sum(1 for n in nodes if isinstance(n, dict))
-    _inhib_rels = {"inhibited", "inhibits", "blocked", "blocks", "attenuated", "attenuates", "constrained", "constrains", "contradicts"}
+    _inhib_rels = {
+        "prevented",
+        "prevents",
+        "contradicts",
+        "contradicted",
+        "inhibited",
+        "inhibits",
+        "blocked",
+        "blocks",
+        "attenuated",
+        "attenuates",
+        "constrained",
+        "constrains",
+        "counteracts",
+        "suppresses",
+        "suppressed",
+    }
     has_inhibitory_edge = False
     for e in edges:
         if not isinstance(e, dict):
             continue
-        rel = str(e.get("relation") or e.get("edge_type") or "").strip().lower()
+        rel = str(
+            e.get("relation")
+            or e.get("mechanism")
+            or e.get("relation_type")
+            or e.get("edge_type")
+            or ""
+        ).strip().lower()
         try:
             w_val = float(e.get("weight", 0.5))
         except (TypeError, ValueError):
             w_val = 0.5
-        if rel in _inhib_rels or w_val < 0.0:
+        try:
+            pol_val = float(e.get("polarity", 1))
+        except (TypeError, ValueError):
+            pol_val = 1.0
+        if rel in _inhib_rels or w_val < 0.0 or pol_val < 0.0:
             has_inhibitory_edge = True
             break
 
@@ -1244,7 +1788,7 @@ def compute_reasoning_completeness_audit(
             0.55 * min(1.0, real_offers_cnt / 45.0) + 0.45 * (partitioned_total / 40.0),
         )
 
-    # Dimension 3 (0.16): 22-player profiles & explicit tactical roles
+    # Dimension 3 (0.16): 22-player XI profiles & explicit tactical roles
     d3_profiles = (
         0.45 * min(1.0, h_prof_cnt / 11.0)
         + 0.45 * min(1.0, a_prof_cnt / 11.0)
@@ -1260,8 +1804,8 @@ def compute_reasoning_completeness_audit(
     )
 
     # Dimension 5 (0.14): 5 Scout context sub-pillars (coach+tenure, rest+21d, referee, venue, set_piece_audit)
-    h_coach = str(h_params.get("coach") or bundle.get("home_coach") or "").strip()
-    a_coach = str(a_params.get("coach") or bundle.get("away_coach") or "").strip()
+    h_coach = _extract_coach_name(h_params, bundle, "home") or ""
+    a_coach = _extract_coach_name(a_params, bundle, "away") or ""
     coach_ok = (
         bool(h_coach and h_coach.upper() != "DT_UNCONFIRMED")
         and bool(a_coach and a_coach.upper() != "DT_UNCONFIRMED")
@@ -1442,6 +1986,8 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
         bundle = json.loads(raw_content)
     except Exception as exc:
         return False, f"input_bundle.json contiene JSON inválido: {exc}"
+    if not isinstance(bundle, dict):
+        return False, "input_bundle.json debe ser un objeto JSON en la raíz."
 
     from pony_engine.catalog_40 import CATALOG_BY_ID, FORBIDDEN_MARKET_KEYWORDS, is_period_allowed
 
@@ -1460,11 +2006,12 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
     if not isinstance(h_raw, (list, dict)) or not isinstance(a_raw, (list, dict)):
         return False, "home_params/away_params 'player_profiles' debe ser list o dict (recibido tipo inválido)."
 
+    nodes_list, edges_list = _extract_bundle_nodes_edges(bundle)
     prof_errors, prof_warnings = _validate_player_profiles_list(
         h_raw,
         a_raw,
-        nodes=bundle.get("nodes"),
-        edges=bundle.get("causal_edges"),
+        nodes=nodes_list or None,
+        edges=edges_list or None,
         set_piece_info=bundle.get("set_piece_gate") or bundle.get("set_piece_audit"),
         home_name=str(h_params.get("name") or "Home"),
         away_name=str(a_params.get("name") or "Away"),
@@ -1477,21 +2024,34 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
         return False, no_errors[0]
 
     hygiene_warnings = list(prof_warnings) + list(no_warnings) + _collect_bundle_hygiene_warnings(bundle)
+    profile_status_by_name: Dict[str, str] = {}
+    for p_cont in (h_raw, a_raw):
+        p_iter = (
+            p_cont
+            if isinstance(p_cont, list)
+            else ([dict(pv, player=pv.get("player") or pk) for pk, pv in p_cont.items() if isinstance(pv, dict)] if isinstance(p_cont, dict) else [])
+        )
+        for p_it in p_iter:
+            if isinstance(p_it, dict):
+                p_nm = str(p_it.get("player") or p_it.get("player_name") or p_it.get("name") or "").strip()
+                if p_nm:
+                    profile_status_by_name[p_nm] = str(p_it.get("status") or "").strip().upper()
+
     h_profiles = (
         {str(p.get("player") or p.get("player_name") or p.get("name") or "").strip() for p in h_raw if isinstance(p, dict)}
         if isinstance(h_raw, list)
-        else {str(k).strip() for k in h_raw.keys()}
+        else {str(v.get("player") or k).strip() if isinstance(v, dict) else str(k).strip() for k, v in h_raw.items()}
     )
     a_profiles = (
         {str(p.get("player") or p.get("player_name") or p.get("name") or "").strip() for p in a_raw if isinstance(p, dict)}
         if isinstance(a_raw, list)
-        else {str(k).strip() for k in a_raw.keys()}
+        else {str(v.get("player") or k).strip() if isinstance(v, dict) else str(k).strip() for k, v in a_raw.items()}
     )
     all_profiles = {p for p in (h_profiles | a_profiles) if p}
     player_aliases = bundle.get("player_aliases") or {}
 
     seen_sel_keys: set[str] = set()
-    monotonic_groups: dict[tuple[str, str, str], list[tuple[float, float, str]]] = {}
+    monotonic_groups: dict[tuple[str, str, str], list[tuple[float, float, str, str]]] = {}
 
     for idx, offer in enumerate(bundle.get("offers", [])):
         if not isinstance(offer, dict):
@@ -1502,7 +2062,7 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
         seen_sel_keys.add(sel_key)
 
         offer_status = str(offer.get("offer_status", "AVAILABLE")).strip().upper()
-        if offer_status == "NOT_OFFERED_VERIFIED":
+        if offer_status in ("NOT_OFFERED_VERIFIED", "NOT_OFFERED", "UNAVAILABLE"):
             continue
 
         cat_id = str(offer.get("category_id", "")).zfill(2)
@@ -1551,12 +2111,20 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
                 return False, f"Oferta de jugador '{sel_key}' {msg_p}"
             if canon_p and "player_name" not in offer:
                 offer["player_name"] = canon_p
+            if canon_p and profile_status_by_name.get(canon_p) in _UNAVAILABLE_PLAYER_STATUSES:
+                hygiene_warnings.append(
+                    f"Player offer '{sel_key}' (Cat {cat_id}) targets unavailable player '{canon_p}' (status={profile_status_by_name[canon_p]})"
+                )
         elif cat_id == "25" and all_profiles:
             cand_gk = candidate_player or offer.get("goalkeeper_name") or ""
             if cand_gk:
                 ok_gk, _, c_gk = _resolve_player_target(cand_gk, all_profiles, aliases=player_aliases)
                 if ok_gk and c_gk:
                     canon_p = c_gk
+                    if profile_status_by_name.get(canon_p) in _UNAVAILABLE_PLAYER_STATUSES:
+                        hygiene_warnings.append(
+                            f"GK offer '{sel_key}' (Cat 25) targets unavailable goalkeeper '{canon_p}' (status={profile_status_by_name[canon_p]})"
+                        )
 
         if cat_id in ("17", "24", "25") and offer.get("dnp_rule_verified") is False:
             return False, f"Oferta de jugador/arquero '{sel_key}' (Cat {cat_id}) tiene dnp_rule_verified=False."
@@ -1590,41 +2158,24 @@ def _validate_input_bundle_content(raw_content: str) -> tuple[bool, str]:
             direction in ("over", "under")
             and line_val is not None
             and odds_val is not None
+            and not offer.get("is_synthetic_benchmark")
         ):
             try:
                 f_line = float(line_val)
                 f_odds = float(odds_val)
                 spec = CATALOG_BY_ID[cat_id]
                 parent_cat = spec.parent_category_id or cat_id
-                subj_key = (
-                    _normalize_player_slug(str(canon_p or offer.get("player_name") or offer.get("goalkeeper_name") or target))
-                    if cat_id in ("17", "24", "25")
-                    else target.strip().lower()
-                )
+                subj_key = _normalize_monotonic_subject(cat_id, parent_cat, target, canon_p=canon_p, offer=offer)
+                prov_key = str(offer.get("provider") or offer.get("bookmaker") or "").strip().lower()
                 grp_key = (parent_cat, subj_key, direction)
-                monotonic_groups.setdefault(grp_key, []).append((f_line, f_odds, sel_key))
+                monotonic_groups.setdefault(grp_key, []).append((f_line, f_odds, sel_key, prov_key))
             except (TypeError, ValueError):
                 pass
 
-    for (p_cat, tgt, dir_k), items in monotonic_groups.items():
-        if len(items) > 1:
-            sorted_items = sorted(items, key=lambda x: x[0])
-            for i in range(len(sorted_items) - 1):
-                l1, o1, k1 = sorted_items[i]
-                l2, o2, k2 = sorted_items[i + 1]
-                if l2 > l1 + 1e-9:
-                    if dir_k == "over" and o2 < o1 - 1e-9:
-                        return (
-                            False,
-                            f"Invariante de monotonicidad violada (Cat {p_cat} OVER '{tgt}'): "
-                            f"'{k1}' (line={l1}, odds={o1}) vs '{k2}' (line={l2}, odds={o2}).",
-                        )
-                    if dir_k == "under" and o2 > o1 + 1e-9:
-                        return (
-                            False,
-                            f"Invariante de monotonicidad violada (Cat {p_cat} UNDER '{tgt}'): "
-                            f"'{k1}' (line={l1}, odds={o1}) vs '{k2}' (line={l2}, odds={o2}).",
-                        )
+    mono_errors, mono_warnings = _evaluate_monotonic_groups(monotonic_groups, spanish_errors=True)
+    if mono_errors:
+        return False, mono_errors[0]
+    hygiene_warnings.extend(mono_warnings)
     if hygiene_warnings:
         return True, "OK | WARN: " + "; ".join(hygiene_warnings)
     return True, "OK"
@@ -1640,18 +2191,50 @@ _DESTRUCTIVE_VERBS = {
     "del", "erase", "rd", "rmdir", "format", "format-volume",
 }
 _SHELL_WRAPPERS = {"cmd", "powershell", "pwsh", "bash", "sh"}
+_TRANSPARENT_CMD_WRAPPERS = {"rtk", "uv"}
 
 
 def _split_command_segments(cmd: str) -> List[str]:
-    """Splits a shell command line into pipeline/statement segments outside quotes."""
+    """Splits a shell command line into pipeline/statement segments outside quotes and PowerShell here-strings."""
     segments: List[str] = []
     cur: List[str] = []
     in_single = False
     in_double = False
+    in_here_single = False
+    in_here_double = False
     i = 0
     n = len(cmd)
     while i < n:
         ch = cmd[i]
+        if in_here_single:
+            cur.append(ch)
+            if ch == "\n" and cmd[i + 1 : i + 3] == "'@":
+                cur.append("'@")
+                i += 3
+                in_here_single = False
+                continue
+            i += 1
+            continue
+        if in_here_double:
+            cur.append(ch)
+            if ch == "\n" and cmd[i + 1 : i + 3] == '"@':
+                cur.append('"@')
+                i += 3
+                in_here_double = False
+                continue
+            i += 1
+            continue
+        if not in_single and not in_double and ch == "@" and i + 2 < n:
+            if cmd[i + 1] == "'" and cmd[i + 2] in ("\r", "\n"):
+                in_here_single = True
+                cur.append("@'")
+                i += 2
+                continue
+            if cmd[i + 1] == '"' and cmd[i + 2] in ("\r", "\n"):
+                in_here_double = True
+                cur.append('@"')
+                i += 2
+                continue
         if ch == "'" and not in_double:
             in_single = not in_single
             cur.append(ch)
@@ -1726,29 +2309,53 @@ def _is_protected_target(raw_arg: str, verb: str) -> bool:
 
 def _detect_destructive_command(cmd: str, depth: int = 0) -> Optional[str]:
     """Detects destructive PowerShell/cmd/POSIX commands targeting root drives or D:\\GOAL\\memory."""
-    if not cmd or depth > 3:
+    if not cmd or depth > 4:
         return None
     import shlex
 
     for seg in _split_command_segments(cmd):
+        seg_clean = seg.lstrip()
+        while seg_clean.startswith("&"):
+            seg_clean = seg_clean[1:].lstrip()
+        if not seg_clean:
+            continue
         try:
-            tokens = shlex.split(seg, posix=False)
+            tokens = shlex.split(seg_clean, posix=False)
         except ValueError:
-            tokens = seg.split()
+            tokens = seg_clean.split()
         if not tokens:
             continue
         while len(tokens) > 1 and tokens[0].strip('"\'') == "&":
             tokens = tokens[1:]
-        head = Path(tokens[0].strip('"\'').replace("\\", "/")).name.lower()
+        tok0 = tokens[0].strip('"\'').lstrip("&").strip('"\'')
+        if not tok0:
+            continue
+        head = Path(tok0.replace("\\", "/")).name.lower()
         if head.endswith(".exe"):
             head = head[:-4]
 
         if head in _SAFE_READONLY_COMMANDS:
             continue
 
+        if head in _TRANSPARENT_CMD_WRAPPERS:
+            rem = tokens[1:]
+            while rem:
+                r0 = rem[0].strip('"\'')
+                r0_l = r0.lower()
+                if r0_l in ("bypass", "proxy", "run") or r0.startswith("-"):
+                    rem = rem[1:]
+                    continue
+                break
+            if rem:
+                matched_w = _detect_destructive_command(" ".join(rem), depth=depth + 1)
+                if matched_w:
+                    return matched_w
+            continue
+
         if head in _SHELL_WRAPPERS:
             for idx, tok in enumerate(tokens[1:], start=1):
-                if tok.strip('"\'').lower() in ("/c", "-c", "-command"):
+                flag_l = tok.strip('"\'').lower()
+                if flag_l in ("/c", "-c", "-command"):
                     inner_tokens = tokens[idx + 1 :]
                     if inner_tokens:
                         if len(inner_tokens) == 1:
@@ -1758,6 +2365,20 @@ def _detect_destructive_command(cmd: str, depth: int = 0) -> Optional[str]:
                         matched = _detect_destructive_command(inner_cmd, depth=depth + 1)
                         if matched:
                             return matched
+                    break
+                if head in ("powershell", "pwsh") and flag_l in ("-e", "-ec", "-enc", "-encodedcommand"):
+                    if idx + 1 < len(tokens):
+                        import base64
+
+                        b64_tok = tokens[idx + 1].strip().strip('"').strip("'")
+                        try:
+                            dec_cmd = base64.b64decode(b64_tok).decode("utf-16le", errors="ignore")
+                        except Exception:
+                            dec_cmd = ""
+                        if dec_cmd:
+                            matched_enc = _detect_destructive_command(dec_cmd, depth=depth + 1)
+                            if matched_enc:
+                                return matched_enc
                     break
             continue
 
@@ -1823,37 +2444,12 @@ def handle_pre_tool() -> None:
             if Path(raw_path.replace("\\", "/")).name.lower() == "input_bundle.json":
                 target_str = str(args.get("Target", ""))
                 replacement_raw = str(args.get("Replacement", ""))
-                replacement = replacement_raw.lower()
-
-                for kw in _FORBIDDEN_MARKET_KEYWORDS:
-                    if f'"{kw}"' in replacement or f"_{kw}_" in replacement:
-                        print(
-                            json.dumps(
-                                {
-                                    "decision": "deny",
-                                    "reason": f"Bloqueado por PreToolUse Gate PONY-ULTRA 3.6: edición en input_bundle.json introduce término prohibido no-FT_90 ({kw}).",
-                                }
-                            )
-                        )
-                        return
-
                 file_obj = Path(raw_path)
+                validated_full_patch = False
+
                 if file_obj.exists() and target_str:
                     try:
                         existing_text = file_obj.read_text(encoding="utf-8")
-                        if target_str in existing_text:
-                            patched_text = existing_text.replace(target_str, replacement_raw)
-                            ok, msg = _validate_input_bundle_content(patched_text)
-                            if not ok:
-                                print(
-                                    json.dumps(
-                                        {
-                                            "decision": "deny",
-                                            "reason": f"Bloqueado por PreToolUse Gate PONY-ULTRA 3.6 (edit_file): {msg}",
-                                        }
-                                    )
-                                )
-                                return
                     except Exception as read_exc:
                         print(
                             json.dumps(
@@ -1864,12 +2460,41 @@ def handle_pre_tool() -> None:
                             )
                         )
                         return
+                    if target_str in existing_text:
+                        patched_text = existing_text.replace(target_str, replacement_raw)
+                        ok, msg = _validate_input_bundle_content(patched_text)
+                        if not ok:
+                            print(
+                                json.dumps(
+                                    {
+                                        "decision": "deny",
+                                        "reason": f"Bloqueado por PreToolUse Gate PONY-ULTRA 3.6 (edit_file): {msg}",
+                                    }
+                                )
+                            )
+                            return
+                        validated_full_patch = True
+
+                if not validated_full_patch:
+                    replacement = replacement_raw.lower()
+                    for kw in _FORBIDDEN_MARKET_KEYWORDS:
+                        if f'"{kw}"' in replacement or f"_{kw}_" in replacement:
+                            print(
+                                json.dumps(
+                                    {
+                                        "decision": "deny",
+                                        "reason": f"Bloqueado por PreToolUse Gate PONY-ULTRA 3.6: edición en input_bundle.json introduce término prohibido no-FT_90 ({kw}).",
+                                    }
+                                )
+                            )
+                            return
 
         print(json.dumps({"decision": "allow"}))
     except Exception as exc:
         try:
             if "site" not in sys.modules:
                 import site
+
                 site.main()
             from pony_engine.sentry_telemetry import capture_sentry_exception, flush_sentry
 
@@ -1893,6 +2518,16 @@ def handle_pre_tool() -> None:
 
 
 def main() -> None:
+    if hasattr(sys.stdout, "reconfigure") and not hasattr(sys.stdout, "getvalue"):
+        try:
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+    if hasattr(sys.stdin, "reconfigure") and not hasattr(sys.stdin, "getvalue"):
+        try:
+            sys.stdin.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
     mode = sys.argv[1] if len(sys.argv) > 1 else "pre-tool"
     if mode == "session-start":
         handle_session_start()

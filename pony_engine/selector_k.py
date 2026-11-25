@@ -56,6 +56,169 @@ def is_collective_match_market(c: Dict[str, Any]) -> bool:
     return not is_individual_player_market(c)
 
 
+def _binary_shannon_entropy(prob: float) -> float:
+    """
+    Binary Shannon information entropy H2(p) = -p*log2(p) - (1-p)*log2(1-p) in [0, 1] bits.
+    Purely a function of model probability (0% reliance on odds_decimal / EV).
+    """
+    p = max(1e-6, min(1.0 - 1e-6, float(prob)))
+    return -(p * math.log2(p) + (1.0 - p) * math.log2(1.0 - p))
+
+
+def _canonical_collective_ladder_key(c: Dict[str, Any]) -> Optional[Tuple[str, str, str]]:
+    """
+    Returns (parent_cat, canonical_subject, canonical_direction) for collective threshold ladders
+    (O/U and Asian Handicap), or None if not a collective lined threshold market.
+    """
+    if is_individual_player_market(c):
+        return None
+    raw_line = c.get("line")
+    if raw_line is None or isinstance(raw_line, bool):
+        return None
+    try:
+        float(raw_line)
+    except (ValueError, TypeError):
+        return None
+
+    cat = str(c.get("category_id", "")).zfill(2)
+    spec = CATALOG_BY_ID.get(cat)
+    parent = str(spec.parent_category_id).zfill(2) if (spec and spec.parent_category_id) else cat
+    raw_tgt = str(c.get("target", "")).strip().lower()
+    raw_dir = str(c.get("direction", "")).strip().lower()
+
+    if parent in ("11", "14", "18", "21", "27", "29", "32", "35", "38") or raw_tgt in ("home", "local"):
+        canon_subj = "home"
+    elif parent in ("12", "15", "19", "22", "28", "30", "33", "36", "39") or raw_tgt in ("away", "visitante"):
+        canon_subj = "away"
+    else:
+        canon_subj = "total"
+
+    if raw_dir in ("over", "mas", "más", "o"):
+        canon_dir = "over"
+    elif raw_dir in ("under", "menos", "u"):
+        canon_dir = "under"
+    elif parent == "06":
+        if raw_dir in ("1", "home", "local") or canon_subj == "home":
+            canon_dir = "home_ah"
+            canon_subj = "home"
+        elif raw_dir in ("2", "away", "visitante") or canon_subj == "away":
+            canon_dir = "away_ah"
+            canon_subj = "away"
+        else:
+            return None
+    else:
+        return None
+
+    return (parent, canon_subj, canon_dir)
+
+
+def _annotate_ladder_floor_redundancy(
+    candidates: List[Dict[str, Any]],
+    min_robustness_threshold: float = 0.52,
+) -> None:
+    """
+    Pure Model / Information-Theoretic Intra-Ladder Floor Calibration (Regla Inmutable 01: 0% odds_decimal/EV):
+    On multi-line collective threshold ladders (e.g. Total Goals Over {1.5, 2.5, 3.5} or Total Corners
+    Over {7.5, 8.5, 9.5}), raw monotonic thresholds share the same random variable S and category causal
+    node, so ultra-floor/ceiling tail rungs (P >= 0.845, H2(P) <= 0.62 bits) would otherwise trivially
+    dominate substantive interior tactical lines solely by probability padding.
+    When a stricter interior rung on the SAME ladder already clears strong structural robustness
+    (P >= 0.68, ci_95_low >= 0.62, score >= max(0.62, min_robustness_threshold), non-frustrated, non-orphan,
+    non-divergent, non-inhibited) and the outer rung has no exclusive line-specific causal edge, the outer
+    tail rung is marked `redundant_ladder_floor = True` and attenuated in favour of the substantive rung.
+    """
+    ladders: Dict[Tuple[str, str, str], List[Dict[str, Any]]] = {}
+    for c in candidates:
+        if c.get("redundant_ladder_floor"):
+            if "_pre_ladder_tact" in c:
+                c["tactical_support_score"] = round(float(c.pop("_pre_ladder_tact")), 4)
+            if "_pre_ladder_tail" in c:
+                c["tail_safety"] = round(float(c.pop("_pre_ladder_tail")), 4)
+            if "_pre_ladder_univ" in c:
+                c["universal_robustness_score"] = round(float(c.pop("_pre_ladder_univ")), 5)
+        c["binary_shannon_entropy"] = round(_binary_shannon_entropy(float(c.get("probability", 0.5))), 4)
+        c["redundant_ladder_floor"] = False
+        c["ladder_floor_penalty"] = 0.0
+        c.pop("superseded_by_selection_key", None)
+
+        if c.get("is_synthetic_benchmark") or c.get("is_not_offered_benchmark") or c.get("status", "OK") == "NO_DISPONIBLE":
+            continue
+        l_key = _canonical_collective_ladder_key(c)
+        if l_key is not None:
+            ladders.setdefault(l_key, []).append(c)
+
+    robust_floor = max(0.62, float(min_robustness_threshold))
+    for (_, _, canon_dir), rungs in ladders.items():
+        if len(rungs) < 2:
+            continue
+        base_snap = {
+            id(r): (
+                float(r.get("tactical_support_score", 0.70)),
+                float(r.get("tail_safety", 0.70)),
+                float(r.get("universal_robustness_score", 0.0)),
+            )
+            for r in rungs
+        }
+        for c_outer in rungs:
+            p_outer = float(c_outer.get("probability", 0.0))
+            if p_outer < 0.845:
+                continue
+            l_outer = float(c_outer["line"])
+            outer_has_line_edge = bool(c_outer.get("has_explicit_line_graph_edge", False))
+
+            substantive_inners: List[Dict[str, Any]] = []
+            for c_inner in rungs:
+                if c_inner is c_outer:
+                    continue
+                l_inner = float(c_inner["line"])
+                is_stricter = (l_inner > l_outer + 1e-6) if canon_dir == "over" else (l_inner < l_outer - 1e-6)
+                if not is_stricter:
+                    continue
+                if outer_has_line_edge and not bool(c_inner.get("has_explicit_line_graph_edge", False)):
+                    continue
+                p_in = float(c_inner.get("probability", 0.0))
+                ci_in = float(c_inner.get("ci_95_low", 0.0))
+                _, _, u_in = base_snap[id(c_inner)]
+                if (
+                    0.68 <= p_in < 0.855
+                    and ci_in >= 0.62
+                    and u_in >= robust_floor
+                    and float(c_inner.get("frustration_penalty", 0.0)) < 0.40
+                    and not c_inner.get("graph_orphan", False)
+                    and not c_inner.get("market_line_divergence_warn", False)
+                    and not c_inner.get("graph_inhibited", False)
+                ):
+                    substantive_inners.append(c_inner)
+
+            if substantive_inners:
+                best_inner = max(
+                    substantive_inners,
+                    key=lambda x: (
+                        base_snap[id(x)][2]
+                        * (0.70 + 0.30 * _binary_shannon_entropy(float(x.get("probability", 0.5)))),
+                        float(x.get("ci_95_low", 0.0)),
+                    ),
+                )
+                outer_tact, outer_tail, outer_univ = base_snap[id(c_outer)]
+                inner_tact, inner_tail, _ = base_snap[id(best_inner)]
+                pen = round(min(0.16, 0.08 + 0.45 * max(0.0, p_outer - 0.82)), 4)
+                c_outer["_pre_ladder_tact"] = outer_tact
+                c_outer["_pre_ladder_tail"] = outer_tail
+                c_outer["_pre_ladder_univ"] = outer_univ
+                c_outer["redundant_ladder_floor"] = True
+                c_outer["ladder_floor_penalty"] = pen
+                c_outer["superseded_by_selection_key"] = str(best_inner["selection_key"])
+                c_outer["tactical_support_score"] = round(
+                    max(0.05, min(outer_tact - 0.06, inner_tact - 0.03)),
+                    4,
+                )
+                c_outer["tail_safety"] = round(
+                    max(0.05, min(outer_tail, inner_tail - 0.02)),
+                    4,
+                )
+                c_outer["universal_robustness_score"] = round(outer_univ - pen, 5)
+
+
 def _extract_raw_pareto_axes(c: Dict[str, Any]) -> Tuple[float, float, float, float]:
     return (
         float(c["ci_95_low"]),
@@ -573,6 +736,10 @@ def evaluate_universal_eligibility(
     raw_dom_side = str(meta_info.get("dominant_side") or "home").strip().lower()
     dominant_side = raw_dom_side if raw_dom_side in ("home", "away") else "home"
     subordinate_side = "away" if dominant_side == "home" else "home"
+    raw_gpc = meta_info.get("graphed_player_cats")
+    if raw_gpc is None:
+        raw_gpc = meta_info.get("graphed_player_categories")
+    graphed_player_cats = {str(x).zfill(2) for x in raw_gpc} if isinstance(raw_gpc, (list, tuple, set)) else set()
     has_active_graph = any(k != "__meta__" for k in graph_map.keys())
     norm_ck_map = (
         {str(k).strip().lower().replace(".", "_"): v for k, v in contradictions_by_node.items()}
@@ -657,9 +824,23 @@ def evaluate_universal_eligibility(
             and float(sim_res.get("expected_stat", 1.0)) <= 0.05
             and prob >= 0.95
         )
-        if (cat_id in ("01", "02", "03") and prob > 0.89) or is_zero_var_under or "trivial" in sel_key.lower() or offer.get("is_trivial", False):
+        is_ind_player_offer = is_individual_player_market(offer)
+        is_synth_bench_offer = bool(offer.get("is_synthetic_benchmark", False))
+        is_trivial_prob_line = (
+            not is_ind_player_offer
+            and not is_synth_bench_offer
+            and prob > 0.89
+        )
+        if is_trivial_prob_line or is_zero_var_under or "trivial" in sel_key.lower() or offer.get("is_trivial", False):
             rejected.append({"selection_key": sel_key, "category_id": cat_id, "reason": "TRIVIAL_LOW_INFORMATION_LINE"})
             continue
+
+        resolved_player_name = str(
+            sim_res.get("resolved_player")
+            or offer.get("player_name")
+            or offer.get("goalkeeper_name")
+            or ""
+        ).strip()
 
         offer_dir = str(offer.get("direction", "OVER")).upper()
         offer_tgt = str(offer.get("target", "")).strip().lower()
@@ -692,9 +873,20 @@ def evaluate_universal_eligibility(
             elif offer_tgt == "match":
                 tgt_aliases.append("total")
 
-        line_tok = ""
+        line_toks: List[str] = []
         if norm_line is not None:
-            line_tok = (f"{norm_line:g}" if norm_line != int(norm_line) else f"{norm_line:.1f}").replace(".", "_")
+            base_ltok = (f"{norm_line:g}" if norm_line != int(norm_line) else f"{norm_line:.1f}").replace(".", "_")
+            line_toks.append(base_ltok)
+            abs_nl = abs(norm_line)
+            abs_ltok = (f"{abs_nl:g}" if abs_nl != int(abs_nl) else f"{abs_nl:.1f}").replace(".", "_")
+            if norm_line < 0:
+                for sl_tok in (f"m{abs_ltok}", f"minus_{abs_ltok}", f"neg_{abs_ltok}"):
+                    if sl_tok not in line_toks:
+                        line_toks.append(sl_tok)
+            elif norm_line > 0 and cat_id == "06":
+                for sl_tok in (f"p{abs_ltok}", f"plus_{abs_ltok}"):
+                    if sl_tok not in line_toks:
+                        line_toks.append(sl_tok)
 
         has_opposing_side_clash = (
             offer_tgt in ("home", "local") and raw_dir_l in ("2", "away", "visitante", "x2", "draw_or_away", "x_2")
@@ -703,11 +895,27 @@ def evaluate_universal_eligibility(
         )
 
         conflict_cands: List[str] = [str(sel_key).strip().lower().replace(".", "_")]
-        if line_tok:
+        if is_ind_player_offer and cat_id in ("17", "24", "25"):
+            p_conf_slug = _norm_player_name(resolved_player_name or offer_tgt).replace(" ", "_")
+            if p_conf_slug:
+                conflict_cands.append(f"player_cat:{cat_id}:{p_conf_slug}")
+                p_parts = [pt for pt in p_conf_slug.split("_") if pt]
+                if len(p_parts) >= 2 and len(p_parts[-1]) >= 4:
+                    surname_matches = [
+                        ck_k for ck_k in norm_ck_map.keys()
+                        if ck_k.startswith(f"player_cat:{cat_id}:") and ck_k.endswith(p_parts[-1])
+                    ]
+                    if len(surname_matches) == 1:
+                        conflict_cands.append(surname_matches[0])
+
+        for line_tok in line_toks:
             for t_al in tgt_aliases:
                 for d_al in dir_aliases:
                     conflict_cands.append(f"mkt_{cat_id}_{t_al}_{d_al}_{line_tok}")
                     conflict_cands.append(f"cat_{cat_id}_{t_al}_{d_al}_{line_tok}")
+                if cat_id == "06":
+                    conflict_cands.append(f"mkt_{cat_id}_{t_al}_{line_tok}")
+                    conflict_cands.append(f"cat_{cat_id}_{t_al}_{line_tok}")
             for d_al in dir_aliases:
                 conflict_cands.append(f"cat_{cat_id}_{d_al}_{line_tok}")
                 conflict_cands.append(f"mkt_{cat_id}_{d_al}_{line_tok}")
@@ -755,13 +963,6 @@ def evaluate_universal_eligibility(
 
         # Hierarchical causal support resolution (Solution 2 / Feature 5):
         # Prefer canonical resolved_player from simulation/profile alias resolution so aliased offers bind to N_PLAYER_* nodes.
-        resolved_player_name = str(
-            sim_res.get("resolved_player")
-            or offer.get("player_name")
-            or offer.get("goalkeeper_name")
-            or ""
-        ).strip()
-
         g_info = resolve_market_graph_support(
             sel_key=sel_key,
             cat_id=cat_id,
@@ -773,11 +974,24 @@ def evaluate_universal_eligibility(
             player_name=resolved_player_name,
         )
 
+        # Propagate Sheaf contradiction if support was inherited via sister_line from a contradicted node
+        if frustration_penalty == 0.0 and isinstance(g_info, dict) and norm_ck_map:
+            inh_node = str(g_info.get("inherited_from_node") or "").strip().lower().replace(".", "_")
+            if inh_node and inh_node in norm_ck_map:
+                inh_conf = norm_ck_map[inh_node]
+                if isinstance(inh_conf, dict):
+                    frustration_penalty = float(inh_conf.get("frustration_score", 0.0))
+                elif isinstance(inh_conf, (int, float)):
+                    frustration_penalty = float(inh_conf)
+
+        graph_inhibited = False
+        graph_inhibition_penalty = 0.0
+        has_explicit_line_graph_edge = False
         if g_info and int(g_info.get("n_edges") or 0) > 0:
             graph_causal_support = float(
                 g_info.get("graph_support")
-                or g_info.get("causal_support")
-                or 0.70
+                if g_info.get("graph_support") is not None
+                else (g_info.get("causal_support") if g_info.get("causal_support") is not None else 0.70)
             )
             two_hop_flow = float(
                 g_info.get("two_hop_flow")
@@ -785,13 +999,35 @@ def evaluate_universal_eligibility(
                 or 0.0
             )
             three_hop_flow = float(g_info.get("three_hop_flow") or 0.0)
-            tactical_support = min(
-                0.98,
-                0.50 * raw_tactical_support
-                + 0.50 * graph_causal_support
-                + min(0.04, 0.12 * two_hop_flow)
-                + min(0.02, 0.08 * max(0.0, three_hop_flow)),
-            )
+            sup_src_str = str(g_info.get("support_source") or "direct")
+            if sup_src_str == "direct" and line_toks:
+                norm_g_keys = {str(k).strip().lower().replace(".", "_") for k, v in graph_map.items() if isinstance(v, dict) and int(v.get("n_edges") or 0) > 0}
+                line_exact_norm = {str(sel_key).strip().lower().replace(".", "_")} if any(ch.isdigit() for ch in str(sel_key)[6:]) else set()
+                for lt_v in line_toks:
+                    for t_al in tgt_aliases:
+                        for d_al in dir_aliases:
+                            line_exact_norm.add(f"mkt_{cat_id}_{t_al}_{d_al}_{lt_v}")
+                            line_exact_norm.add(f"cat_{cat_id}_{t_al}_{d_al}_{lt_v}")
+                has_explicit_line_graph_edge = bool(norm_g_keys & line_exact_norm)
+
+            if has_active_graph and (graph_causal_support < 0.50 or sup_src_str == "opposite_blocked"):
+                graph_inhibited = True
+                tactical_support = min(
+                    0.46,
+                    0.25 * raw_tactical_support + 0.75 * graph_causal_support,
+                )
+                graph_inhibition_penalty = round(
+                    min(0.16, 0.08 + 0.30 * max(0.0, 0.50 - graph_causal_support)),
+                    4,
+                )
+            else:
+                tactical_support = min(
+                    0.98,
+                    0.50 * raw_tactical_support
+                    + 0.50 * graph_causal_support
+                    + min(0.04, 0.12 * two_hop_flow)
+                    + min(0.02, 0.08 * max(0.0, three_hop_flow)),
+                )
             graph_orphan = False
         elif has_active_graph:
             # Hard structural penalty for orphan candidates lacking explicit causal edges in Graphify
@@ -986,8 +1222,12 @@ def evaluate_universal_eligibility(
         exp_stat_val = float(sim_res.get("expected_stat", 0.0))
         std_stat_val = max(0.85, float(sim_res.get("std_stat", 1.0)))
         line_val_f = float(offer["line"]) if offer.get("line") is not None else None
+        inst11_cats = (
+            {"05", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "18", "19", "20", "21", "22", "23", "25"}
+            | {f"{i:02d}" for i in range(26, 41)}
+        )
         if (
-            cat_id in ({"07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "18", "19", "20", "21", "22", "23", "25"} | {f"{i:02d}" for i in range(26, 41)})
+            cat_id in inst11_cats
             and direction == "OVER"
             and line_val_f is not None
             and line_val_f >= 1.5
@@ -1010,6 +1250,7 @@ def evaluate_universal_eligibility(
                 or (z_gap >= 1.35 and (shot_comp_ratio >= 0.08 or ratio_gap >= 1.95))
                 or (not is_shots_team_cat and ratio_gap >= 1.95 and z_gap >= 1.25)
                 or (not is_shots_team_cat and ratio_gap >= 2.35 and z_gap >= 1.10)
+                or (cat_id == "05" and ratio_gap >= 2.30 and z_gap >= 0.98 and prob >= 0.84)
             )
             if triggered_div:
                 market_line_divergence_warn = True
@@ -1017,6 +1258,25 @@ def evaluate_universal_eligibility(
                     min(
                         0.18,
                         0.09 * max(0.0, z_gap - 0.55) + 0.14 * max(0.0, ratio_gap - 1.25) + 0.10 * max(0.0, shot_comp_ratio),
+                    ),
+                    4,
+                )
+                tactical_support = max(0.05, tactical_support - 0.5 * market_divergence_penalty)
+        elif (
+            cat_id in (inst11_cats - {"25"})
+            and direction == "UNDER"
+            and line_val_f is not None
+            and line_val_f >= 2.5
+            and not offer.get("is_synthetic_benchmark", False)
+        ):
+            z_under = (line_val_f - exp_stat_val) / std_stat_val
+            ratio_under = line_val_f / max(1.0, exp_stat_val)
+            if z_under >= 1.38 and ratio_under >= 1.95 and prob >= 0.86:
+                market_line_divergence_warn = True
+                market_divergence_penalty = round(
+                    min(
+                        0.18,
+                        0.09 * max(0.0, z_under - 0.65) + 0.12 * max(0.0, ratio_under - 1.35),
                     ),
                     4,
                 )
@@ -1030,6 +1290,7 @@ def evaluate_universal_eligibility(
             + 0.10 * tail_safety
             - 0.30 * frustration_penalty
             - orphan_penalty
+            - graph_inhibition_penalty
             - player_risk_penalty
             - market_divergence_penalty
             - gk_low_rival_pressure_penalty
@@ -1057,6 +1318,12 @@ def evaluate_universal_eligibility(
                 "graph_three_hop_flow": round(three_hop_flow, 4),
                 "graph_support_source": str(g_info.get("support_source", "direct")) if g_info else "none",
                 "graph_orphan": graph_orphan,
+                "graph_inhibited": graph_inhibited,
+                "graph_inhibition_penalty": graph_inhibition_penalty,
+                "has_explicit_line_graph_edge": has_explicit_line_graph_edge,
+                "binary_shannon_entropy": round(_binary_shannon_entropy(prob), 4),
+                "redundant_ladder_floor": False,
+                "ladder_floor_penalty": 0.0,
                 "is_synthetic_benchmark": bool(offer.get("is_synthetic_benchmark", False)),
                 "is_not_offered_benchmark": bool(offer.get("is_not_offered_benchmark", False)),
                 "stress_test_survival": round(stress_robustness, 4),
@@ -1065,6 +1332,7 @@ def evaluate_universal_eligibility(
             }
         )
 
+    _annotate_ladder_floor_redundancy(eligible)
     return eligible, rejected
 
 
@@ -1144,6 +1412,7 @@ def generate_comparisons_and_select_top3(
             c["is_collective_pareto_optimal"] = False
             c["pareto_dominance_depth"] = 0.0
             c["pareto_layer"] = 99
+    _annotate_ladder_floor_redundancy(pool_source_raw, min_robustness_threshold=min_robustness_threshold)
     compute_pareto_frontier(pool_source_raw)
     pareto_optimal_count = sum(1 for c in pool_source_raw if c.get("is_pareto_optimal"))
 
@@ -1158,6 +1427,35 @@ def generate_comparisons_and_select_top3(
         ),
         reverse=True,
     )
+
+    non_orphan_groups = set()
+    non_divergent_groups = set()
+    non_inhibited_groups = set()
+    non_redundant_groups = set()
+    for c in pool_source:
+        if (
+            c.get("universal_robustness_score", 0.0) >= min_robustness_threshold
+            and c.get("frustration_penalty", 0.0) < 0.40
+        ):
+            _cat = str(c.get("category_id", "")).zfill(2)
+            _spec = CATALOG_BY_ID.get(_cat)
+            _par = _spec.parent_category_id if _spec and _spec.parent_category_id else _cat
+            _subj = (
+                _norm_player_name(str(c.get("player_name") or c.get("target") or ""))
+                if is_individual_player_market(c)
+                else str(c.get("target", "")).strip().lower()
+            )
+            if not c.get("graph_orphan", False) and not c.get("market_line_divergence_warn", False):
+                non_divergent_groups.add((_par, _subj))
+                non_orphan_groups.add((_par, _subj))
+                if not c.get("graph_inhibited", False):
+                    non_inhibited_groups.add((_par, _subj))
+                    if not c.get("redundant_ladder_floor", False):
+                        non_redundant_groups.add((_par, _subj))
+    non_orphan_eligible_count = len(non_orphan_groups)
+    non_divergent_eligible_count = len(non_divergent_groups)
+    non_inhibited_eligible_count = len(non_inhibited_groups)
+    non_redundant_eligible_count = len(non_redundant_groups)
 
     # Multi-Category Stratified Niching for Tournament Pool:
     # Guarantees that collective markets (corners, cards, team shots, goals, 1X2)
@@ -1181,6 +1479,8 @@ def generate_comparisons_and_select_top3(
     player_pool_count = 0
     gk_pool_count = 0
     sheaf_blocked_pareto: List[Tuple[str, float]] = []
+    ladder_blocked_pareto: List[Tuple[str, float, float, str]] = []
+    inhibited_blocked_pareto: List[Tuple[str, float]] = []
 
     # 1. Include non-dominated candidates meeting robustness threshold and Sheaf non-frustration:
     #    global Pareto optimal and collective Pareto optimal
@@ -1190,6 +1490,19 @@ def generate_comparisons_and_select_top3(
                 sheaf_blocked_pareto.append((c["selection_key"], float(c.get("frustration_penalty", 0.0))))
                 continue
             if c["universal_robustness_score"] < min_robustness_threshold:
+                continue
+            if c.get("redundant_ladder_floor", False) and non_redundant_eligible_count >= 3:
+                ladder_blocked_pareto.append(
+                    (
+                        c["selection_key"],
+                        float(c["probability"]),
+                        float(c.get("binary_shannon_entropy", 0.5)),
+                        str(c.get("superseded_by_selection_key") or ""),
+                    )
+                )
+                continue
+            if c.get("graph_inhibited", False) and non_inhibited_eligible_count >= 3:
+                inhibited_blocked_pareto.append((c["selection_key"], float(c.get("graph_causal_support", 0.45))))
                 continue
             is_raw_p = is_individual_player_market(c)
             is_gk = _is_gk_saves_market(c) and is_raw_p
@@ -1215,8 +1528,15 @@ def generate_comparisons_and_select_top3(
             family_candidates.setdefault(fam, []).append(c)
 
     for fam, f_cands in family_candidates.items():
+        clean_f_cands = [
+            x
+            for x in f_cands
+            if (not x.get("redundant_ladder_floor", False) or non_redundant_eligible_count < 3)
+            and (not x.get("graph_inhibited", False) or non_inhibited_eligible_count < 3)
+            and (not x.get("market_line_divergence_warn", False) or non_divergent_eligible_count < 3)
+        ] or f_cands
         best_in_family = max(
-            f_cands,
+            clean_f_cands,
             key=lambda x: (
                 1 if x.get("is_family_pareto_optimal") else 0,
                 x.get("pareto_dominance_depth", 0.0),
@@ -1245,6 +1565,10 @@ def generate_comparisons_and_select_top3(
         if len(potential_top3) >= 14:
             break
         if c["universal_robustness_score"] < min_robustness_threshold or c.get("frustration_penalty", 0.0) >= 0.40:
+            continue
+        if c.get("redundant_ladder_floor", False) and non_redundant_eligible_count >= 3:
+            continue
+        if c.get("graph_inhibited", False) and non_inhibited_eligible_count >= 3:
             continue
         is_raw_p = is_individual_player_market(c)
         is_gk = _is_gk_saves_market(c) and is_raw_p
@@ -1348,32 +1672,24 @@ def generate_comparisons_and_select_top3(
     # Step 3: Select Top 3 enforcing threshold, hard Graphify orphan veto, non-contradictory pairs,
     # dual collinearity cap (Lift + Phi), and Structural Portfolio Balance (Collective vs Player props)
     selected: List[Dict[str, Any]] = []
-    rejected_frontier_reasons: List[str] = [
-        f"{sk_id}: bloqueado por contradicción crítica Sheaf ({fp:.3f})"
-        for sk_id, fp in sheaf_blocked_pareto
-        if sk_id not in selected_pool_keys
-    ]
+    rejected_frontier_reasons: List[str] = (
+        [
+            f"{sk_id}: bloqueado por contradicción crítica Sheaf ({fp:.3f})"
+            for sk_id, fp in sheaf_blocked_pareto
+            if sk_id not in selected_pool_keys
+        ]
+        + [
+            f"{sk_id}: escalón piso redundante de baja entropía (P={p_v:.3f}, H2={h2_v:.3f}b) desplazado por {sup_k}"
+            for sk_id, p_v, h2_v, sup_k in ladder_blocked_pareto
+            if sk_id not in selected_pool_keys
+        ]
+        + [
+            f"{sk_id}: vetado del Top 3 por oposición causal neta en el grafo (graph_causal_support={gs_v:.3f})"
+            for sk_id, gs_v in inhibited_blocked_pareto
+            if sk_id not in selected_pool_keys
+        ]
+    )
     coupled_volume_families = {"shots", "sot", "saves", "corners", "shots_player", "sot_player"}
-    non_orphan_groups = set()
-    non_divergent_groups = set()
-    for c in pool_source:
-        if (
-            c.get("universal_robustness_score", 0.0) >= min_robustness_threshold
-            and c.get("frustration_penalty", 0.0) < 0.40
-        ):
-            _cat = str(c.get("category_id", "")).zfill(2)
-            _spec = CATALOG_BY_ID.get(_cat)
-            _par = _spec.parent_category_id if _spec and _spec.parent_category_id else _cat
-            _subj = (
-                _norm_player_name(str(c.get("player_name") or c.get("target") or ""))
-                if is_individual_player_market(c)
-                else str(c.get("target", "")).strip().lower()
-            )
-            if not c.get("graph_orphan", False) and not c.get("market_line_divergence_warn", False):
-                non_divergent_groups.add((_par, _subj))
-                non_orphan_groups.add((_par, _subj))
-    non_orphan_eligible_count = len(non_orphan_groups)
-    non_divergent_eligible_count = len(non_divergent_groups)
 
     robust_collective_candidates = [
         c
@@ -1383,6 +1699,8 @@ def generate_comparisons_and_select_top3(
         and c.get("frustration_penalty", 0.0) < 0.40
         and not c.get("market_line_divergence_warn", False)
         and (not c.get("graph_orphan", False) or non_orphan_eligible_count < 3)
+        and (not c.get("graph_inhibited", False) or non_inhibited_eligible_count < 3)
+        and (not c.get("redundant_ladder_floor", False) or non_redundant_eligible_count < 3)
     ]
     non_gk_robust_collective_count = sum(1 for c in robust_collective_candidates if not _is_gk_saves_market(c))
     # Deduplicate collective candidates by distinct parent category and target
@@ -1470,6 +1788,8 @@ def generate_comparisons_and_select_top3(
             and c.get("frustration_penalty", 0.0) < 0.40
             and not c.get("market_line_divergence_warn", False)
             and (not c.get("graph_orphan", False) or non_orphan_eligible_count < 3)
+            and (not c.get("graph_inhibited", False) or non_inhibited_eligible_count < 3)
+            and (not c.get("redundant_ladder_floor", False) or non_redundant_eligible_count < 3)
         ):
             _is_rp = is_individual_player_market(c)
             _is_gk_c = _is_gk_saves_market(c) and _is_rp
@@ -1614,6 +1934,16 @@ def generate_comparisons_and_select_top3(
                 f"{cand['selection_key']}: vetado del Top 3 por divergencia severa línea-modelo (inst_11_market_line_divergence_guard, pen={cand.get('market_divergence_penalty', 0.0):.3f})"
             )
             continue
+        if cand.get("graph_inhibited", False) and non_inhibited_eligible_count >= 3:
+            rejected_frontier_reasons.append(
+                f"{cand['selection_key']}: vetado del Top 3 por oposición causal neta en el grafo (graph_causal_support={cand.get('graph_causal_support', 0.0):.3f})"
+            )
+            continue
+        if cand.get("redundant_ladder_floor", False) and non_redundant_eligible_count >= 3:
+            rejected_frontier_reasons.append(
+                f"{cand['selection_key']}: escalón piso redundante de baja entropía (P={cand['probability']:.3f}, H2={cand.get('binary_shannon_entropy', 0.5):.3f}b) desplazado por {cand.get('superseded_by_selection_key', '')}"
+            )
+            continue
 
         is_raw_p = is_individual_player_market(cand)
         is_gk = _is_gk_saves_market(cand) and is_raw_p
@@ -1695,6 +2025,10 @@ def generate_comparisons_and_select_top3(
                 continue
             if cand.get("market_line_divergence_warn", False) and non_divergent_eligible_count >= 3:
                 continue
+            if cand.get("graph_inhibited", False) and non_inhibited_eligible_count >= 3:
+                continue
+            if cand.get("redundant_ladder_floor", False) and non_redundant_eligible_count >= 3:
+                continue
 
             is_raw_p = is_individual_player_market(cand)
             is_gk = _is_gk_saves_market(cand) and is_raw_p
@@ -1746,6 +2080,10 @@ def generate_comparisons_and_select_top3(
             if cand["frustration_penalty"] >= 0.40:
                 continue
             if cand.get("market_line_divergence_warn", False) and non_divergent_eligible_count >= 3:
+                continue
+            if cand.get("graph_inhibited", False) and non_inhibited_eligible_count >= 3:
+                continue
+            if cand.get("redundant_ladder_floor", False) and non_redundant_eligible_count >= 3:
                 continue
 
             is_raw_p = is_individual_player_market(cand)
@@ -1800,6 +2138,10 @@ def generate_comparisons_and_select_top3(
             if cand["frustration_penalty"] >= 0.40:
                 continue
             if cand.get("market_line_divergence_warn", False) and non_divergent_eligible_count >= 3:
+                continue
+            if cand.get("graph_inhibited", False) and non_inhibited_eligible_count >= 3:
+                continue
+            if cand.get("redundant_ladder_floor", False) and non_redundant_eligible_count >= 3:
                 continue
 
             is_raw_p = is_individual_player_market(cand)
@@ -1869,7 +2211,11 @@ def generate_comparisons_and_select_top3(
 
     clean_selected = []
     for idx, s in enumerate(selected, start=1):
-        copy_s = {k: v for k, v in s.items() if k not in ("hit_vector", "hit_mask", "half_win_mask")}
+        copy_s = {
+            k: v
+            for k, v in s.items()
+            if k not in ("hit_vector", "hit_mask", "half_win_mask") and not str(k).startswith("_pre_ladder_")
+        }
         copy_s["pick_rank"] = idx
         clean_selected.append(copy_s)
 

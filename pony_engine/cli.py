@@ -38,6 +38,7 @@ from pony_engine.sentry_telemetry import (
     flush_sentry,
     init_sentry,
     log_sentry,
+    prewarm_sentry_transport_async,
     record_sentry_metric,
     start_sentry_agent_span,
     start_sentry_span,
@@ -49,6 +50,7 @@ _CATALOG_40_ATTRS = frozenset(
     {
         "CANONICAL_40_MARKETS",
         "CATALOG_BY_ID",
+        "CATALOG_BY_KEY",
         "build_default_40_inventory_status",
         "generate_canonical_benchmark_offers",
         "validate_catalog_exact_40",
@@ -125,10 +127,18 @@ def format_rtk_compact_digest(master: Dict[str, Any]) -> str:
             f" | REASONING={r_aud['reasoning_coefficient']:.4f}"
             f"({r_aud.get('reasoning_grade', 'NA')},lazy={len(r_aud.get('lazy_agent_flags') or [])})"
         )
+    ctx_parts = []
+    if master.get("venue"):
+        ctx_parts.append(f"VENUE={master['venue']}")
+    if master.get("referee"):
+        ctx_parts.append(f"REF={master['referee']}")
+    ctx_tag = f" | {' | '.join(ctx_parts)}" if ctx_parts else ""
+    no_off = master.get("not_offered_verified_categories") or []
+    no_off_tag = f" | not_offered={len(no_off)}" if no_off else ""
     lines = [
-        f"=== [RTK COMPACT DIGEST | PONY-ULTRA 3.6] run_id={master['run_id']} | fixture={master['fixture_id']}{lf_tag} ===",
+        f"=== [RTK COMPACT DIGEST | PONY-ULTRA 3.6] run_id={master['run_id']} | fixture={master['fixture_id']}{ctx_tag}{lf_tag} ===",
         f"SIMS={master['n_sims']} (2-Phase 45'+45') | INVARIANTS_OK={master['invariants_ok']} | LAMBDA_SHRUNK=({master['shrunk_lambda_home']}, {master['shrunk_lambda_away']}) | DC_RHO={master['dixon_coles_rho']} | TEMPORAL={t_core.get('temporal_regime', 'STANDARD')} (xi_floor={t_core.get('recommended_xi_uncertainty_floor', 0.065)}){r_tag}",
-        f"K2_CERT: eligibles={elig_str} | pareto_opt={cert['pareto_optimal_count']} (depth={p_depth}) | frontier={cert['potenciales_top3']} | pairs={cert['pairwise_comparisons_count']} | BT_CR={cert['bradley_terry_consistency_ratio']} | unresolved={cert['no_resueltas']} | VERIFIED={cert['coverage_verified']}",
+        f"K2_CERT: eligibles={elig_str}{no_off_tag} | pareto_opt={cert['pareto_optimal_count']} (depth={p_depth}) | frontier={cert['potenciales_top3']} | pairs={cert['pairwise_comparisons_count']} | BT_CR={cert['bradley_terry_consistency_ratio']} | unresolved={cert['no_resueltas']} | VERIFIED={cert['coverage_verified']}",
         f"GRAPH->SIM_MODS: actions={g_mod.get('applied_count', 0)} [{mods_short}] | RECEIPT_SHA256={master['receipt_sha256']}",
     ]
     script_dist = master.get("script_distribution")
@@ -327,10 +337,19 @@ def _extract_venue_and_referee(
         fix_meta.get("referee"),
         fix_meta.get("referee_name"),
         b_meta.get("referee"),
+        b_meta.get("referee_name"),
         b_meta.get("context_referee"),
+        (bundle.get("context") or {}).get("referee") if isinstance(bundle.get("context"), dict) else None,
+        (bundle.get("match_context") or {}).get("referee") if isinstance(bundle.get("match_context"), dict) else None,
     ):
         if isinstance(cand_r, dict):
-            r_name = str(cand_r.get("name") or cand_r.get("referee") or cand_r.get("full_name") or "").strip()
+            r_name = str(
+                cand_r.get("name")
+                or cand_r.get("referee")
+                or cand_r.get("referee_name")
+                or cand_r.get("full_name")
+                or ""
+            ).strip()
             if r_name and r_name.upper() not in invalid_vals:
                 referee_val = r_name
                 break
@@ -586,7 +605,11 @@ def backfill_metadata(
 
             # 2. Backfill fixture metadata (venue, referee, competition, kickoff_utc)
             f_cur = fixture_state[fid]
-            nodes_list = bundle.get("nodes") if isinstance(bundle.get("nodes"), list) else []
+            nodes_list = (
+                bundle.get("nodes")
+                if isinstance(bundle.get("nodes"), list)
+                else (bundle.get("graph_nodes") if isinstance(bundle.get("graph_nodes"), list) else [])
+            )
             if not nodes_list:
                 db_nodes = conn.execute(
                     "SELECT node_id, node_type, label, payload_json FROM nodes WHERE fixture_id = ? AND run_id IN (?, '')",
@@ -680,7 +703,149 @@ def cmd_backfill_metadata(args: argparse.Namespace) -> None:
     print(json.dumps(res, indent=2, ensure_ascii=False))
 
 
+def _normalize_set_piece_audit(
+    raw_sp: Any,
+    player_aliases: Optional[Dict[str, str]] = None,
+) -> Optional[Dict[str, Any]]:
+    """Normalizes string/alias set_piece_audit entries into canonical dict form without data loss."""
+    if not isinstance(raw_sp, dict) or not raw_sp:
+        return None
+    aliases = player_aliases if isinstance(player_aliases, dict) else {}
+    norm_sp: Dict[str, Any] = dict(raw_sp)
+
+    def _alias_name(nm: Any) -> Any:
+        if isinstance(nm, str) and nm.strip() in aliases:
+            return aliases[nm.strip()]
+        return nm
+
+    for side in ("home", "away"):
+        side_sub = raw_sp.get(side) if isinstance(raw_sp.get(side), dict) else {}
+        if f"{side}_pen_taker" not in norm_sp:
+            for alt_k in (f"{side}_penalty_taker", f"{side}_pk_taker"):
+                if raw_sp.get(alt_k) is not None:
+                    norm_sp[f"{side}_pen_taker"] = raw_sp[alt_k]
+                    break
+            else:
+                for sub_k in ("pen_taker", "penalty_taker", "pk_taker"):
+                    if side_sub.get(sub_k) is not None:
+                        norm_sp[f"{side}_pen_taker"] = side_sub[sub_k]
+                        break
+        pen_v = norm_sp.get(f"{side}_pen_taker")
+        if isinstance(pen_v, str) and pen_v.strip():
+            norm_sp[f"{side}_pen_taker"] = {"player": _alias_name(pen_v.strip())}
+        elif isinstance(pen_v, dict):
+            p_cp = dict(pen_v)
+            raw_pn = p_cp.get("player") or p_cp.get("player_name") or p_cp.get("name")
+            if raw_pn:
+                p_cp["player"] = _alias_name(raw_pn)
+            norm_sp[f"{side}_pen_taker"] = p_cp
+
+        if f"{side}_fk_taker" not in norm_sp:
+            for alt_fk in (f"{side}_free_kick_taker", f"{side}_freekick_taker"):
+                if raw_sp.get(alt_fk) is not None:
+                    norm_sp[f"{side}_fk_taker"] = raw_sp[alt_fk]
+                    break
+            else:
+                for sub_fk in ("fk_taker", "free_kick_taker"):
+                    if side_sub.get(sub_fk) is not None:
+                        norm_sp[f"{side}_fk_taker"] = side_sub[sub_fk]
+                        break
+        fk_v = norm_sp.get(f"{side}_fk_taker")
+        if isinstance(fk_v, str) and fk_v.strip():
+            norm_sp[f"{side}_fk_taker"] = {"player": _alias_name(fk_v.strip())}
+        elif isinstance(fk_v, list) and fk_v:
+            norm_sp[f"{side}_fk_taker"] = {"players": [_alias_name(x) for x in fk_v if x]}
+        elif isinstance(fk_v, dict):
+            f_cp = dict(fk_v)
+            raw_fn = f_cp.get("player") or f_cp.get("player_name") or f_cp.get("name")
+            if raw_fn:
+                f_cp["player"] = _alias_name(raw_fn)
+            if isinstance(f_cp.get("players"), list):
+                f_cp["players"] = [_alias_name(x) for x in f_cp["players"] if x]
+            norm_sp[f"{side}_fk_taker"] = f_cp
+    return norm_sp
+
+
+def _augment_nodes_with_bundle_context(
+    base_nodes: List[Dict[str, Any]],
+    bundle: Dict[str, Any],
+) -> List[Dict[str, Any]]:
+    """
+    Synthesizes read-only context nodes for top-level `referee` or `venue_weather` numeric fields
+    ONLY when no existing graph node already carries those metrics, preventing silent context loss.
+    """
+    out = list(base_nodes)
+    ref_obj = bundle.get("referee")
+    if isinstance(ref_obj, dict):
+        yc = ref_obj.get("yellows_per_match")
+        if yc is None:
+            yc = ref_obj.get("avg_cards") if ref_obj.get("avg_cards") is not None else ref_obj.get("cards_per_match")
+        cyc = ref_obj.get("career_yellows_per_match")
+        if yc is not None or cyc is not None:
+            card_re = re.compile(r"\d+(?:[.,]\d+)?\s*(?:amarillas|tarjetas|(?:yellow\s+)?cards|yc)\b", re.IGNORECASE)
+            has_ref_cards_node = any(
+                isinstance(n, dict)
+                and (
+                    "REF" in str(n.get("node_id", "")).upper()
+                    or "REFEREE" in str(n.get("node_type", "")).upper()
+                    or "ARBITR" in str(n.get("label", "")).upper()
+                )
+                and card_re.search(f"{n.get('label', '')} {n.get('description', '')}")
+                for n in out
+            )
+            if not has_ref_cards_node:
+                r_nm = str(ref_obj.get("name") or ref_obj.get("referee") or "Referee").strip()
+                parts = [f"Referee {r_nm}:"]
+                if yc is not None:
+                    sn = ref_obj.get("sample_n")
+                    sn_txt = f" (n={int(sn)})" if isinstance(sn, (int, float)) and not isinstance(sn, bool) else ""
+                    parts.append(f"{float(yc):.2f} amarillas/p{sn_txt}")
+                if cyc is not None:
+                    parts.append(f"carrera {float(cyc):.2f} amarillas/p")
+                out.append(
+                    {
+                        "node_id": "N_BUNDLE_REFEREE_CTX",
+                        "node_type": "CONTEXT_REFEREE",
+                        "label": " ".join(parts),
+                        "epistemic_tag": str(ref_obj.get("epistemic_tag") or "EXTRACTED"),
+                    }
+                )
+    vw_obj = bundle.get("venue_weather") if isinstance(bundle.get("venue_weather"), dict) else None
+    if vw_obj:
+        alt_m = vw_obj.get("altitude_m")
+        if isinstance(alt_m, (int, float)) and not isinstance(alt_m, bool) and float(alt_m) >= 2000.0:
+            has_alt_node = any(
+                isinstance(n, dict)
+                and (
+                    "ALTITUDE" in str(n.get("node_id", "")).upper()
+                    or "MSNM" in str(n.get("label", "")).upper()
+                    or "ALTURA" in str(n.get("label", "")).upper()
+                )
+                for n in out
+            )
+            if not has_alt_node:
+                out.append(
+                    {
+                        "node_id": "N_BUNDLE_ALTITUDE_CTX",
+                        "node_type": "CONTEXT_ENVIRONMENTAL",
+                        "label": f"Altitud {int(round(float(alt_m)))} msnm",
+                        "epistemic_tag": "EXTRACTED",
+                    }
+                )
+    return out
+
+
 def cmd_run_pipeline(args: argparse.Namespace) -> None:
+    _ensure_site_packages_paths()
+    prewarm_sentry_transport_async()
+    if not getattr(args, "no_langfuse", False):
+        try:
+            from pony_engine.langfuse_bridge import prewarm_langfuse_async
+
+            prewarm_langfuse_async()
+        except Exception:
+            pass
+
     from pony_engine.selector_k import evaluate_universal_eligibility, generate_comparisons_and_select_top3
     from pony_engine.simulator_ft90 import (
         apply_causal_graph_to_params,
@@ -694,7 +859,8 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
     run_dir = BASE_DIR / "runs" / args.run_id
     run_dir.mkdir(parents=True, exist_ok=True)
 
-    bundle_path = Path(args.input_bundle) if args.input_bundle else (run_dir / "input_bundle.json")
+    raw_ib = getattr(args, "input_bundle", None)
+    bundle_path = Path(raw_ib) if raw_ib else (run_dir / "input_bundle.json")
     if not bundle_path.exists():
         raise FileNotFoundError(f"Input bundle not found at {bundle_path}")
 
@@ -711,7 +877,8 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
     seed = int(bundle.get("seed", 42))
     n_sims = int(bundle.get("n_sims", 5000))
     dc_rho = float(bundle.get("dixon_coles_rho", -0.07))
-    nodes_list = bundle.get("nodes", [])
+    raw_nodes_list = bundle.get("nodes") if bundle.get("nodes") is not None else (bundle.get("graph_nodes") or [])
+    nodes_list = list(raw_nodes_list) if isinstance(raw_nodes_list, list) else []
 
     # 0. Temporal-Core integration: load 0_fixture.json if present & compute temporal floor
     t_p0 = time.perf_counter()
@@ -738,31 +905,86 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
 
     venue_val, referee_val = _extract_venue_and_referee(bundle, fix_meta, nodes_list)
     comp_val = str(bundle.get("competition") or "").strip()
-    if kickoff_utc or (comp_val and comp_val != "PENDING_VERIFICATION") or venue_val or referee_val:
-        try:
-            with db._connect() as f_conn:
-                if kickoff_utc:
-                    f_conn.execute(
-                        "UPDATE fixtures SET kickoff_utc = COALESCE(?, kickoff_utc) WHERE fixture_id = ?",
-                        (kickoff_utc, fixture_id),
-                    )
-                if comp_val and comp_val != "PENDING_VERIFICATION":
-                    f_conn.execute(
-                        "UPDATE fixtures SET competition = ? WHERE fixture_id = ? AND competition IN ('PENDING_VERIFICATION', 'OFFICIALLY_VERIFIED', '')",
-                        (comp_val, fixture_id),
-                    )
-                if venue_val:
-                    f_conn.execute(
-                        "UPDATE fixtures SET venue = ? WHERE fixture_id = ? AND (venue IS NULL OR TRIM(venue) = '' OR UPPER(venue) IN ('NONE', 'NULL', 'UNSPECIFIED', 'VENUE_UNCONFIRMED'))",
-                        (venue_val, fixture_id),
-                    )
-                if referee_val:
-                    f_conn.execute(
-                        "UPDATE fixtures SET referee = ? WHERE fixture_id = ? AND (referee IS NULL OR TRIM(referee) = '' OR UPPER(referee) IN ('REFEREE_UNCONFIRMED', 'UNCONFIRMED', 'NONE', 'NULL'))",
-                        (referee_val, fixture_id),
-                    )
-        except Exception as meta_exc:
-            log_sentry("warning", "pony.cli.fixture_meta_update_error", run_id=run_id, fixture_id=fixture_id, error=str(meta_exc))
+    explicit_as_of = str(bundle.get("as_of_utc") or "").strip()
+    h_team_val = (
+        str(
+            bundle.get("home_team")
+            or (bundle.get("home_params") or {}).get("name")
+            or fix_meta.get("home_team")
+            or fixture_id.split("_vs_")[0].replace("fix_", "")
+        ).strip()
+        or "HOME"
+    )
+    a_team_val = (
+        str(
+            bundle.get("away_team")
+            or (bundle.get("away_params") or {}).get("name")
+            or fix_meta.get("away_team")
+            or (fixture_id.split("_vs_")[1].rsplit("_", 1)[0] if "_vs_" in fixture_id else "AWAY")
+        ).strip()
+        or "AWAY"
+    )
+    season_val = str(bundle.get("season") or fix_meta.get("season") or "2025/26").strip() or "2025/26"
+    init_comp_val = comp_val or str(fix_meta.get("competition") or "PENDING_VERIFICATION").strip() or "PENDING_VERIFICATION"
+    dataset_kind_val = (
+        str(bundle.get("dataset_kind") or ("backtest" if "backtest" in str(run_id).lower() else "real")).strip()
+        or "real"
+    )
+    try:
+        with db._connect() as f_conn:
+            f_conn.execute(
+                """
+                INSERT OR IGNORE INTO fixtures
+                (fixture_id, competition, season, home_team, away_team, kickoff_utc, venue, referee, status, created_at_utc)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'SCHEDULED', ?)
+                """,
+                (
+                    fixture_id,
+                    init_comp_val,
+                    season_val,
+                    h_team_val,
+                    a_team_val,
+                    kickoff_utc,
+                    venue_val,
+                    referee_val or "REFEREE_UNCONFIRMED",
+                    as_of_utc,
+                ),
+            )
+            f_conn.execute(
+                """
+                INSERT OR IGNORE INTO runs
+                (run_id, fixture_id, as_of_utc, dataset_kind, model_version, schema_version, seed, status)
+                VALUES (?, ?, ?, ?, 'pony-ultra-3.6', 'pony-3.6', ?, 'INITIALIZED')
+                """,
+                (run_id, fixture_id, as_of_utc, dataset_kind_val, seed),
+            )
+            if explicit_as_of:
+                f_conn.execute(
+                    "UPDATE runs SET as_of_utc = ? WHERE run_id = ?",
+                    (explicit_as_of, run_id),
+                )
+            if kickoff_utc:
+                f_conn.execute(
+                    "UPDATE fixtures SET kickoff_utc = COALESCE(?, kickoff_utc) WHERE fixture_id = ?",
+                    (kickoff_utc, fixture_id),
+                )
+            if comp_val and comp_val != "PENDING_VERIFICATION":
+                f_conn.execute(
+                    "UPDATE fixtures SET competition = ? WHERE fixture_id = ? AND competition IN ('PENDING_VERIFICATION', 'OFFICIALLY_VERIFIED', '')",
+                    (comp_val, fixture_id),
+                )
+            if venue_val:
+                f_conn.execute(
+                    "UPDATE fixtures SET venue = ? WHERE fixture_id = ? AND (venue IS NULL OR TRIM(venue) = '' OR UPPER(venue) IN ('NONE', 'NULL', 'UNSPECIFIED', 'VENUE_UNCONFIRMED', 'UNCONFIRMED', 'NO_DISPONIBLE', 'TBD', 'UNKNOWN'))",
+                    (venue_val, fixture_id),
+                )
+            if referee_val:
+                f_conn.execute(
+                    "UPDATE fixtures SET referee = ? WHERE fixture_id = ? AND (referee IS NULL OR TRIM(referee) = '' OR UPPER(referee) IN ('REFEREE_UNCONFIRMED', 'UNCONFIRMED', 'NONE', 'NULL', 'UNSPECIFIED', 'NO_DISPONIBLE', 'TBD', 'UNKNOWN'))",
+                    (referee_val, fixture_id),
+                )
+    except Exception as meta_exc:
+        log_sentry("warning", "pony.cli.fixture_meta_update_error", run_id=run_id, fixture_id=fixture_id, error=str(meta_exc))
     xi_floor = float(temporal_ctx.get("recommended_xi_uncertainty_floor", 0.05))
     add_sentry_breadcrumb(
         category="temporal_core",
@@ -777,8 +999,21 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
     phase0_temporal_ms = round((time.perf_counter() - t_p0) * 1000.0, 3)
 
     # 2. Populate Hypergraph Nodes, Causal Edges, Sources & Observations in a single transaction + export Graphify JSON
-    edges_list = bundle.get("causal_edges", [])
-    sources_list = bundle.get("sources", []) or []
+    raw_edges_list = bundle.get("causal_edges") if bundle.get("causal_edges") is not None else (bundle.get("graph_edges") or [])
+    edges_list: List[Dict[str, Any]] = []
+    for raw_e in (raw_edges_list if isinstance(raw_edges_list, list) else []):
+        if not isinstance(raw_e, dict):
+            continue
+        if ("source" not in raw_e and "source_node_id" in raw_e) or ("target" not in raw_e and "target_node_id" in raw_e):
+            e_norm = dict(raw_e)
+            if "source" not in e_norm and e_norm.get("source_node_id") is not None:
+                e_norm["source"] = e_norm["source_node_id"]
+            if "target" not in e_norm and e_norm.get("target_node_id") is not None:
+                e_norm["target"] = e_norm["target_node_id"]
+            edges_list.append(e_norm)
+        else:
+            edges_list.append(raw_e)
+    sources_list = bundle.get("sources", []) or bundle.get("source_registry", []) or []
     observations_list = list(bundle.get("observations", []) or [])
     seen_obs = {
         (str(o.get("subject_id", "")), str(o.get("metric", "")))
@@ -791,6 +1026,7 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
         "expected_xga",
         "expected_shots",
         "expected_shots_against",
+        "expected_sot",
         "sot_accuracy_rate",
         "opponent_block_rate",
         "expected_corners",
@@ -802,6 +1038,8 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
         "possession_share",
         "xi_uncertainty",
         "sample_n",
+        "coach_tenure_matches",
+        "overdispersion_k",
         "league_prior_goals",
         "shrinkage_k",
         "trailing_volume_boost",
@@ -834,6 +1072,46 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
                     }
                 )
                 seen_obs.add((subj, m_k))
+    ref_dict = bundle.get("referee") if isinstance(bundle.get("referee"), dict) else {}
+    for rk in (
+        "yellows_per_match",
+        "avg_cards",
+        "cards_per_match",
+        "reds_per_match",
+        "fouls_per_match",
+        "career_yellows_per_match",
+        "career_fouls_per_match",
+    ):
+        rval = ref_dict.get(rk)
+        if ("referee", rk) not in seen_obs and isinstance(rval, (int, float)) and not isinstance(rval, bool):
+            observations_list.append(
+                {
+                    "subject_id": "referee",
+                    "metric": rk,
+                    "value": float(rval),
+                    "period": "FT_90",
+                    "provider": "pony_engine_params_topup",
+                    "published_at_utc": as_of_utc,
+                    "epistemic_tag": str(ref_dict.get("epistemic_tag") or "EXTRACTED"),
+                }
+            )
+            seen_obs.add(("referee", rk))
+    vw_dict = bundle.get("venue_weather") if isinstance(bundle.get("venue_weather"), dict) else {}
+    for vk in ("temp_c", "altitude_m", "humidity_pct", "wind_kmh"):
+        vval = vw_dict.get(vk)
+        if ("venue", vk) not in seen_obs and isinstance(vval, (int, float)) and not isinstance(vval, bool):
+            observations_list.append(
+                {
+                    "subject_id": "venue",
+                    "metric": vk,
+                    "value": float(vval),
+                    "period": "FT_90",
+                    "provider": "pony_engine_params_topup",
+                    "published_at_utc": as_of_utc,
+                    "epistemic_tag": "EXTRACTED",
+                }
+            )
+            seen_obs.add(("venue", vk))
     phase4b_graphify_ms = 0.0
     phase5a_params_ms = 0.0
     phase5b_simulate_ms = 0.0
@@ -853,13 +1131,14 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
                 conversation_id=run_id,
                 description="Load causal bundle, Graphify export & Sheaf contradictions",
             ):
-                db.load_graph_bundle(
+                graph_load_stats = db.load_graph_bundle(
                     fixture_id=fixture_id,
                     run_id=run_id,
                     nodes=nodes_list,
                     edges=edges_list,
                     sources=sources_list,
                     observations=observations_list,
+                    as_of_utc=as_of_utc,
                 )
                 with db._connect() as p4b_conn:
                     sanitized_nodes, sanitized_edges = db.get_run_graph_for_params(fixture_id, run_id, conn=p4b_conn)
@@ -883,10 +1162,22 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
 
         # 3. Build TeamParams, apply Temporal-Core XI floor + Causal Graph & Instinct physical modulations
         t_p5a = time.perf_counter()
+        bundle_aliases = bundle.get("player_aliases") if isinstance(bundle.get("player_aliases"), dict) else None
+        raw_sp_info = bundle.get("set_piece_gate") or bundle.get("set_piece_audit")
+        normalized_sp_info = _normalize_set_piece_audit(raw_sp_info, player_aliases=bundle_aliases)
         with start_sentry_span("pony.phase5a.params", "Graph -> TeamParams Modulation"):
             hp_cfg = dict(bundle["home_params"])
             ap_cfg = dict(bundle["away_params"])
             for root_ck, side_cfg in (("home_coach", hp_cfg), ("away_coach", ap_cfg)):
+                if isinstance(side_cfg.get("coach"), dict):
+                    c_dict = side_cfg["coach"]
+                    side_cfg["coach"] = str(c_dict.get("name") or c_dict.get("coach") or "").strip()
+                    if side_cfg.get("coach_tenure_matches") is None and c_dict.get("tenure_matches") is not None:
+                        side_cfg["coach_tenure_matches"] = c_dict.get("tenure_matches")
+                if "coach_name" in side_cfg:
+                    cn_val = side_cfg.pop("coach_name")
+                    if not str(side_cfg.get("coach") or "").strip() and cn_val:
+                        side_cfg["coach"] = str(cn_val).strip()
                 r_coach = bundle.get(root_ck)
                 if not str(side_cfg.get("coach") or "").strip() and r_coach:
                     if isinstance(r_coach, dict):
@@ -903,13 +1194,17 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
             away_params.xi_uncertainty = max(away_params.xi_uncertainty, xi_floor)
 
             active_instincts = db.get_active_instincts()
+            params_nodes = _augment_nodes_with_bundle_context(
+                sanitized_nodes if sanitized_nodes else nodes_list,
+                bundle,
+            )
             graph_param_modulations = apply_causal_graph_to_params(
                 home=home_params,
                 away=away_params,
-                nodes=sanitized_nodes if sanitized_nodes else nodes_list,
+                nodes=params_nodes,
                 edges=sanitized_edges if sanitized_edges else edges_list,
                 active_instincts=active_instincts,
-                set_piece_info=bundle.get("set_piece_gate") or bundle.get("set_piece_audit"),
+                set_piece_info=normalized_sp_info,
             )
         phase5a_params_ms = round((time.perf_counter() - t_p5a) * 1000.0, 3)
 
@@ -932,34 +1227,54 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
 
         # Discover categories lacking non-colliding commercial offers to generate canonical benchmark lines
         catalog_by_id = _cli_attr("CATALOG_BY_ID")
+        catalog_by_key = _cli_attr("CATALOG_BY_KEY")
         canonical_40_markets = _cli_attr("CANONICAL_40_MARKETS")
         offered_non_colliding_cats = set()
+        explicit_placeholder_unoffered_cats: Dict[str, bool] = {}
         seen_offer_sigs = set()
         for o in offers:
-            cid = str(o.get("category_id", "")).zfill(2)
+            cid_raw = str(o.get("category_id", "")).strip()
+            cid = catalog_by_key[cid_raw.lower()].category_id if cid_raw.lower() in catalog_by_key else cid_raw.zfill(2)
             st = str(o.get("offer_status", "AVAILABLE")).strip().upper()
-            if st not in ("NOT_OFFERED_VERIFIED", "NOT_OFFERED", "UNAVAILABLE") and cid in catalog_by_id:
-                spec_o = catalog_by_id[cid]
-                parent_o = spec_o.parent_category_id or cid
-                norm_l = round(float(o["line"]), 3) if o.get("line") is not None else None
-                norm_p = str(o.get("player_name") or "").strip().lower()
-                sig_o = (
-                    parent_o,
-                    str(o.get("target", "")).strip().lower(),
-                    str(o.get("direction", "")).strip().lower(),
-                    norm_l,
-                    norm_p,
-                )
-                if sig_o not in seen_offer_sigs:
-                    seen_offer_sigs.add(sig_o)
-                    offered_non_colliding_cats.add(cid)
+            if cid in catalog_by_id:
+                if st in ("NOT_OFFERED_VERIFIED", "NOT_OFFERED", "UNAVAILABLE"):
+                    explicit_placeholder_unoffered_cats.setdefault(cid, True)
+                else:
+                    explicit_placeholder_unoffered_cats[cid] = False
+                    spec_o = catalog_by_id[cid]
+                    parent_o = spec_o.parent_category_id or cid
+                    norm_l = round(float(o["line"]), 3) if o.get("line") is not None else None
+                    norm_p = str(o.get("player_name") or "").strip().lower()
+                    sig_o = (
+                        parent_o,
+                        str(o.get("target", "")).strip().lower(),
+                        str(o.get("direction", "")).strip().lower(),
+                        norm_l,
+                        norm_p,
+                    )
+                    if sig_o not in seen_offer_sigs:
+                        seen_offer_sigs.add(sig_o)
+                        offered_non_colliding_cats.add(cid)
 
         not_offered_cats = (
             bundle.get("not_offered_verified_categories")
             or bundle.get("verified_not_offered_categories")
+            or bundle.get("not_offered_categories")
             or []
         )
-        not_offered_set = {str(c).zfill(2) for c in not_offered_cats if str(c).strip()}
+        not_offered_set: set[str] = {
+            cid for cid, all_unoff in explicit_placeholder_unoffered_cats.items() if all_unoff
+        }
+        for raw_c in (not_offered_cats if isinstance(not_offered_cats, (list, tuple, set)) else [not_offered_cats]):
+            c_val = str(raw_c.get("category_id") or raw_c.get("key") or "").strip() if isinstance(raw_c, dict) else str(raw_c).strip()
+            if not c_val:
+                continue
+            if c_val.lower() in catalog_by_key:
+                not_offered_set.add(catalog_by_key[c_val.lower()].category_id)
+            else:
+                cid_norm = c_val.zfill(2)
+                if cid_norm in catalog_by_id:
+                    not_offered_set.add(cid_norm)
 
         missing_cat_ids = [
             m.category_id
@@ -980,13 +1295,13 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
         ]
         inventory_40 = _cli_attr("build_default_40_inventory_status")(
             inventory_offers,
-            verified_not_offered_categories=not_offered_cats,
+            verified_not_offered_categories=sorted(not_offered_set),
         )
 
         active_offers = [
             o
             for o in all_offers
-            if str(o.get("offer_status", "AVAILABLE")).strip().upper() != "NOT_OFFERED_VERIFIED"
+            if str(o.get("offer_status", "AVAILABLE")).strip().upper() not in ("NOT_OFFERED_VERIFIED", "NOT_OFFERED", "UNAVAILABLE")
             and not o.get("is_not_offered_benchmark")
         ]
         phase5c_inventory_ms = round((time.perf_counter() - t_p5c) * 1000.0, 3)
@@ -1058,6 +1373,7 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
                 "market_graph_support": graph_support_map,
                 "graph_param_modulations": graph_param_modulations,
                 "graphify_export": graphify_stats,
+                "graph_load_stats": graph_load_stats,
             },
             indent=2,
             ensure_ascii=False,
@@ -1095,12 +1411,18 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
         orphan_offers_count=real_orphan_cnt,
     )
 
+    eff_comp = comp_val or str(fix_meta.get("competition") or "PENDING_VERIFICATION")
     master_output = {
         "schema_version": "pony-3.6",
         "run_id": run_id,
         "fixture_id": fixture_id,
+        "competition": eff_comp,
+        "venue": venue_val,
+        "referee": referee_val,
         "n_sims": n_sims,
         "temporal_core": temporal_ctx,
+        "set_piece_audit": normalized_sp_info or {},
+        "not_offered_verified_categories": sorted(not_offered_set),
         "reasoning_audit": reasoning_audit,
         "graph_param_modulations": graph_param_modulations,
         "shrunk_lambda_home": sim_bundle["shrunk_lambda_home"],
@@ -1162,6 +1484,7 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
         receipt_sha256=receipt_sha256,
     )
     sqlite_persist_ms = round((time.perf_counter() - t_pers) * 1000.0, 3)
+    master_output["hypergraph_load_summary"] = graph_load_stats
     master_output["pipeline_timings_ms"] = {
         "phase0_temporal_ms": phase0_temporal_ms,
         "phase4b_graphify_ms": phase4b_graphify_ms,
@@ -1177,9 +1500,12 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
     if not getattr(args, "no_langfuse", False):
         from pony_engine.langfuse_bridge import sync_run_to_langfuse
 
+        t_lf = time.perf_counter()
         with start_sentry_span("pony.phase6.langfuse", "Sync Run to Langfuse v4"):
             try:
                 lf_res = sync_run_to_langfuse(master_output, bundle=bundle, version_tag=__version__)
+                lf_ms = round((time.perf_counter() - t_lf) * 1000.0, 3)
+                master_output["pipeline_timings_ms"]["langfuse_sync_ms"] = lf_ms
                 lf_tel: Dict[str, Any] = {
                     "synced": lf_res.get("synced", False),
                     "trace_id": lf_res.get("trace_id"),
@@ -1187,6 +1513,7 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
                     "events_sent": lf_res.get("events_sent", 0),
                     "payload_bytes": lf_res.get("payload_bytes", 0),
                     "queued_in_outbox": bool(lf_res.get("queued_in_outbox", False)),
+                    "sync_ms": lf_ms,
                 }
                 if lf_res.get("status") is not None:
                     lf_tel["status"] = lf_res.get("status")
@@ -1236,16 +1563,19 @@ def cmd_run_pipeline(args: argparse.Namespace) -> None:
     rtk_digest = format_rtk_compact_digest(master_output)
     (run_dir / "7_rtk_compact_digest.txt").write_text(rtk_digest, encoding="utf-8")
 
-    if args.full_json:
+    if bool(getattr(args, "full_json", False)):
         print(json.dumps(master_output, indent=2, ensure_ascii=False))
     else:
         print(rtk_digest)
 
 
 def cmd_post_mortem(args: argparse.Namespace) -> None:
+    _ensure_site_packages_paths()
+    prewarm_sentry_transport_async()
     from pony_engine.instinct_dream import record_post_mortem_and_dream
-    from pony_engine.langfuse_bridge import ingest_post_mortem_scores
+    from pony_engine.langfuse_bridge import ingest_post_mortem_scores, prewarm_langfuse_async
 
+    prewarm_langfuse_async()
     db = _cli_attr("PonyHypergraphDB")()
     payload = json.loads(Path(args.file).read_text(encoding="utf-8"))
     pm_run_id = str(payload.get("run_id") or "")

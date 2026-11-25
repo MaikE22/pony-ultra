@@ -41,6 +41,7 @@ except Exception:
 BASE_DIR = Path(__file__).resolve().parent.parent
 ENV_PATH = BASE_DIR / ".env"
 OUTBOX_PATH = BASE_DIR / "memory" / "langfuse_outbox.jsonl"
+SCORE_CONFIG_CACHE_PATH = BASE_DIR / "memory" / "langfuse_score_configs_cache.json"
 PONY_NAMESPACE = uuid.uuid5(uuid.NAMESPACE_DNS, "pony.ultra.goal.v34")
 
 
@@ -193,8 +194,28 @@ _SCORE_CONFIG_ACTIVE_CONTEXT: Optional[Tuple[str, str]] = None
 _ENV_LOCK = threading.Lock()
 _CACHE_LOCK = threading.Lock()
 _POOL_LOCK = threading.Lock()
+_PREWARM_LOCK = threading.Lock()
 _HTTP_POOL: Any = None
+_PREWARM_THREAD: Optional[threading.Thread] = None
 _ORIG_URLOPEN = urllib.request.urlopen
+
+
+def _build_fast_ssl_context() -> Any:
+    """Builds a strict TLS client SSLContext directly via certifi, bypassing slow Windows CryptoAPI .pth scans."""
+    import ssl
+
+    try:
+        import certifi
+
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.verify_mode = ssl.CERT_REQUIRED
+        ctx.check_hostname = True
+        if hasattr(ssl, "TLSVersion"):
+            ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+        ctx.load_verify_locations(cafile=certifi.where())
+        return ctx
+    except Exception:
+        return ssl.create_default_context()
 
 
 def _get_http_pool() -> Any:
@@ -213,15 +234,7 @@ def _get_http_pool() -> Any:
                     "retries": False,
                 }
                 try:
-                    import ssl
-
-                    try:
-                        import certifi
-
-                        ssl_ctx = ssl.create_default_context(cafile=certifi.where())
-                    except Exception:
-                        ssl_ctx = ssl.create_default_context()
-                    pool_kw["ssl_context"] = ssl_ctx
+                    pool_kw["ssl_context"] = _build_fast_ssl_context()
                 except Exception:
                     try:
                         import certifi
@@ -246,26 +259,126 @@ def _should_use_urlopen() -> bool:
     )
 
 
+def _is_real_pooled_transport() -> bool:
+    """True only when neither urllib.request.urlopen nor _http_request is mocked/monkeypatched."""
+    if _should_use_urlopen():
+        return False
+    return (
+        callable(_http_request)
+        and getattr(_http_request, "__module__", "") == "pony_engine.langfuse_bridge"
+        and not hasattr(_http_request, "assert_called")
+    )
+
+
+def _can_use_disk_score_cache(cfg: Dict[str, Any]) -> bool:
+    """True only in real live CLI/MCP runs (never under pytest/unittest or mock keys/transports)."""
+    if not cfg.get("configured"):
+        return False
+    pub = str(cfg.get("public_key", ""))
+    if pub.startswith(("pk-lf-mock", "pk-unit-", "pk-test")):
+        return False
+    if not _is_real_pooled_transport():
+        return False
+    if (
+        "PYTEST_CURRENT_TEST" in os.environ
+        or "pytest" in sys.modules
+        or "unittest.runner" in sys.modules
+        or any("unittest" in str(a).lower() for a in sys.argv)
+    ):
+        return False
+    if str(os.environ.get("PONY_DISABLE_LANGFUSE", "")).strip().lower() in ("1", "true", "yes"):
+        return False
+    return True
+
+
+def _disk_cache_key(cfg: Dict[str, Any]) -> str:
+    host = str(cfg.get("host", "")).strip().rstrip("/")
+    pub_h = hashlib.sha256(str(cfg.get("public_key", "")).encode("utf-8")).hexdigest()[:16]
+    return f"{host}|{pub_h}"
+
+
+def _load_disk_score_cache_entry(cfg: Dict[str, Any]) -> Optional[Tuple[Dict[str, str], Optional[str]]]:
+    if not _can_use_disk_score_cache(cfg) or not SCORE_CONFIG_CACHE_PATH.is_file():
+        return None
+    try:
+        raw = json.loads(SCORE_CONFIG_CACHE_PATH.read_text(encoding="utf-8"))
+        entry = raw.get(_disk_cache_key(cfg)) if isinstance(raw, dict) else None
+        if not isinstance(entry, dict):
+            return None
+        cfgs = entry.get("configs")
+        if not isinstance(cfgs, dict):
+            return None
+        clean_cfgs = {
+            str(k): str(v)
+            for k, v in cfgs.items()
+            if k in PONY_SCORE_CONFIGS and v and not _is_synthetic_test_score_name(k)
+        }
+        if len(clean_cfgs) < len(PONY_SCORE_CONFIGS):
+            return None
+        proj_id = str(entry["project_id"]) if entry.get("project_id") else None
+        return clean_cfgs, proj_id
+    except Exception:
+        return None
+
+
+def _save_disk_score_cache_entry(cfg: Dict[str, Any], configs: Dict[str, str], project_id: Optional[str]) -> None:
+    if not _can_use_disk_score_cache(cfg) or len(configs) < len(PONY_SCORE_CONFIGS):
+        return
+    try:
+        SCORE_CONFIG_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        existing: Dict[str, Any] = {}
+        if SCORE_CONFIG_CACHE_PATH.is_file():
+            try:
+                loaded = json.loads(SCORE_CONFIG_CACHE_PATH.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    existing = loaded
+            except Exception:
+                existing = {}
+        existing[_disk_cache_key(cfg)] = {
+            "configs": {k: v for k, v in configs.items() if k in PONY_SCORE_CONFIGS},
+            "project_id": project_id,
+            "engine_version": ENGINE_VERSION,
+        }
+        SCORE_CONFIG_CACHE_PATH.write_text(json.dumps(existing, indent=2, ensure_ascii=False), encoding="utf-8")
+    except Exception:
+        pass
+
+
 def _sync_score_config_context(cfg: Dict[str, Any]) -> Tuple[str, str]:
     """Scopes in-process _SCORE_CONFIG_CACHE per (host, public_key) while preserving flat dict API."""
     global _PROJECT_ID, _SCORE_CONFIG_ACTIVE_CONTEXT
     ctx = (str(cfg.get("host", "")), str(cfg.get("public_key", "")))
+    disk_hydrated: Optional[Tuple[Dict[str, str], Optional[str]]] = None
     with _CACHE_LOCK:
         if _SCORE_CONFIG_ACTIVE_CONTEXT == ctx:
             if not _SCORE_CONFIG_CACHE:
                 _SCORE_CONFIG_CACHE_BY_CONTEXT.pop(ctx, None)
                 _PROJECT_ID_BY_CONTEXT.pop(ctx, None)
-            return ctx
-        if _SCORE_CONFIG_ACTIVE_CONTEXT is not None and _SCORE_CONFIG_CACHE:
-            _SCORE_CONFIG_CACHE_BY_CONTEXT[_SCORE_CONFIG_ACTIVE_CONTEXT] = dict(_SCORE_CONFIG_CACHE)
-            _PROJECT_ID_BY_CONTEXT[_SCORE_CONFIG_ACTIVE_CONTEXT] = _PROJECT_ID
-        _SCORE_CONFIG_CACHE.clear()
-        saved = _SCORE_CONFIG_CACHE_BY_CONTEXT.get(ctx)
-        if saved:
-            _SCORE_CONFIG_CACHE.update(saved)
-        _PROJECT_ID = _PROJECT_ID_BY_CONTEXT.get(ctx)
-        _SCORE_CONFIG_ACTIVE_CONTEXT = ctx
-        return ctx
+            else:
+                return ctx
+        else:
+            if _SCORE_CONFIG_ACTIVE_CONTEXT is not None and _SCORE_CONFIG_CACHE:
+                _SCORE_CONFIG_CACHE_BY_CONTEXT[_SCORE_CONFIG_ACTIVE_CONTEXT] = dict(_SCORE_CONFIG_CACHE)
+                _PROJECT_ID_BY_CONTEXT[_SCORE_CONFIG_ACTIVE_CONTEXT] = _PROJECT_ID
+            _SCORE_CONFIG_CACHE.clear()
+            saved = _SCORE_CONFIG_CACHE_BY_CONTEXT.get(ctx)
+            if saved:
+                _SCORE_CONFIG_CACHE.update(saved)
+            _PROJECT_ID = _PROJECT_ID_BY_CONTEXT.get(ctx)
+            _SCORE_CONFIG_ACTIVE_CONTEXT = ctx
+            if _SCORE_CONFIG_CACHE:
+                return ctx
+    disk_hydrated = _load_disk_score_cache_entry(cfg)
+    if disk_hydrated is not None:
+        d_cfgs, d_proj = disk_hydrated
+        with _CACHE_LOCK:
+            if _SCORE_CONFIG_ACTIVE_CONTEXT == ctx and not _SCORE_CONFIG_CACHE:
+                _SCORE_CONFIG_CACHE.update(d_cfgs)
+                _SCORE_CONFIG_CACHE_BY_CONTEXT[ctx] = dict(d_cfgs)
+                if d_proj and not _PROJECT_ID:
+                    _PROJECT_ID = d_proj
+                    _PROJECT_ID_BY_CONTEXT[ctx] = d_proj
+    return ctx
 
 
 def _load_dotenv_if_needed() -> None:
@@ -325,7 +438,7 @@ def _http_request(
     method: str,
     path: str,
     payload: Optional[Dict[str, Any]] = None,
-    timeout: float = 8.0,
+    timeout: float = 5.0,
     extra_headers: Optional[Dict[str, str]] = None,
     max_retries: int = 2,
     backoff_factor: float = 0.5,
@@ -502,6 +615,7 @@ def ensure_score_configs(force: bool = False) -> Dict[str, Any]:
     with _CACHE_LOCK:
         _SCORE_CONFIG_CACHE_BY_CONTEXT[ctx] = dict(_SCORE_CONFIG_CACHE)
         _PROJECT_ID_BY_CONTEXT[ctx] = _PROJECT_ID
+    _save_disk_score_cache_entry(cfg, dict(_SCORE_CONFIG_CACHE), _PROJECT_ID)
 
     return {
         "status": "OK" if not errors else "PARTIAL",
@@ -512,6 +626,60 @@ def ensure_score_configs(force: bool = False) -> Dict[str, Any]:
         "project_id": _PROJECT_ID,
         "errors": errors,
     }
+
+
+def prewarm_langfuse_async(force_live: bool = False) -> Optional[threading.Thread]:
+    """
+    Pre-warms the SSLContext, 2 pooled HTTPS keep-alive sockets to Langfuse Cloud,
+    and score-config cache in a background daemon thread while CPU simulation runs.
+    Strictly no-ops during pytest/unittest or mocked runs.
+    """
+    global _PREWARM_THREAD
+    cfg = get_langfuse_config()
+    if _is_ephemeral_or_disabled_test("prewarm", cfg, force_live=force_live):
+        return None
+    if not _can_use_disk_score_cache(cfg):
+        return None
+
+    with _PREWARM_LOCK:
+        if _PREWARM_THREAD is not None and _PREWARM_THREAD.is_alive():
+            return _PREWARM_THREAD
+
+        def _warm_worker() -> None:
+            try:
+                _sync_score_config_context(cfg)
+                pool = _get_http_pool()
+                if pool is not None:
+                    conn_pool = pool.connection_from_url(cfg["host"])
+
+                    def _open_one() -> Any:
+                        c = conn_pool._get_conn()
+                        c.connect()
+                        return c
+
+                    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+                        f1 = ex.submit(_open_one)
+                        f2 = ex.submit(_open_one)
+                        conns = []
+                        for fut in (f1, f2):
+                            try:
+                                conns.append(fut.result(timeout=4.0))
+                            except Exception:
+                                pass
+                        for c in conns:
+                            try:
+                                conn_pool._put_conn(c)
+                            except Exception:
+                                pass
+                if len(_SCORE_CONFIG_CACHE) < len(PONY_SCORE_CONFIGS):
+                    ensure_score_configs()
+            except Exception:
+                pass
+
+        t = threading.Thread(target=_warm_worker, name="pony-langfuse-tls-warm", daemon=True)
+        _PREWARM_THREAD = t
+        t.start()
+        return t
 
 
 def ensure_model_definitions() -> Dict[str, Any]:
@@ -1035,8 +1203,8 @@ def build_run_ingestion_batch(
     contradictions = master_output.get("sheaf_contradictions", [])
     g_mods = master_output.get("graph_param_modulations", {})
     offers_list = (bundle or {}).get("offers", [])
-    nodes_list = (bundle or {}).get("nodes", [])
-    edges_list = (bundle or {}).get("causal_edges", [])
+    nodes_list = (bundle or {}).get("nodes") or (bundle or {}).get("graph_nodes") or []
+    edges_list = (bundle or {}).get("causal_edges") or (bundle or {}).get("graph_edges") or []
 
     # Strict Collinearity and Integrity Audit
     orphans_in_top3 = sum(1 for p in selected_picks if p.get("graph_orphan", False))
@@ -1087,6 +1255,16 @@ def build_run_ingestion_batch(
     }
     if isinstance(timings_ms, dict) and timings_ms:
         root_metadata["pipeline_timings_ms"] = timings_ms
+    venue_meta = master_output.get("venue") or (bundle or {}).get("venue")
+    if isinstance(venue_meta, dict):
+        venue_meta = venue_meta.get("name") or venue_meta.get("venue")
+    if venue_meta:
+        root_metadata["venue"] = str(venue_meta)
+    ref_meta = master_output.get("referee") or (bundle or {}).get("referee")
+    if isinstance(ref_meta, dict):
+        ref_meta = ref_meta.get("name") or ref_meta.get("referee") or ref_meta.get("referee_name")
+    if ref_meta:
+        root_metadata["referee"] = str(ref_meta)
     r_aud = master_output.get("reasoning_audit")
     if isinstance(r_aud, dict) and r_aud:
         root_metadata["reasoning_coefficient"] = r_aud.get("reasoning_coefficient")
@@ -1173,18 +1351,20 @@ def build_run_ingestion_batch(
     # 3. Phase 1 — mkt-scanner-40 Generation Span (auditing not_offered_verified cleanly)
     raw_not_offered = (
         (bundle or {}).get("not_offered_verified_categories", [])
+        or (bundle or {}).get("verified_not_offered_categories", [])
+        or master_output.get("not_offered_verified_categories", [])
         or cert.get("not_offered_verified_categories", [])
         or [
             o.get("category_id")
             for o in offers_list
-            if str(o.get("offer_status", "")).upper() == "NOT_OFFERED_VERIFIED"
+            if str(o.get("offer_status", "")).upper() in ("NOT_OFFERED_VERIFIED", "NOT_OFFERED", "UNAVAILABLE")
         ]
     )
     not_offered_cats = sorted(list({str(c).zfill(2) for c in raw_not_offered if c}))
     active_cats = sorted(list({
         str(o.get("category_id", "")).zfill(2)
         for o in offers_list
-        if str(o.get("offer_status", "")).upper() != "NOT_OFFERED_VERIFIED"
+        if str(o.get("offer_status", "")).upper() not in ("NOT_OFFERED_VERIFIED", "NOT_OFFERED", "UNAVAILABLE")
     }))
 
     spans.append(
@@ -1694,6 +1874,9 @@ def sync_run_to_langfuse(
     if _is_ephemeral_or_disabled_test(run_id_str, cfg, force_live=force_live):
         t_hex = trace_id_override or deterministic_trace_id_hex(f"trace:{run_id_str}")
         return {"synced": False, "status": "SKIPPED_EPHEMERAL_TEST", "run_id": run_id_str, "trace_id": t_hex}
+    pw_thread = _PREWARM_THREAD
+    if pw_thread is not None and pw_thread.is_alive():
+        pw_thread.join(timeout=0.8)
     _sync_score_config_context(cfg)
     if cfg["configured"] and len(_SCORE_CONFIG_CACHE) < len(PONY_SCORE_CONFIGS):
         try:
@@ -1712,13 +1895,42 @@ def sync_run_to_langfuse(
     score_bytes = len(json.dumps(score_payload, ensure_ascii=False).encode("utf-8"))
     total_bytes = otlp_bytes + score_bytes
 
-    otel_code, otel_resp = _http_request(
-        "POST",
-        "/api/public/otel/v1/traces",
-        built["otlp_payload"],
-        extra_headers={"x-langfuse-ingestion-version": "4"},
-    )
-    score_code, score_resp = _http_request("POST", "/api/public/ingestion", score_payload)
+    if _is_real_pooled_transport():
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as post_pool:
+            f_otel = post_pool.submit(
+                _http_request,
+                "POST",
+                "/api/public/otel/v1/traces",
+                built["otlp_payload"],
+                5.0,
+                {"x-langfuse-ingestion-version": "4"},
+            )
+            f_scores = post_pool.submit(_http_request, "POST", "/api/public/ingestion", score_payload)
+            otel_code, otel_resp = f_otel.result()
+            score_code, score_resp = f_scores.result()
+    else:
+        otel_code, otel_resp = _http_request(
+            "POST",
+            "/api/public/otel/v1/traces",
+            built["otlp_payload"],
+            extra_headers={"x-langfuse-ingestion-version": "4"},
+        )
+        score_code, score_resp = _http_request("POST", "/api/public/ingestion", score_payload)
+
+    if (
+        not _ingestion_succeeded(score_code, score_resp)
+        and score_code in (207, 400, 404)
+        and _can_use_disk_score_cache(cfg)
+    ):
+        try:
+            ensure_score_configs(force=True)
+            for ev in built["batch"]:
+                b_ev = ev.get("body")
+                if isinstance(b_ev, dict) and b_ev.get("name") in _SCORE_CONFIG_CACHE:
+                    b_ev["configId"] = _SCORE_CONFIG_CACHE[b_ev["name"]]
+            score_code, score_resp = _http_request("POST", "/api/public/ingestion", {"batch": built["batch"]})
+        except Exception:
+            pass
 
     if otel_code in (200, 201, 202) and _ingestion_succeeded(score_code, score_resp):
         flushed_summary: Dict[str, Any] = {}
@@ -1885,7 +2097,7 @@ def ingest_post_mortem_scores(
         brier_res = round((prob - actual) ** 2, 5)
         cat_id = str(item.get("category_id", "??")).zfill(2)
         skey = item.get("selection_key", f"pick_{rank}")
-        if actual == 0.0 or brier_res >= 0.35:
+        if actual <= 0.25 or brier_res >= 0.35:
             has_anomaly = True
 
         for p_sc_name, p_sc_val in (
@@ -1916,6 +2128,26 @@ def ingest_post_mortem_scores(
 
     code, resp = _http_request("POST", "/api/public/ingestion", {"batch": events})
     ingestion_ok = _ingestion_succeeded(code, resp)
+    queued_outbox = False
+    if not ingestion_ok and events and _can_use_disk_score_cache(cfg):
+        try:
+            OUTBOX_PATH.parent.mkdir(parents=True, exist_ok=True)
+            with OUTBOX_PATH.open("a", encoding="utf-8") as f_ob:
+                f_ob.write(
+                    json.dumps(
+                        {
+                            "run_id": run_id,
+                            "trace_id": trace_id_hex,
+                            "root_span_id": root_span_id_hex,
+                            "batch": events,
+                        },
+                        ensure_ascii=False,
+                    )
+                    + "\n"
+                )
+            queued_outbox = True
+        except Exception:
+            pass
 
     queue_res = {}
     if has_anomaly and cfg["configured"]:
@@ -1926,6 +2158,7 @@ def ingest_post_mortem_scores(
 
     return {
         "synced": ingestion_ok,
+        "queued_in_outbox": queued_outbox,
         "http_status": code,
         "trace_id": trace_id_hex,
         "observation_id": root_span_id_hex,

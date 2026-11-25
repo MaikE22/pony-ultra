@@ -14,9 +14,15 @@ import zlib
 from typing import Any, Dict, List, Optional, Tuple
 
 from .catalog_40 import CATALOG_BY_ID, asian_handicap_5_state
-from .team_aliases import _TRANSLIT_MAP, expand_team_alias_tokens, fold_identifier
+from .team_aliases import (
+    _TRANSLIT_MAP,
+    expand_team_3letter_codes,
+    expand_team_alias_tokens,
+    fold_identifier,
+)
 
 _CLAUSE_SPLIT_RE = re.compile(r"[+;\n|]+")
+_PLAYER_SUFFIX_CANON = {"jr": "junior", "sr": "senior"}
 
 
 @lru_cache(maxsize=4096)
@@ -44,11 +50,37 @@ def _word_boundary_pattern(tok: str) -> re.Pattern:
     return re.compile(rf"\b{re.escape(tok)}\b")
 
 
+def _canon_player_tokens(slug: str) -> List[str]:
+    return [_PLAYER_SUFFIX_CANON.get(t, t) for t in slug.split() if t]
+
+
+def _initial_and_token_match(short_toks: List[str], full_toks: List[str]) -> bool:
+    """Matches abbreviated names such as ['j', 'alvarez'] -> ['julian', 'alvarez'] in order."""
+    if not short_toks or not full_toks or len(short_toks) > len(full_toks):
+        return False
+    if not any(len(t) >= 2 for t in short_toks):
+        return False
+    f_idx = 0
+    f_len = len(full_toks)
+    for st in short_toks:
+        matched = False
+        while f_idx < f_len:
+            ft = full_toks[f_idx]
+            f_idx += 1
+            if st == ft or (len(st) == 1 and ft.startswith(st)):
+                matched = True
+                break
+        if not matched:
+            return False
+    return True
+
+
 def _resolve_simulated_player_key(raw_name: str, available_players: List[str]) -> Optional[str]:
     """
     Robust player name resolution for simulation lookup.
-    Matches exact, Nordic/Polish/German transliterated fold_identifier slugs,
-    and unique token/surname subsets. Returns canonical key from available_players or None.
+    Matches exact, Nordic/Polish/German/Icelandic transliterated fold_identifier slugs,
+    Jr./Sr. suffix variants, initial+surname abbreviations ('J. Alvarez'), and unique
+    token/surname subsets. Returns canonical key from available_players or None.
     """
     if not raw_name or not available_players:
         return None
@@ -64,17 +96,33 @@ def _resolve_simulated_player_key(raw_name: str, available_players: List[str]) -
     if norm_target in norm_map:
         return norm_map[norm_target]
 
-    target_tokens = set(norm_target.split())
+    t_list = _canon_player_tokens(norm_target)
+    target_tokens = set(t_list)
     if target_tokens:
+        cand_tok_lists = [(p, _canon_player_tokens(_normalize_player_slug(p))) for p in available_players]
+        canon_joined = " ".join(t_list)
+        exact_canon = [p for p, pt in cand_tok_lists if " ".join(pt) == canon_joined]
+        if len(exact_canon) == 1:
+            return exact_canon[0]
+
         matches = []
-        for p in available_players:
-            p_tokens = set(_normalize_player_slug(p).split())
-            if target_tokens.issubset(p_tokens) or p_tokens.issubset(target_tokens):
+        for p, pt in cand_tok_lists:
+            p_tokens = set(pt)
+            if p_tokens and (target_tokens.issubset(p_tokens) or p_tokens.issubset(target_tokens)):
                 matches.append(p)
         if len(matches) == 1:
             return matches[0]
-        target_surname = norm_target.split()[-1]
-        surname_matches = [p for p in available_players if _normalize_player_slug(p).split()[-1] == target_surname]
+
+        init_matches = [
+            p
+            for p, pt in cand_tok_lists
+            if _initial_and_token_match(t_list, pt) or _initial_and_token_match(pt, t_list)
+        ]
+        if len(init_matches) == 1:
+            return init_matches[0]
+
+        target_surname = t_list[-1]
+        surname_matches = [p for p, pt in cand_tok_lists if pt and pt[-1] == target_surname]
         if len(surname_matches) == 1:
             return surname_matches[0]
 
@@ -87,8 +135,11 @@ _CENTRAL_STRIKER_ROLES = {
 _PERIMETER_CREATOR_ROLES = {
     "AM", "W", "WINGER", "LW", "RW", "CAM", "CM", "SS", "10", "MEDIAPUNTA", "EXTREMO", "INTERIOR"
 }
-_DEFENSIVE_OR_GK_ROLES = {
-    "GK", "CB", "FB", "DM", "LB", "RB", "WB", "LWB", "RWB", "PORTERO", "ARQUERO"
+_GK_ROLES = {
+    "GK", "GOALKEEPER", "PORTERO", "ARQUERO", "POR", "ARQ"
+}
+_DEFENSIVE_OR_GK_ROLES = _GK_ROLES | {
+    "CB", "LCB", "RCB", "FB", "DM", "CDM", "LB", "RB", "WB", "LWB", "RWB", "DEF", "DF"
 }
 
 _CLAUSE_ROLE_PATTERNS: Tuple[Tuple[Tuple[str, ...], str], ...] = (
@@ -259,8 +310,16 @@ def reconcile_player_profiles_from_context(
     for side, team_obj in team_pairs:
         if not isinstance(team_obj.player_profiles, list) or not team_obj.player_profiles:
             continue
-        names_list = [str(p.get("player") or "") for p in team_obj.player_profiles if isinstance(p, dict) and p.get("player")]
-        pen_entry = sp.get(f"{side}_pen_taker")
+        names_list = [
+            str(p.get("player") or p.get("player_name") or p.get("name") or "")
+            for p in team_obj.player_profiles
+            if isinstance(p, dict) and (p.get("player") or p.get("player_name") or p.get("name"))
+        ]
+        pen_entry = (
+            sp.get(f"{side}_pen_taker")
+            or sp.get(f"{side}_penalty_taker")
+            or sp.get(f"{side}_pk_taker")
+        )
         if isinstance(pen_entry, dict) and pen_entry.get("player"):
             matched_k = _resolve_simulated_player_key(str(pen_entry["player"]), names_list)
             unverified = (
@@ -270,7 +329,8 @@ def reconcile_player_profiles_from_context(
             for p in team_obj.player_profiles:
                 if not isinstance(p, dict):
                     continue
-                if matched_k and p.get("player") == matched_k:
+                p_ident = str(p.get("player") or p.get("player_name") or p.get("name") or "")
+                if matched_k and p_ident == matched_k:
                     if unverified:
                         p["pk_unverified"] = True
                         p["penalty_taker"] = False
@@ -287,12 +347,12 @@ def reconcile_player_profiles_from_context(
                         if "is_pk_taker" in p:
                             p["is_pk_taker"] = False
                         mods.append(
-                            f"Set-piece audit ({side}): '{p.get('player')}' -> penalty_taker=False (not in verified {side}_pen_taker)"
+                            f"Set-piece audit ({side}): '{p_ident}' -> penalty_taker=False (not in verified {side}_pen_taker)"
                         )
                     elif "penalty_taker" not in p and "is_pk_taker" not in p:
                         p["penalty_taker"] = False
 
-        fk_entry = sp.get(f"{side}_fk_taker")
+        fk_entry = sp.get(f"{side}_fk_taker") or sp.get(f"{side}_free_kick_taker")
         if isinstance(fk_entry, dict) and (fk_entry.get("player") or fk_entry.get("players")):
             raw_fk_list = fk_entry.get("players") if isinstance(fk_entry.get("players"), list) else [fk_entry.get("player")]
             matched_fk_set = set()
@@ -479,6 +539,7 @@ class TeamParams:
     set_piece_xg_share: Optional[float] = None
     gk_save_rate: Optional[float] = None
     wide_funnel_attack: bool = False
+    unavailable: List[str] = field(default_factory=list)
     # Top players share of team shots: list of {"player": name, "share": float, "sot_rate": float, "starter_confirmed": bool, "expected_minutes": int}
     player_profiles: List[Dict[str, Any]] = field(default_factory=list)
 
@@ -496,9 +557,18 @@ class TeamParams:
             resolved_nm = str(entry.get("player") or entry.get("player_name") or entry.get("name") or default_name).strip()
             if resolved_nm:
                 entry.setdefault("player", resolved_nm)
+            if not str(entry.get("role") or "").strip() and str(entry.get("position") or "").strip():
+                entry["role"] = str(entry["position"]).strip()
             if entry.get("shots_per90") is not None and entry.get("share") is None:
                 entry["share"] = max(0.02, float(entry["shots_per90"]) / max(8.0, float(self.expected_shots)))
-            if entry.get("sot_per90") is not None and entry.get("sot_rate") is None and float(entry.get("shots_per90") or 0.0) > 0:
+            if entry.get("sot_rate") is not None:
+                try:
+                    sr_v = float(entry["sot_rate"])
+                    if 1.0 < sr_v <= 100.0:
+                        entry["sot_rate"] = sr_v / 100.0
+                except (TypeError, ValueError):
+                    pass
+            elif entry.get("sot_per90") is not None and float(entry.get("shots_per90") or 0.0) > 0:
                 entry["sot_rate"] = min(0.75, max(0.10, float(entry["sot_per90"]) / float(entry["shots_per90"])))
             if "starter_projected" in entry and "starter_confirmed" not in entry:
                 entry["starter_confirmed"] = bool(entry["starter_projected"])
@@ -520,6 +590,30 @@ class TeamParams:
             ]
         else:
             self.player_profiles = []
+
+        if isinstance(self.unavailable, (list, tuple, set)):
+            self.unavailable = [str(x).strip() for x in self.unavailable if str(x or "").strip()]
+        else:
+            self.unavailable = []
+        if self.unavailable and self.player_profiles:
+            unavail_slugs = set()
+            for u_raw in self.unavailable:
+                u_up = u_raw.upper()
+                if any(q in u_up for q in ("DOUBT", "DUDA", "QUESTIONABLE", "PROBABLE")):
+                    continue
+                u_clean = re.sub(r"\([^)]*\)", "", u_raw).strip()
+                u_slug = _normalize_player_slug(u_clean)
+                if u_slug and len(u_slug) >= 4:
+                    unavail_slugs.add(u_slug)
+            if unavail_slugs:
+                for p_ent in self.player_profiles:
+                    if not isinstance(p_ent, dict):
+                        continue
+                    p_sl = _normalize_player_slug(str(p_ent.get("player") or ""))
+                    if p_sl and p_sl in unavail_slugs:
+                        p_ent["status"] = "UNAVAILABLE"
+                        p_ent["starter_confirmed"] = False
+
         if self.rest_days is not None:
             self.rest_days = max(0.0, float(self.rest_days))
         if self.matches_21d is not None:
@@ -533,6 +627,17 @@ class TeamParams:
             if sp_sh > 1.0:
                 sp_sh /= 100.0
             self.set_piece_xg_share = min(0.75, max(0.0, sp_sh))
+        if self.gk_save_rate is None and self.player_profiles:
+            for p_ent in self.player_profiles:
+                if not isinstance(p_ent, dict):
+                    continue
+                if str(p_ent.get("role") or "").strip().upper() in _GK_ROLES and p_ent.get("gk_save_rate") is not None:
+                    if str(p_ent.get("status") or "").strip().upper() not in ("UNAVAILABLE", "OUT", "INJURED", "SUSPENDED", "BENCH"):
+                        try:
+                            self.gk_save_rate = float(p_ent["gk_save_rate"])
+                            break
+                        except (TypeError, ValueError):
+                            pass
         if self.gk_save_rate is not None:
             gks = float(self.gk_save_rate)
             if gks > 1.0:
@@ -558,12 +663,66 @@ class TeamParams:
 
 
 TEAM_PARAM_FIELDS = set(TeamParams.__dataclass_fields__.keys())
+_TEAM_PARAM_KEY_ALIASES: Dict[str, str] = {
+    "coach_name": "coach",
+    "manager": "coach",
+    "dt": "coach",
+    "tenure_matches": "coach_tenure_matches",
+    "coach_matches": "coach_tenure_matches",
+    "touchline_ban": "coach_touchline_ban",
+    "coach_suspended": "coach_touchline_ban",
+    "xg": "expected_xg",
+    "xga": "expected_xga",
+    "shots_against": "expected_shots_against",
+    "shots_pg": "expected_shots",
+    "corners_pg": "expected_corners",
+    "fouls_pg": "expected_fouls",
+    "cards_pg": "expected_cards",
+    "tackles_pg": "expected_tackles",
+    "passes_pg": "expected_passes",
+    "sot_rate": "sot_accuracy_rate",
+    "block_rate": "opponent_block_rate",
+    "possession": "possession_share",
+    "save_rate": "gk_save_rate",
+    "goal_kicks": "expected_goal_kicks",
+    "expected_gkicks": "expected_goal_kicks",
+    "throw_ins": "expected_throw_ins",
+    "expected_throwins": "expected_throw_ins",
+    "missing_players": "unavailable",
+    "injuries": "unavailable",
+}
 
 
 def team_params_from_config(cfg: Dict[str, Any]) -> Tuple["TeamParams", List[str]]:
-    """Builds TeamParams ignoring unknown keys (returned as warnings) instead of crashing."""
-    known = {k: v for k, v in cfg.items() if k in TEAM_PARAM_FIELDS}
-    unknown = sorted(k for k in cfg.keys() if k not in TEAM_PARAM_FIELDS)
+    """Builds TeamParams mapping common agent key aliases (including expected_sot -> sot_accuracy_rate) and returning unknown keys."""
+    known: Dict[str, Any] = {}
+    unknown: List[str] = []
+    raw_exp_sot: Any = None
+    for k, v in cfg.items():
+        if k in TEAM_PARAM_FIELDS:
+            known[k] = v
+        elif k in ("expected_sot", "sot_pg"):
+            raw_exp_sot = v
+        elif k in _TEAM_PARAM_KEY_ALIASES:
+            canon_k = _TEAM_PARAM_KEY_ALIASES[k]
+            if canon_k not in cfg and canon_k not in known and v is not None:
+                known[canon_k] = v
+        else:
+            unknown.append(k)
+    if (
+        raw_exp_sot is not None
+        and "sot_accuracy_rate" not in cfg
+        and "sot_rate" not in cfg
+        and "sot_accuracy_rate" not in known
+    ):
+        try:
+            sot_v = float(raw_exp_sot)
+            sh_v = float(known.get("expected_shots", 12.5) or 12.5)
+            if sot_v > 0.0 and sh_v > 0.0:
+                known["sot_accuracy_rate"] = round(min(0.85, max(0.05, sot_v / sh_v)), 4)
+        except (TypeError, ValueError):
+            pass
+    unknown.sort()
     return TeamParams(**known), unknown
 
 
@@ -603,7 +762,7 @@ def apply_causal_graph_to_params(
     away_toks = list(dict.fromkeys(t for t in raw_a_toks if len(t) >= 4)) or ([away_u] if away_u else [])
     # Strip tokens shared by both team names (e.g. "WOMEN", "FEMENINO") and generic club words:
     # a shared token makes every node look like it belongs to both sides (Inter Women vs Man City Women bug).
-    _generic_toks = {"WOMEN", "FEMENINO", "FEMININE", "FEMININO", "LADIES", "FEMMINILE", "FRAUEN", "FEMENIL", "CLUB", "UNITED"}
+    _generic_toks = {"WOMEN", "WOMENS", "FEMENINO", "FEMININE", "LADIES", "FEMMINILE", "FRAUEN", "FEMENIL", "CLUB", "UNITED"}
     _shared_toks = set(home_toks) & set(away_toks)
     home_toks = [t for t in home_toks if t not in _shared_toks and t not in _generic_toks] or ([home_u] if home_u else [])
     away_toks = [t for t in away_toks if t not in _shared_toks and t not in _generic_toks] or ([away_u] if away_u else [])
@@ -702,6 +861,25 @@ def apply_causal_graph_to_params(
                     has_active_block_def_home = True
                 else:
                     has_active_block_def_away = True
+
+    rest_symm = (
+        home.rest_days is not None
+        and away.rest_days is not None
+        and abs(float(home.rest_days) - float(away.rest_days)) <= 1.0
+    )
+    m21_symm = (
+        home.matches_21d is None
+        or away.matches_21d is None
+        or abs(int(home.matches_21d) - int(away.matches_21d)) <= 1
+    )
+    both_m21_symm = (
+        home.rest_days is None
+        and away.rest_days is None
+        and home.matches_21d is not None
+        and away.matches_21d is not None
+        and abs(int(home.matches_21d) - int(away.matches_21d)) <= 1
+    )
+    is_symmetric_calendar = (rest_symm and m21_symm) or both_m21_symm
 
     for n in nodes:
         nid = _norm_ascii(n.get("node_id", ""))
@@ -869,8 +1047,15 @@ def apply_causal_graph_to_params(
                 )
             )
         )
-        has_fatigue_signal = any(
-            w in comb_u for w in ("FATIG", "CALEND", "REST", "DESCANSO", "21D", "ROTAC", "MULTICOMP", "FRAGIL", "VIAJE")
+        _FATIGUE_CORE_KW = ("FATIG", "CALEND", "REST", "DESCANSO", "21D", "ROTAC", "MULTICOMP", "VIAJE", "TRAVEL", "JET_LAG")
+        has_explicit_asym_travel_or_rot = any(w in comb_u for w in ("VIAJE", "TRAVEL", "JET_LAG", "ROTAC"))
+        has_fatigue_signal = (
+            any(w in comb_u for w in _FATIGUE_CORE_KW)
+            or (
+                (not is_symmetric_calendar)
+                and ("FRAGIL" in comb_u)
+                and not any(w in comb_u for w in ("ABSENC", "AUSENC", "INJUR", "LESION", "SUSPEND", "DOUBT", "DUDA"))
+            )
         )
         _SYMM_KEYWORDS = ("SIMETRIC", "SYMMETRIC", "AMBOS", "EQUAL_REST", "PARIDAD", "IGUAL_DESCANSO", "BOTH_TEAMS")
         has_symm_fatigue_kw = any(w in comb_u for w in _SYMM_KEYWORDS)
@@ -900,7 +1085,7 @@ def apply_causal_graph_to_params(
                 or any(re.search(rf"\b{re.escape(t)}\b", comb_space) for t in away_toks)
                 or bool(re.search(r"\bAWAY\b", nid_label_clean))
             )
-            if has_symm_fatigue_kw or (m_h and m_a):
+            if has_symm_fatigue_kw or (m_h and m_a) or (is_symmetric_calendar and not has_explicit_asym_travel_or_rot):
                 modulations.append(
                     f"Graph node '{n.get('node_id')}' symmetric/bilateral rest -> skipped differential fatigue penalty"
                 )
@@ -1055,22 +1240,46 @@ def apply_causal_graph_to_params(
         _ref_lenient = _ref_lenient_kw or (not _ref_strict_kw and _ref_card_avg is not None and _ref_card_avg < 3.55)
         _ref_strict_num = _ref_card_avg is not None and _ref_card_avg >= 4.2
         if not applied_referee and is_ref:
-            if not _ref_lenient and (_ref_strict_kw or _ref_strict_num or (_ref_card_avg is None and any(k in nid for k in ("CARDS", "TARJETAS")))):
+            _ref_edge_strict = False
+            _ref_edge_lenient = False
+            if _ref_card_avg is None and edges:
+                for _e in edges:
+                    if not isinstance(_e, dict):
+                        continue
+                    _esrc = _norm_ascii(_e.get("source") or _e.get("source_id") or _e.get("source_node_id") or "")
+                    if _esrc != nid:
+                        continue
+                    _etgt = _norm_ascii(_e.get("target") or _e.get("target_id") or _e.get("target_node_id") or "")
+                    if not any(_ck in _etgt for _ck in ("MKT_09", "MKT_10", "CAT_09", "CAT_10", "CARD", "TARJETA")):
+                        continue
+                    _erel = str(_e.get("relation") or _e.get("relation_type") or _e.get("mechanism") or "enabled").strip().lower()
+                    _eneg = _erel in ("prevented", "inhibited", "contradicts", "suppressed", "neutralized", "attenuated") or float(_e.get("polarity", 1) or 1) < 0
+                    if ("OVER" in _etgt and not _eneg) or ("UNDER" in _etgt and _eneg):
+                        _ref_edge_strict = True
+                    elif ("UNDER" in _etgt and not _eneg) or ("OVER" in _etgt and _eneg):
+                        _ref_edge_lenient = True
+            _eff_lenient = _ref_lenient or (_ref_edge_lenient and not _ref_strict_kw and not _ref_edge_strict)
+            if not _eff_lenient and (
+                _ref_strict_kw
+                or _ref_strict_num
+                or (_ref_edge_strict and not _ref_edge_lenient)
+                or (_ref_card_avg is None and any(k in nid for k in ("CARDS", "TARJETAS")))
+            ):
                 old_dm = home.referee_discipline_multiplier
-                home.referee_discipline_multiplier = round(min(1.25, home.referee_discipline_multiplier * 1.05), 4)
-                away.referee_discipline_multiplier = round(min(1.25, away.referee_discipline_multiplier * 1.05), 4)
-                home.expected_cards = round(home.expected_cards * 1.04, 3)
-                away.expected_cards = round(away.expected_cards * 1.04, 3)
+                _step_h = 1.05 if home.referee_discipline_multiplier <= 1.01 else 1.02
+                _step_a = 1.05 if away.referee_discipline_multiplier <= 1.01 else 1.02
+                home.referee_discipline_multiplier = round(min(1.22, home.referee_discipline_multiplier * _step_h), 4)
+                away.referee_discipline_multiplier = round(min(1.22, away.referee_discipline_multiplier * _step_a), 4)
                 applied_referee = True
                 modulations.append(
                     f"Graph node '{n.get('node_id')}' (referee_rigor) -> disc_mult {old_dm}->{home.referee_discipline_multiplier}"
                 )
-            elif _ref_lenient:
+            elif _eff_lenient:
                 old_dm = home.referee_discipline_multiplier
-                home.referee_discipline_multiplier = round(max(0.80, home.referee_discipline_multiplier * 0.95), 4)
-                away.referee_discipline_multiplier = round(max(0.80, away.referee_discipline_multiplier * 0.95), 4)
-                home.expected_cards = round(home.expected_cards * 0.96, 3)
-                away.expected_cards = round(away.expected_cards * 0.96, 3)
+                _step_h = 0.95 if home.referee_discipline_multiplier >= 0.99 else 0.98
+                _step_a = 0.95 if away.referee_discipline_multiplier >= 0.99 else 0.98
+                home.referee_discipline_multiplier = round(max(0.80, home.referee_discipline_multiplier * _step_h), 4)
+                away.referee_discipline_multiplier = round(max(0.80, away.referee_discipline_multiplier * _step_a), 4)
                 applied_referee = True
                 modulations.append(
                     f"Graph node '{n.get('node_id')}' (referee_lenient) -> disc_mult {old_dm}->{home.referee_discipline_multiplier}"
@@ -1091,24 +1300,6 @@ def apply_causal_graph_to_params(
             )
 
     # 8. Structured rest_days <= 3 / matches_21d >= 5 congestion fallback (when not symmetric & not already triggered by fatigue node)
-    rest_symm = (
-        home.rest_days is not None
-        and away.rest_days is not None
-        and abs(float(home.rest_days) - float(away.rest_days)) <= 1.0
-    )
-    m21_symm = (
-        home.matches_21d is None
-        or away.matches_21d is None
-        or abs(int(home.matches_21d) - int(away.matches_21d)) <= 1
-    )
-    both_m21_symm = (
-        home.rest_days is None
-        and away.rest_days is None
-        and home.matches_21d is not None
-        and away.matches_21d is not None
-        and abs(int(home.matches_21d) - int(away.matches_21d)) <= 1
-    )
-    is_symmetric_calendar = (rest_symm and m21_symm) or both_m21_symm
     if is_symmetric_calendar:
         modulations.append(
             "TeamParams 'calendar_21d' symmetric rest (|d_rest|<=1, |d_m21|<=1) -> skipped differential congestion penalty"
@@ -1233,10 +1424,13 @@ def compute_shrunk_and_blended_lambda(
     if team.expected_xg is not None and float(team.expected_xg) > 0:
         xg_val = float(team.expected_xg)
         eff_weight = xg_blend_weight
-        if abs(xg_val - raw_target) >= 0.65 and n <= 8:
-            eff_weight = max(xg_blend_weight, 0.75)
-            if shrinkage_k is None:
-                k = min(k, 1.8)
+        if abs(xg_val - raw_target) >= 0.65:
+            if n <= 8:
+                eff_weight = max(xg_blend_weight, 0.75)
+                if shrinkage_k is None:
+                    k = min(k, 1.8)
+            elif n <= 12:
+                eff_weight = max(xg_blend_weight, 0.75 - 0.05 * (n - 8))
         raw_target = (1.0 - eff_weight) * raw_target + eff_weight * xg_val
 
     if opponent is not None and getattr(opponent, "expected_xga", None) is not None and float(opponent.expected_xga) > 0:
@@ -1534,9 +1728,16 @@ def simulate_fixture_ft90(
 
     exp_fouls_total = max(2.0, home.expected_fouls + away.expected_fouls)
     exp_tackles_total = max(2.0, home.expected_tackles + away.expected_tackles)
-    disc_mult = 0.5 * (home.referee_discipline_multiplier + away.referee_discipline_multiplier)
-    foul_mult_h = float(home.referee_foul_multiplier) if home.referee_foul_multiplier is not None else disc_mult
-    foul_mult_a = float(away.referee_foul_multiplier) if away.referee_foul_multiplier is not None else disc_mult
+    foul_mult_h = (
+        float(home.referee_foul_multiplier)
+        if home.referee_foul_multiplier is not None
+        else (1.0 + 0.45 * (float(home.referee_discipline_multiplier) - 1.0))
+    )
+    foul_mult_a = (
+        float(away.referee_foul_multiplier)
+        if away.referee_foul_multiplier is not None
+        else (1.0 + 0.45 * (float(away.referee_discipline_multiplier) - 1.0))
+    )
 
     alpha_1 = 0.46
     alpha_2 = 0.54
@@ -1546,7 +1747,9 @@ def simulate_fixture_ft90(
     k_a2 = max(2.0, away.overdispersion_k * alpha_2)
 
     n_sims_pos = max(0, int(n_sims))
-    use_vec_players = _np is not None and n_sims_pos >= 64
+    np_mod = _get_np()
+    use_vec = np_mod is not None and n_sims_pos >= 64
+    use_vec_players = use_vec
 
     # Canonical order-invariant player profile table + isolated deterministic per-player seeds/RNGs
     prepared_team_profiles: Dict[str, List[Tuple[str, str, Dict[str, Any], int, Optional[random.Random]]]] = {}
@@ -1589,7 +1792,7 @@ def simulate_fixture_ft90(
     _sg = _GAMMA_SG_MAGICCONST
 
     gc_tempo_0, gc_tempo_1, gc_tempo_2, gc_tempo_3 = _gamma_consts(10.0)
-    gc_card_0, gc_card_1, gc_card_2, gc_card_3 = _gamma_consts(4.5)
+    gc_card_0, gc_card_1, gc_card_2, gc_card_3 = _gamma_consts(3.8)
     gc_k_h1 = _gamma_consts(k_h1) if 1.0 < k_h1 <= 500.0 else None
     gc_k_h2 = _gamma_consts(k_h2) if 1.0 < k_h2 <= 500.0 else None
     gc_k_a1 = _gamma_consts(k_a1) if 1.0 < k_a1 <= 500.0 else None
@@ -1611,16 +1814,17 @@ def simulate_fixture_ft90(
     else:
         ka2_0 = ka2_1 = ka2_2 = ka2_3 = 0.0
     _, gc12_1, gc12_2, gc12_3 = _gamma_consts(12.0)
-    _, gc20_1, gc20_2, gc20_3 = _gamma_consts(20.0)
+    k_foul_team = 9.2
+    _, gcf_1, gcf_2, gcf_3 = _gamma_consts(k_foul_team)
     _, gc18_1, gc18_2, gc18_3 = _gamma_consts(18.0)
     _, gc5_1, gc5_2, gc5_3 = _gamma_consts(5.5)
     _, gc11_1, gc11_2, gc11_3 = _gamma_consts(11.0)
     inv_12 = 1.0 / 12.0
-    inv_20 = 1.0 / 20.0
+    inv_k_foul = 1.0 / k_foul_team
     inv_18 = 1.0 / 18.0
     inv_5_5 = 1.0 / 5.5
     inv_11_0 = 1.0 / 11.0
-    inv_4_5 = 1.0 / 4.5
+    inv_k_card = 1.0 / 3.8
 
     h_tvb = home.trailing_volume_boost
     a_tvb = away.trailing_volume_boost
@@ -1630,6 +1834,9 @@ def simulate_fixture_ft90(
     a_exp_fouls = away.expected_fouls
     h_exp_cards = home.expected_cards
     a_exp_cards = away.expected_cards
+    # Pitch-player card anchor: dampens raw bench/staff/2nd-yellow scrape outliers (>2.35) while preserving <=2.35 baselines
+    eff_cards_h = (2.35 + 0.65 * (h_exp_cards - 2.35)) if h_exp_cards > 2.35 else h_exp_cards
+    eff_cards_a = (2.35 + 0.65 * (a_exp_cards - 2.35)) if a_exp_cards > 2.35 else a_exp_cards
     h_exp_tackles = home.expected_tackles
     a_exp_tackles = away.expected_tackles
     h_exp_throwins = home.expected_throw_ins
@@ -1638,8 +1845,8 @@ def simulate_fixture_ft90(
     a_exp_passes = away.expected_passes
     inv_h_fouls = 1.0 / max(1.0, h_exp_fouls)
     inv_a_fouls = 1.0 / max(1.0, a_exp_fouls)
-    inv_h_fouls_card = inv_h_fouls * (float(home.referee_discipline_multiplier) / foul_mult_h) if home.referee_foul_multiplier is not None else inv_h_fouls
-    inv_a_fouls_card = inv_a_fouls * (float(away.referee_discipline_multiplier) / foul_mult_a) if away.referee_foul_multiplier is not None else inv_a_fouls
+    inv_h_fouls_card = inv_h_fouls * (float(home.referee_discipline_multiplier) / max(0.50, foul_mult_h))
+    inv_a_fouls_card = inv_a_fouls * (float(away.referee_discipline_multiplier) / max(0.50, foul_mult_a))
     inv_h_eff_sh = 1.0 / max(1.0, eff_shots_home)
     inv_a_eff_sh = 1.0 / max(1.0, eff_shots_away)
     inv_tackles_total = 1.0 / exp_tackles_total
@@ -1696,7 +1903,7 @@ def simulate_fixture_ft90(
             p_role = str(p.get("role") or "").strip().upper()
             p_status = str(p.get("status") or "").strip().upper()
             raw_share_num = float(p.get("share", 0.0) or 0.0)
-            if (p_role == "GK" and raw_share_num <= 0.0) or (p_status in _UNAVAILABLE_STATUSES):
+            if (p_role in _GK_ROLES and raw_share_num <= 0.0) or (p_status in _UNAVAILABLE_STATUSES):
                 gk_zero_template[p_name] = (0, 0)
                 continue
             active_names_side.append(p_name)
@@ -1704,7 +1911,7 @@ def simulate_fixture_ft90(
             raw_share_val = p.get("share")
             base_share = min(0.60, max(0.01, float(raw_share_val if raw_share_val is not None else 0.18)))
             role_sot_mult = 1.0
-            if p_role in ("DM", "CB", "FB", "GK") and p_shots_p90 < 1.8:
+            if p_role in _DEFENSIVE_OR_GK_ROLES and p_shots_p90 < 1.8:
                 base_share = min(base_share, 0.14)
                 role_sot_mult = 0.90
             poacher_isolated = _has_poacher_isolation_risk(p, team_obj)
@@ -1802,18 +2009,602 @@ def simulate_fixture_ft90(
 
     records = [None] * n_sims_pos  # type: ignore[list-item]
     has_active_players = any(s[2] > 0 for s in side_precomputed)
-    run_vec_players = use_vec_players and has_active_players
-    if run_vec_players:
-        h_sh_buf = [0] * n_sims_pos
-        h_sot_buf = [0] * n_sims_pos
-        a_sh_buf = [0] * n_sims_pos
-        a_sot_buf = [0] * n_sims_pos
-        d1_buf = [0] * n_sims_pos
-        rec_players: List[Dict[str, Tuple[int, int]]] = [None] * n_sims_pos  # type: ignore[list-item]
-    else:
-        h_sh_buf = h_sot_buf = a_sh_buf = a_sot_buf = d1_buf = []
-        rec_players = []
-    for sim_idx in range(n_sims_pos):
+    if use_vec:
+        g_main = np_mod.random.default_rng(seed)
+
+        def _vec_nb(mean_arr: Any, k_val: float) -> Any:
+            pos_mean = np_mod.maximum(0.0, mean_arr)
+            if 1.0 < k_val <= 500.0:
+                lam_arr = g_main.gamma(k_val, pos_mean * (1.0 / k_val))
+            else:
+                lam_arr = pos_mean
+            return g_main.poisson(np_mod.maximum(0.0, lam_arr))
+
+        tempo_arr = g_main.gamma(10.0, 0.1, size=n_sims_pos)
+        pace_shift_arr = np_mod.maximum(0.20, 1.0 + pace_correlation * (tempo_arr - 1.0))
+
+        # --- PHASE 1 (0-45') ---
+        shots_h_1 = _vec_nb((eff_shots_home * alpha_1) * pace_shift_arr, k_h1)
+        shots_a_1 = _vec_nb((eff_shots_away * alpha_1) * pace_shift_arr, k_a1)
+        sot_h_1 = g_main.binomial(shots_h_1, eff_sot_h)
+        sot_a_1 = g_main.binomial(shots_a_1, eff_sot_a)
+        goals_h_1 = g_main.binomial(sot_h_1, p_goal_given_sot_home)
+        goals_a_1 = g_main.binomial(sot_a_1, p_goal_given_sot_away)
+
+        # --- 5-SCRIPT HALFTIME GAME-STATE TRANSITION KERNEL (Sistema H3 + inst_08 + inst_10) ---
+        diff_1_arr = goals_h_1 - goals_a_1
+        tot_1_arr = goals_h_1 + goals_a_1
+        abs_diff_1_arr = np_mod.abs(diff_1_arr)
+
+        m_blowout = abs_diff_1_arr >= 3
+        m_early = (~m_blowout) & ((abs_diff_1_arr == 1) | (abs_diff_1_arr == 2))
+        m_highevent = (~m_blowout) & (~m_early) & (tot_1_arr >= 4)
+        m_balanced = (~m_blowout) & (~m_early) & (~m_highevent) & (tot_1_arr >= 2)
+        m_deadlock = (~m_blowout) & (~m_early) & (~m_highevent) & (~m_balanced)
+
+        sc_blowout = int(m_blowout.sum())
+        sc_early = int(m_early.sum())
+        sc_highevent = int(m_highevent.sum())
+        sc_balanced = int(m_balanced.sum())
+        sc_deadlock = int(m_deadlock.sum())
+
+        script_code = np_mod.zeros(n_sims_pos, dtype=np_mod.int8)
+        script_code[m_balanced] = 1
+        script_code[m_highevent] = 2
+        script_code[m_early] = 3
+        script_code[m_blowout] = 4
+
+        state_vol_h = np_mod.full(n_sims_pos, 0.985, dtype=np_mod.float64)
+        state_vol_a = np_mod.full(n_sims_pos, 0.985, dtype=np_mod.float64)
+        eff_sot_h_2 = np_mod.full(n_sims_pos, eff_sot_h, dtype=np_mod.float64)
+        eff_sot_a_2 = np_mod.full(n_sims_pos, eff_sot_a, dtype=np_mod.float64)
+
+        if sc_highevent:
+            state_vol_h[m_highevent] = 1.03 * 0.985
+            state_vol_a[m_highevent] = 1.03 * 0.985
+            eff_sot_h_2[m_highevent] = min(0.80, eff_sot_h * 1.05)
+            eff_sot_a_2[m_highevent] = min(0.80, eff_sot_a * 1.05)
+        if sc_early:
+            m_eh = m_early & (diff_1_arr > 0)
+            m_ea = m_early & (diff_1_arr < 0)
+            if m_eh.any():
+                state_vol_a[m_eh] = a_tvb * 0.985
+                state_vol_h[m_eh] = np_mod.where(diff_1_arr[m_eh] >= 2, 0.90 * 0.985, 0.97 * 0.985)
+                eff_sot_h_2[m_eh] = min(0.80, eff_sot_h * 1.08)
+                eff_sot_a_2[m_eh] = min(0.80, eff_sot_a * 1.03)
+            if m_ea.any():
+                state_vol_h[m_ea] = h_tvb * 0.985
+                state_vol_a[m_ea] = np_mod.where(diff_1_arr[m_ea] <= -2, 0.90 * 0.985, 0.97 * 0.985)
+                eff_sot_a_2[m_ea] = min(0.80, eff_sot_a * 1.08)
+                eff_sot_h_2[m_ea] = min(0.80, eff_sot_h * 1.03)
+        if sc_blowout:
+            m_bh = m_blowout & (diff_1_arr >= 3)
+            m_ba = m_blowout & (diff_1_arr <= -3)
+            if m_bh.any():
+                state_vol_h[m_bh] = 0.76 * 0.985
+                state_vol_a[m_bh] = 0.95 * 0.985
+                eff_sot_h_2[m_bh] = min(0.80, eff_sot_h * 1.14)
+                eff_sot_a_2[m_bh] = max(0.05, eff_sot_a * 0.94)
+            if m_ba.any():
+                state_vol_a[m_ba] = 0.76 * 0.985
+                state_vol_h[m_ba] = 0.95 * 0.985
+                eff_sot_a_2[m_ba] = min(0.80, eff_sot_a * 1.14)
+                eff_sot_h_2[m_ba] = max(0.05, eff_sot_h * 0.94)
+
+        eff_sot_h_2 = np_mod.clip(eff_sot_h_2, 0.0, 1.0)
+        eff_sot_a_2 = np_mod.clip(eff_sot_a_2, 0.0, 1.0)
+
+        # --- PHASE 2 (45-90') ---
+        shots_h_2 = _vec_nb((eff_shots_home * alpha_2) * pace_shift_arr * state_vol_h, k_h2)
+        shots_a_2 = _vec_nb((eff_shots_away * alpha_2) * pace_shift_arr * state_vol_a, k_a2)
+        sot_h_2 = g_main.binomial(shots_h_2, eff_sot_h_2)
+        sot_a_2 = g_main.binomial(shots_a_2, eff_sot_a_2)
+        goals_h_2 = g_main.binomial(sot_h_2, p_goal_given_sot_home)
+        goals_a_2 = g_main.binomial(sot_a_2, p_goal_given_sot_away)
+
+        shots_h = shots_h_1 + shots_h_2
+        shots_a = shots_a_1 + shots_a_2
+        sot_h = sot_h_1 + sot_h_2
+        sot_a = sot_a_1 + sot_a_2
+        goals_h = goals_h_1 + goals_h_2
+        goals_a = goals_a_1 + goals_a_2
+
+        # 3. Balanced Dixon-Coles low-score dependence coupling
+        if dixon_coles_rho != 0.0:
+            low_mask = (goals_h <= 1) & (goals_a <= 1)
+            if low_mask.any():
+                t_dc = np_mod.ones(n_sims_pos, dtype=np_mod.float64)
+                t_dc[(goals_h == 0) & (goals_a == 0)] = 1.0 - lam_goals_h * lam_goals_a * dixon_coles_rho
+                t_dc[(goals_h == 0) & (goals_a == 1)] = 1.0 + lam_goals_h * dixon_coles_rho
+                t_dc[(goals_h == 1) & (goals_a == 0)] = 1.0 + lam_goals_a * dixon_coles_rho
+                t_dc[(goals_h == 1) & (goals_a == 1)] = 1.0 - dixon_coles_rho
+                tau_arr = np_mod.maximum(0.01, t_dc)
+                dc_thr = np_mod.minimum(0.90, 1.0 - tau_arr)
+                u_dc1 = g_main.random(n_sims_pos)
+                u_dc2 = g_main.random(n_sims_pos)
+                if dixon_coles_rho < 0.0:
+                    flip_m = low_mask & ((goals_h + goals_a) == 1) & (tau_arr < 1.0) & (u_dc1 < dc_thr)
+                    if flip_m.any():
+                        to_zero = flip_m & (u_dc2 < 0.50)
+                        to_one = flip_m & (u_dc2 >= 0.50)
+                        goals_h[to_zero] = 0
+                        goals_a[to_zero] = 0
+                        goals_h[to_one] = 1
+                        goals_a[to_one] = 1
+                else:
+                    flip_m = low_mask & (goals_h == goals_a) & (tau_arr < 1.0) & (u_dc1 < dc_thr)
+                    if flip_m.any():
+                        to_h = flip_m & (u_dc2 < 0.50)
+                        to_a = flip_m & (u_dc2 >= 0.50)
+                        goals_h[to_h] = 1
+                        goals_a[to_h] = 0
+                        goals_h[to_a] = 0
+                        goals_a[to_a] = 1
+                sot_h = np_mod.maximum(sot_h, goals_h)
+                shots_h = np_mod.maximum(shots_h, sot_h)
+                sot_a = np_mod.maximum(sot_a, goals_a)
+                shots_a = np_mod.maximum(shots_a, sot_a)
+
+        # 4. Goalkeeper Saves = Rival SOT - Rival Goals
+        saves_h = np_mod.maximum(0, sot_a - goals_a)
+        saves_a = np_mod.maximum(0, sot_h - goals_h)
+
+        # 5. Corners & Goal Kicks
+        off_target_h = np_mod.maximum(0, shots_h - sot_h)
+        off_target_a = np_mod.maximum(0, shots_a - sot_a)
+        shot_corners_h = g_main.binomial(off_target_h, defl_rate_h)
+        shot_corners_a = g_main.binomial(off_target_a, defl_rate_a)
+        corner_state_mult_h = np_mod.where(
+            (goals_h < goals_a) | (diff_1_arr < 0),
+            h_tvb,
+            np_mod.where(goals_h >= goals_a + 2, 0.92, 1.0),
+        )
+        corner_state_mult_a = np_mod.where(
+            (goals_a < goals_h) | (diff_1_arr > 0),
+            a_tvb,
+            np_mod.where(goals_a >= goals_h + 2, 0.92, 1.0),
+        )
+        corner_base_h = np_mod.maximum(0.5, h_exp_corners * corner_state_mult_h - corner_sub_h)
+        corner_base_a = np_mod.maximum(0.5, a_exp_corners * corner_state_mult_a - corner_sub_a)
+        corners_h = _vec_nb(corner_base_h, 12.0) + shot_corners_h
+        corners_a = _vec_nb(corner_base_a, 12.0) + shot_corners_a
+
+        missed_clear_h = np_mod.maximum(0, off_target_h - shot_corners_h)
+        missed_clear_a = np_mod.maximum(0, off_target_a - shot_corners_a)
+        gk_state_h = np_mod.where(diff_1_arr >= 1, 1.05, np_mod.where(diff_1_arr < 0, 0.95, 1.0))
+        gk_state_a = np_mod.where(diff_1_arr <= -1, 1.05, np_mod.where(diff_1_arr > 0, 0.95, 1.0))
+        gkicks_h = _vec_nb(gk_base_h * gk_state_h, 12.0) + g_main.binomial(missed_clear_a, p_gk_given_miss)
+        gkicks_a = _vec_nb(gk_base_a * gk_state_a, 12.0) + g_main.binomial(missed_clear_h, p_gk_given_miss)
+
+        # 6. Fouls (NegBin k ~ 12.1 empirical overdispersion) & Cards (inst_09 pitch-player & low-friction calibration)
+        goal_diff_arr = goals_h - goals_a
+        goals_total_arr = goals_h + goals_a
+        foul_pace = np_mod.maximum(0.35, 1.0 + 0.50 * (tempo_arr - 1.0)) * np_mod.where(abs_diff_1_arr <= 1, 1.005, 0.94)
+        foul_state_h = np_mod.where(
+            (goal_diff_arr >= 2) | (diff_1_arr >= 2),
+            0.88,
+            np_mod.where((goal_diff_arr <= -2) | (diff_1_arr <= -2), 1.05, 1.0),
+        )
+        foul_state_a = np_mod.where(
+            (goal_diff_arr <= -2) | (diff_1_arr <= -2),
+            0.88,
+            np_mod.where((goal_diff_arr >= 2) | (diff_1_arr >= 2), 1.05, 1.0),
+        )
+        fouls_h = _vec_nb((h_exp_fouls * foul_mult_h) * foul_pace * foul_state_h, k_foul_team)
+        fouls_a = _vec_nb((a_exp_fouls * foul_mult_a) * foul_pace * foul_state_a, k_foul_team)
+        fouls_total = fouls_h + fouls_a
+
+        card_disp = g_main.gamma(3.8, inv_k_card, size=n_sims_pos)
+        card_state_h = np_mod.where(fouls_total < (0.90 * exp_fouls_total), 0.86, 0.93)
+        card_state_a = card_state_h.copy()
+        m_close_ge2 = (np_mod.abs(goal_diff_arr) <= 1) & (goals_total_arr >= 2)
+        card_state_h[m_close_ge2] = 1.04
+        card_state_a[m_close_ge2] = 1.04
+        m_a_lead2 = (goal_diff_arr <= -2) | (diff_1_arr <= -2)
+        card_state_h[m_a_lead2] = 1.06
+        card_state_a[m_a_lead2] = 0.74
+        m_h_lead2 = (goal_diff_arr >= 2) | (diff_1_arr >= 2)
+        card_state_h[m_h_lead2] = 0.74
+        card_state_a[m_h_lead2] = 1.06
+        if sc_blowout:
+            m_bw_tie = m_blowout & (np_mod.abs(goal_diff_arr) < 2)
+            m_bw_h = m_blowout & (goal_diff_arr >= 2)
+            m_bw_a = m_blowout & (goal_diff_arr <= -2)
+            card_state_h[m_bw_tie] = 0.82
+            card_state_a[m_bw_tie] = 0.82
+            card_state_h[m_bw_h] = 0.66
+            card_state_a[m_bw_h] = 0.96
+            card_state_h[m_bw_a] = 0.96
+            card_state_a[m_bw_a] = 0.66
+
+        p_card_h = np_mod.clip((eff_cards_h * inv_h_fouls_card) * card_state_h * card_disp, 0.02, 0.48)
+        p_card_a = np_mod.clip((eff_cards_a * inv_a_fouls_card) * card_state_a * card_disp, 0.02, 0.48)
+        cards_h = g_main.binomial(fouls_h, p_card_h)
+        cards_a = g_main.binomial(fouls_a, p_card_a)
+
+        # 7. Tackles, Throw-ins & Passes
+        tackle_tempo = 1.0 + 0.35 * (tempo_arr - 1.0)
+        duel_factor_h = 0.50 * tackle_tempo + 0.25 * (fouls_a * inv_a_fouls) + 0.25 * (shots_a * inv_a_eff_sh)
+        duel_factor_a = 0.50 * tackle_tempo + 0.25 * (fouls_h * inv_h_fouls) + 0.25 * (shots_h * inv_h_eff_sh)
+        tackles_h = _vec_nb(h_exp_tackles * (0.45 + 0.55 * duel_factor_h), 18.0)
+        tackles_a = _vec_nb(a_exp_tackles * (0.45 + 0.55 * duel_factor_a), 18.0)
+        tackles_total = tackles_h + tackles_a
+
+        lat_factor = np_mod.clip(1.0 + 0.18 * (tempo_arr - 1.0) + 0.10 * (tackles_total * inv_tackles_total - 1.0), 0.75, 1.30)
+        throwins_h = _vec_nb(h_exp_throwins * lat_factor, 18.0)
+        throwins_a = _vec_nb(a_exp_throwins * lat_factor, 18.0)
+
+        dead_balls = corners_h + corners_a + gkicks_h + gkicks_a
+        db_ex = np_mod.maximum(0, dead_balls - 25)
+        bip_factor = np_mod.clip(1.0 + 0.14 * (tempo_arr - 1.0) - 0.0055 * (fouls_total - 22.5) - 0.004 * db_ex, 0.74, 1.18)
+        pass_state_h = np_mod.where(diff_1_arr < 0, trail_pass_h, np_mod.where(diff_1_arr >= 1, 0.91, 1.0))
+        pass_state_a = np_mod.where(diff_1_arr > 0, trail_pass_a, np_mod.where(diff_1_arr <= -1, 0.91, 1.0))
+        mu_pass_h = h_exp_passes * bip_factor * pass_state_h
+        mu_pass_a = a_exp_passes * bip_factor * pass_state_a
+        sig_pass_h = np_mod.maximum(48.0, 0.138 * mu_pass_h)
+        sig_pass_a = np_mod.maximum(48.0, 0.138 * mu_pass_a)
+        passes_h = np_mod.maximum(80, np_mod.rint(g_main.normal(mu_pass_h, sig_pass_h)).astype(np_mod.int64))
+        passes_a = np_mod.maximum(80, np_mod.rint(g_main.normal(mu_pass_a, sig_pass_a)).astype(np_mod.int64))
+
+        # 8. Order-invariant vectorized player sampling
+        rec_players = [gk_zero_template.copy() for _ in range(n_sims_pos)]
+        pre_np_player_cols: Dict[Tuple[str, int], Any] = {}
+        if gk_zero_template:
+            zero_f_arr = np_mod.zeros(n_sims_pos, dtype=np_mod.float64)
+            for z_nm in gk_zero_template:
+                pre_np_player_cols[(z_nm, 0)] = zero_f_arr
+                pre_np_player_cols[(z_nm, 1)] = zero_f_arr
+
+        if has_active_players:
+            for (
+                is_home_side,
+                default_sot_p,
+                m_cnt,
+                idx_range,
+                p_names,
+                p_modes,
+                p_n1,
+                p_t1,
+                p_n2,
+                p_t2,
+                _p_cn1,
+                _p_ct1,
+                _p_cn2,
+                _p_ct2,
+                sot_rates_buf,
+                p_seeds,
+                _p_rands,
+                _p_binoms,
+                _eff_shares,
+                _c_effs,
+                _p_shots,
+                _p_sots,
+            ) in side_precomputed:
+                if m_cnt == 0:
+                    continue
+                team_shots_arr = shots_h if is_home_side else shots_a
+                team_sot_arr = sot_h if is_home_side else sot_a
+                trailing_arr = (diff_1_arr < 0) if is_home_side else (diff_1_arr > 0)
+
+                eff_mat = np_mod.empty((m_cnt, n_sims_pos), dtype=np_mod.float64)
+                gens: List[Any] = [None] * m_cnt
+                for idx_p in idx_range:
+                    g = np_mod.random.default_rng(p_seeds[idx_p])
+                    gens[idx_p] = g
+                    mode = p_modes[idx_p]
+                    if mode == 0:
+                        disp = g.gamma(18.0, inv_18, size=n_sims_pos)
+                        b1_v = np_mod.where(trailing_arr, p_t1[idx_p], p_n1[idx_p])
+                        eff_mat[idx_p] = np_mod.minimum(0.70, b1_v * disp)
+                    elif mode == 3:
+                        disp = g.gamma(5.5, inv_5_5, size=n_sims_pos)
+                        b1_v = np_mod.where(trailing_arr, p_t1[idx_p], p_n1[idx_p])
+                        eff_mat[idx_p] = np_mod.minimum(0.70, b1_v * disp)
+                    elif mode == 1:
+                        u_rot = g.random(n_sims_pos)
+                        disp = g.gamma(11.0, inv_11_0, size=n_sims_pos)
+                        cameo = np_mod.where(trailing_arr, p_t1[idx_p], p_n1[idx_p])
+                        full = np_mod.minimum(0.70, np_mod.where(trailing_arr, p_t2[idx_p], p_n2[idx_p]) * disp)
+                        eff_mat[idx_p] = np_mod.where(u_rot < 0.10, cameo, full)
+                    else:
+                        u_rot = g.random(n_sims_pos)
+                        b1_v = np_mod.where(trailing_arr, p_t1[idx_p], p_n1[idx_p])
+                        b2_v = np_mod.where(trailing_arr, p_t2[idx_p], p_n2[idx_p])
+                        eff_mat[idx_p] = np_mod.where(u_rot < 0.25, 0.0, np_mod.where(u_rot < 0.80, b1_v, b2_v))
+
+                sum_eff = eff_mat.sum(axis=0)
+                over_92 = sum_eff > 0.92
+                if over_92.any():
+                    eff_mat[:, over_92] *= (0.92 / sum_eff[over_92])
+                eff_mat = np_mod.clip(eff_mat, 0.0, 1.0)
+
+                p_shots_mat = np_mod.empty((m_cnt, n_sims_pos), dtype=np_mod.int64)
+                for idx_p in idx_range:
+                    p_shots_mat[idx_p] = gens[idx_p].binomial(team_shots_arr, eff_mat[idx_p])
+
+                tot_p = p_shots_mat.sum(axis=0)
+                over_sh_mask = (tot_p > team_shots_arr) & (tot_p > 0)
+                if over_sh_mask.any():
+                    over_sims = np_mod.flatnonzero(over_sh_mask).tolist()
+                    sh_sub = p_shots_mat[:, over_sh_mask].T.tolist()
+                    tot_sub = tot_p[over_sh_mask].tolist()
+                    cap_sub = team_shots_arr[over_sh_mask].tolist()
+                    for k_pos, sim_idx in enumerate(over_sims):
+                        row_sh = sh_sub[k_pos]
+                        t_cap = cap_sub[k_pos]
+                        t_tot = tot_sub[k_pos]
+                        excess = t_tot - t_cap
+                        exact_cuts = [(sh * excess) / t_tot for sh in row_sh]
+                        floor_cuts = [sh if sh < int(ex) else int(ex) for sh, ex in zip(row_sh, exact_cuts)]
+                        rem_excess = excess
+                        for idx_e, fc in enumerate(floor_cuts):
+                            row_sh[idx_e] -= fc
+                            rem_excess -= fc
+                        if rem_excess == 1:
+                            best_i = -1
+                            best_key = (1.0, m_cnt)
+                            for i in idx_range:
+                                if row_sh[i] > 0:
+                                    k_t = (-(exact_cuts[i] - floor_cuts[i]), (i - sim_idx) % m_cnt)
+                                    if k_t < best_key:
+                                        best_key = k_t
+                                        best_i = i
+                            if best_i >= 0:
+                                row_sh[best_i] -= 1
+                        elif rem_excess > 1:
+                            cands = [
+                                (-(exact_cuts[i] - floor_cuts[i]), (i - sim_idx) % m_cnt, i)
+                                for i in idx_range
+                                if row_sh[i] > 0
+                            ]
+                            cands.sort()
+                            for _, _, i in cands[:rem_excess]:
+                                row_sh[i] -= 1
+                    p_shots_mat[:, over_sh_mask] = np_mod.asarray(sh_sub, dtype=np_mod.int64).T
+                    tot_p[over_sh_mask] = team_shots_arr[over_sh_mask]
+
+                sot_rates_arr = np_mod.asarray(sot_rates_buf, dtype=np_mod.float64)
+                p_shot_sot_exp = (sot_rates_arr[:, None] * p_shots_mat).sum(axis=0)
+                rem_sh = np_mod.maximum(0, team_shots_arr - tot_p)
+                expected_p_sot_cond = p_shot_sot_exp + rem_sh * default_sot_p
+                active_sot = (team_sot_arr > 0) & (tot_p > 0) & (expected_p_sot_cond > 1e-6)
+                if active_sot.any():
+                    cond_scale = np_mod.zeros(n_sims_pos, dtype=np_mod.float64)
+                    cond_scale[active_sot] = np_mod.minimum(
+                        2.25,
+                        np_mod.maximum(0.0, team_sot_arr[active_sot] / expected_p_sot_cond[active_sot]),
+                    )
+                    p_sots_mat = np_mod.empty((m_cnt, n_sims_pos), dtype=np_mod.int64)
+                    for idx_p in idx_range:
+                        p_s_arr = np_mod.clip(sot_rates_buf[idx_p] * cond_scale, 0.0, 0.98)
+                        p_sots_mat[idx_p] = gens[idx_p].binomial(p_shots_mat[idx_p], p_s_arr)
+                    tot_sot = p_sots_mat.sum(axis=0)
+                    over_sot_mask = (tot_sot > team_sot_arr) & (tot_sot > 0)
+                    if over_sot_mask.any():
+                        over_sot_sims = np_mod.flatnonzero(over_sot_mask).tolist()
+                        st_sub = p_sots_mat[:, over_sot_mask].T.tolist()
+                        tot_st_sub = tot_sot[over_sot_mask].tolist()
+                        cap_st_sub = team_sot_arr[over_sot_mask].tolist()
+                        for k_pos, sim_idx in enumerate(over_sot_sims):
+                            row_st = st_sub[k_pos]
+                            s_cap = cap_st_sub[k_pos]
+                            s_tot = tot_st_sub[k_pos]
+                            excess_s = s_tot - s_cap
+                            exact_cuts_s = [(st * excess_s) / s_tot for st in row_st]
+                            floor_cuts_s = [st if st < int(ex) else int(ex) for st, ex in zip(row_st, exact_cuts_s)]
+                            rem_excess_s = excess_s
+                            for idx_e, fc in enumerate(floor_cuts_s):
+                                row_st[idx_e] -= fc
+                                rem_excess_s -= fc
+                            if rem_excess_s == 1:
+                                best_i = -1
+                                best_key = (1.0, m_cnt)
+                                for i in idx_range:
+                                    if row_st[i] > 0:
+                                        k_t = (-(exact_cuts_s[i] - floor_cuts_s[i]), (i - sim_idx) % m_cnt)
+                                        if k_t < best_key:
+                                            best_key = k_t
+                                            best_i = i
+                                if best_i >= 0:
+                                    row_st[best_i] -= 1
+                            elif rem_excess_s > 1:
+                                cands_s = [
+                                    (-(exact_cuts_s[i] - floor_cuts_s[i]), (i - sim_idx) % m_cnt, i)
+                                    for i in idx_range
+                                    if row_st[i] > 0
+                                ]
+                                cands_s.sort()
+                                for _, _, i in cands_s[:rem_excess_s]:
+                                    row_st[i] -= 1
+                        p_sots_mat[:, over_sot_mask] = np_mod.asarray(st_sub, dtype=np_mod.int64).T
+                    p_sots_mat = np_mod.minimum(p_sots_mat, p_shots_mat)
+                else:
+                    p_sots_mat = np_mod.zeros((m_cnt, n_sims_pos), dtype=np_mod.int64)
+
+                for idx_p in idx_range:
+                    p_nm = p_names[idx_p]
+                    sh_row = p_shots_mat[idx_p]
+                    st_row = p_sots_mat[idx_p]
+                    pre_np_player_cols[(p_nm, 0)] = sh_row.astype(np_mod.float64)
+                    pre_np_player_cols[(p_nm, 1)] = st_row.astype(np_mod.float64)
+                    nz_idx = np_mod.flatnonzero(sh_row > 0)
+                    if len(nz_idx) > 0:
+                        for s_i, sv, tv in zip(nz_idx.tolist(), sh_row[nz_idx].tolist(), st_row[nz_idx].tolist()):
+                            rec_players[s_i][p_nm] = pair_cache[sv][tv] if sv < 32 else (sv, tv)
+
+        if bool(((sot_h > shots_h) | (sot_a > shots_a)).any()):
+            bad_i = int(np_mod.flatnonzero((sot_h > shots_h) | (sot_a > shots_a))[0])
+            invariant_errors.append(f"Sim {bad_i}: SOT > Shots")
+        elif bool(((goals_h > sot_h) | (goals_a > sot_a)).any()):
+            bad_i = int(np_mod.flatnonzero((goals_h > sot_h) | (goals_a > sot_a))[0])
+            invariant_errors.append(f"Sim {bad_i}: Goals > SOT")
+
+        shots_total_arr = shots_h + shots_a
+        sot_total_arr = sot_h + sot_a
+        saves_total_arr = saves_h + saves_a
+        corners_total_arr = corners_h + corners_a
+        cards_total_arr = cards_h + cards_a
+        gkicks_total_arr = gkicks_h + gkicks_a
+        throwins_total_arr = throwins_h + throwins_a
+        passes_total_arr = passes_h + passes_a
+
+        _script_names = (
+            "0_0_DEADLOCK_SIEGE",
+            "BALANCED_1_1_FRICTION",
+            "HIGH_EVENT_DRAW_TRANSITION",
+            "EARLY_BREAKTHROUGH_OPEN",
+            "BLOWOUT_MERCY_THROTTLE",
+        )
+        records = [
+            {
+                "tempo": tp,
+                "goals_h_1": gh1,
+                "goals_a_1": ga1,
+                "goals_h": gh,
+                "goals_a": ga,
+                "goals_total": gt,
+                "goal_diff": gd,
+                "shots_h": shh,
+                "shots_a": sha,
+                "shots_total": sht,
+                "sot_h": soth,
+                "sot_a": sota,
+                "sot_total": sott,
+                "off_target_or_blocked_h": ofh,
+                "off_target_or_blocked_a": ofa,
+                "saves_h": svh,
+                "saves_a": sva,
+                "saves_total": svt,
+                "corners_h": ch,
+                "corners_a": ca,
+                "corners_total": ct,
+                "fouls_h": fh,
+                "fouls_a": fa,
+                "fouls_total": ft,
+                "cards_h": cdh,
+                "cards_a": cda,
+                "cards_total": cdt,
+                "gkicks_h": gkh,
+                "gkicks_a": gka,
+                "gkicks_total": gkt,
+                "throwins_h": thh,
+                "throwins_a": tha,
+                "throwins_total": tht,
+                "tackles_h": tkh,
+                "tackles_a": tka,
+                "tackles_total": tkt,
+                "passes_h": psh,
+                "passes_a": psa,
+                "passes_total": pst,
+                "script": _script_names[sc_i],
+                "players": pl_d,
+            }
+            for (
+                tp, gh1, ga1, gh, ga, gt, gd,
+                shh, sha, sht, soth, sota, sott, ofh, ofa,
+                svh, sva, svt, ch, ca, ct, fh, fa, ft,
+                cdh, cda, cdt, gkh, gka, gkt, thh, tha, tht,
+                tkh, tka, tkt, psh, psa, pst, sc_i, pl_d,
+            ) in zip(
+                tempo_arr.tolist(),
+                goals_h_1.tolist(),
+                goals_a_1.tolist(),
+                goals_h.tolist(),
+                goals_a.tolist(),
+                goals_total_arr.tolist(),
+                goal_diff_arr.tolist(),
+                shots_h.tolist(),
+                shots_a.tolist(),
+                shots_total_arr.tolist(),
+                sot_h.tolist(),
+                sot_a.tolist(),
+                sot_total_arr.tolist(),
+                off_target_h.tolist(),
+                off_target_a.tolist(),
+                saves_h.tolist(),
+                saves_a.tolist(),
+                saves_total_arr.tolist(),
+                corners_h.tolist(),
+                corners_a.tolist(),
+                corners_total_arr.tolist(),
+                fouls_h.tolist(),
+                fouls_a.tolist(),
+                fouls_total.tolist(),
+                cards_h.tolist(),
+                cards_a.tolist(),
+                cards_total_arr.tolist(),
+                gkicks_h.tolist(),
+                gkicks_a.tolist(),
+                gkicks_total_arr.tolist(),
+                throwins_h.tolist(),
+                throwins_a.tolist(),
+                throwins_total_arr.tolist(),
+                tackles_h.tolist(),
+                tackles_a.tolist(),
+                tackles_total.tolist(),
+                passes_h.tolist(),
+                passes_a.tolist(),
+                passes_total_arr.tolist(),
+                script_code.tolist(),
+                rec_players,
+            )
+        ]
+
+        if len(_SIM_EVAL_CACHE) >= 2:
+            _SIM_EVAL_CACHE.clear()
+        _SIM_EVAL_CACHE[id(records)] = {
+            "records": records,
+            "len": n_sims_pos,
+            "first": records[0],
+            "last": records[-1],
+            "sample_players": list(gk_zero_template.keys()),
+            "cols": {},
+            "np_cols": {
+                "tempo": tempo_arr,
+                "_d1": diff_1_arr,
+                "_g1_sum": tot_1_arr,
+                "goals_h": goals_h,
+                "goals_a": goals_a,
+                "goals_total": goals_total_arr.astype(np_mod.float64),
+                "goal_diff": goal_diff_arr.astype(np_mod.float64),
+                "shots_h": shots_h.astype(np_mod.float64),
+                "shots_a": shots_a.astype(np_mod.float64),
+                "shots_total": shots_total_arr.astype(np_mod.float64),
+                "sot_h": sot_h.astype(np_mod.float64),
+                "sot_a": sot_a.astype(np_mod.float64),
+                "sot_total": sot_total_arr.astype(np_mod.float64),
+                "saves_h": saves_h.astype(np_mod.float64),
+                "saves_a": saves_a.astype(np_mod.float64),
+                "saves_total": saves_total_arr.astype(np_mod.float64),
+                "corners_h": corners_h.astype(np_mod.float64),
+                "corners_a": corners_a.astype(np_mod.float64),
+                "corners_total": corners_total_arr.astype(np_mod.float64),
+                "fouls_h": fouls_h.astype(np_mod.float64),
+                "fouls_a": fouls_a.astype(np_mod.float64),
+                "fouls_total": fouls_total.astype(np_mod.float64),
+                "cards_h": cards_h.astype(np_mod.float64),
+                "cards_a": cards_a.astype(np_mod.float64),
+                "cards_total": cards_total_arr.astype(np_mod.float64),
+                "gkicks_h": gkicks_h.astype(np_mod.float64),
+                "gkicks_a": gkicks_a.astype(np_mod.float64),
+                "gkicks_total": gkicks_total_arr.astype(np_mod.float64),
+                "throwins_h": throwins_h.astype(np_mod.float64),
+                "throwins_a": throwins_a.astype(np_mod.float64),
+                "throwins_total": throwins_total_arr.astype(np_mod.float64),
+                "tackles_h": tackles_h.astype(np_mod.float64),
+                "tackles_a": tackles_a.astype(np_mod.float64),
+                "tackles_total": tackles_total.astype(np_mod.float64),
+                "passes_h": passes_h.astype(np_mod.float64),
+                "passes_a": passes_a.astype(np_mod.float64),
+                "passes_total": passes_total_arr.astype(np_mod.float64),
+            },
+            "player_cols": {},
+            "np_player_cols": pre_np_player_cols,
+            "adv_cache": {},
+            "np_adv_cache": {},
+        }
+
+    for sim_idx in range(0 if use_vec else n_sims_pos):
         # Shared tempo/state factor (Sistema H4/I5)
         while True:
             u1 = r_rand()
@@ -1827,7 +2618,7 @@ def simulate_fixture_ft90(
             if r_g + _sg - 4.5 * z >= 0.0 or r_g >= _log(z):
                 tempo = x * 0.1
                 break
-        pace_shift = 1.0 + pace_correlation * (tempo - 1.0)
+        pace_shift = max(0.20, 1.0 + pace_correlation * (tempo - 1.0))
 
         # --- PHASE 1 (0-45') ---
         m_sh_1 = eff_shots_home * alpha_1 * pace_shift
@@ -2459,10 +3250,10 @@ def simulate_fixture_ft90(
             _gkc_a = _fast_binom_const(missed_clear_h, p_gk_given_miss, c_pgk_miss, gt_pgk_miss, r_rand, r_binom)
         gkicks_a = gk_p_a + _gkc_a
 
-        # 6. Fouls & Cards (damped tempo + asymmetric leading/trailing card modulation + Gamma-Poisson, inst_09)
-        foul_pace = (1.0 + 0.28 * (tempo - 1.0)) * (1.03 if abs_diff_1 <= 1 else 0.96)
-        foul_state_h = 0.88 if (goals_h - goals_a >= 2 or diff_1 >= 2) else (1.06 if (goals_a - goals_h >= 2 or diff_1 <= -2) else 1.0)
-        foul_state_a = 0.88 if (goals_a - goals_h >= 2 or diff_1 <= -2) else (1.06 if (goals_h - goals_a >= 2 or diff_1 >= 2) else 1.0)
+        # 6. Fouls (NegBin k ~ 12.1 empirical overdispersion) & Cards (inst_09 pitch-player & low-friction calibration)
+        foul_pace = max(0.35, 1.0 + 0.50 * (tempo - 1.0)) * (1.005 if abs_diff_1 <= 1 else 0.94)
+        foul_state_h = 0.88 if (goals_h - goals_a >= 2 or diff_1 >= 2) else (1.05 if (goals_a - goals_h >= 2 or diff_1 <= -2) else 1.0)
+        foul_state_a = 0.88 if (goals_a - goals_h >= 2 or diff_1 <= -2) else (1.05 if (goals_h - goals_a >= 2 or diff_1 >= 2) else 1.0)
         mf_h = h_exp_fouls * foul_pace * foul_mult_h * foul_state_h
         mf_a = a_exp_fouls * foul_pace * foul_mult_a * foul_state_a
         if mf_h > 0.0:
@@ -2471,12 +3262,12 @@ def simulate_fixture_ft90(
                 if not 1e-7 < u1 < 0.9999999:
                     continue
                 u2 = 1.0 - r_rand()
-                v = _log(u1 / (1.0 - u1)) / gc20_1
-                x = 20.0 * _exp(v)
+                v = _log(u1 / (1.0 - u1)) / gcf_1
+                x = k_foul_team * _exp(v)
                 z = u1 * u1 * u2
-                r_g = gc20_2 + gc20_3 * v - x
+                r_g = gcf_2 + gcf_3 * v - x
                 if r_g + _sg - 4.5 * z >= 0.0 or r_g >= _log(z):
-                    lam_p = x * (mf_h * inv_20)
+                    lam_p = x * (mf_h * inv_k_foul)
                     break
             if lam_p <= 0.0:
                 fouls_h = 0
@@ -2500,12 +3291,12 @@ def simulate_fixture_ft90(
                 if not 1e-7 < u1 < 0.9999999:
                     continue
                 u2 = 1.0 - r_rand()
-                v = _log(u1 / (1.0 - u1)) / gc20_1
-                x = 20.0 * _exp(v)
+                v = _log(u1 / (1.0 - u1)) / gcf_1
+                x = k_foul_team * _exp(v)
                 z = u1 * u1 * u2
-                r_g = gc20_2 + gc20_3 * v - x
+                r_g = gcf_2 + gcf_3 * v - x
                 if r_g + _sg - 4.5 * z >= 0.0 or r_g >= _log(z):
-                    lam_p = x * (mf_a * inv_20)
+                    lam_p = x * (mf_a * inv_k_foul)
                     break
             if lam_p <= 0.0:
                 fouls_a = 0
@@ -2533,26 +3324,26 @@ def simulate_fixture_ft90(
             z = u1 * u1 * u2
             r_g = gc_card_2 + gc_card_3 * v - x
             if r_g + _sg - 4.5 * z >= 0.0 or r_g >= _log(z):
-                card_disp = x * inv_4_5
+                card_disp = x * inv_k_card
                 break
         if script_name == "BLOWOUT_MERCY_THROTTLE":
             if goals_h - goals_a >= 2:
-                card_state_h, card_state_a = 0.72, 1.08
+                card_state_h, card_state_a = 0.66, 0.96
             elif goals_a - goals_h >= 2:
-                card_state_h, card_state_a = 1.08, 0.72
+                card_state_h, card_state_a = 0.96, 0.66
             else:
-                card_state_h = card_state_a = 0.85
+                card_state_h = card_state_a = 0.82
         elif goals_h - goals_a >= 2 or diff_1 >= 2:
-            card_state_h, card_state_a = 0.76, 1.12
+            card_state_h, card_state_a = 0.74, 1.06
         elif goals_a - goals_h >= 2 or diff_1 <= -2:
-            card_state_h, card_state_a = 1.12, 0.76
+            card_state_h, card_state_a = 1.06, 0.74
         elif -1 <= goals_h - goals_a <= 1 and (goals_h + goals_a) >= 2:
-            card_state_h = card_state_a = 1.06
+            card_state_h = card_state_a = 1.04
         else:
-            card_state_h = card_state_a = 0.98
-        _pc_h = (h_exp_cards * card_state_h * card_disp) * inv_h_fouls_card
+            card_state_h = card_state_a = 0.86 if (fouls_h + fouls_a) < (0.90 * exp_fouls_total) else 0.93
+        _pc_h = (eff_cards_h * card_state_h * card_disp) * inv_h_fouls_card
         p_card_h = 0.02 if _pc_h < 0.02 else (0.48 if _pc_h > 0.48 else _pc_h)
-        _pc_a = (a_exp_cards * card_state_a * card_disp) * inv_a_fouls_card
+        _pc_a = (eff_cards_a * card_state_a * card_disp) * inv_a_fouls_card
         p_card_a = 0.02 if _pc_a < 0.02 else (0.48 if _pc_a > 0.48 else _pc_a)
 
         if fouls_h <= 0:
@@ -2740,16 +3531,9 @@ def simulate_fixture_ft90(
         _pa = int(round(r_gauss(mu_pass_a, sig_pass_a)))
         passes_a = _pa if _pa > 80 else 80
 
-        # 8. Order-invariant player-level shots & SOT conditioned symmetrically on team totals
+        # 8. Order-invariant player-level shots & SOT conditioned symmetrically on team totals (pure-Python path)
         player_stats = gk_zero_template.copy()
-        if run_vec_players:
-            h_sh_buf[sim_idx] = shots_h
-            h_sot_buf[sim_idx] = sot_h
-            a_sh_buf[sim_idx] = shots_a
-            a_sot_buf[sim_idx] = sot_a
-            d1_buf[sim_idx] = diff_1
-            rec_players[sim_idx] = player_stats
-        else:
+        if has_active_players:
             for (
                 is_home_side,
                 default_sot_p,
@@ -3077,182 +3861,6 @@ def simulate_fixture_ft90(
             "players": player_stats,
         }
 
-    if run_vec_players:
-        d1_arr = _np.asarray(d1_buf, dtype=_np.int64)
-        for (
-            is_home_side,
-            default_sot_p,
-            m_cnt,
-            idx_range,
-            p_names,
-            p_modes,
-            p_n1,
-            p_t1,
-            p_n2,
-            p_t2,
-            _p_cn1,
-            _p_ct1,
-            _p_cn2,
-            _p_ct2,
-            sot_rates_buf,
-            p_seeds,
-            _p_rands,
-            _p_binoms,
-            _eff_shares,
-            _c_effs,
-            _p_shots,
-            _p_sots,
-        ) in side_precomputed:
-            if m_cnt == 0:
-                continue
-            team_shots_arr = _np.asarray(h_sh_buf if is_home_side else a_sh_buf, dtype=_np.int64)
-            team_sot_arr = _np.asarray(h_sot_buf if is_home_side else a_sot_buf, dtype=_np.int64)
-            trailing_arr = (d1_arr < 0) if is_home_side else (d1_arr > 0)
-
-            eff_mat = _np.empty((m_cnt, n_sims_pos), dtype=_np.float64)
-            gens: List[Any] = [None] * m_cnt
-            for idx_p in idx_range:
-                g = _np.random.default_rng(p_seeds[idx_p])
-                gens[idx_p] = g
-                mode = p_modes[idx_p]
-                if mode == 0:
-                    disp = g.gamma(18.0, inv_18, size=n_sims_pos)
-                    b1_v = _np.where(trailing_arr, p_t1[idx_p], p_n1[idx_p])
-                    eff_mat[idx_p] = _np.minimum(0.70, b1_v * disp)
-                elif mode == 3:
-                    disp = g.gamma(5.5, inv_5_5, size=n_sims_pos)
-                    b1_v = _np.where(trailing_arr, p_t1[idx_p], p_n1[idx_p])
-                    eff_mat[idx_p] = _np.minimum(0.70, b1_v * disp)
-                elif mode == 1:
-                    u_rot = g.random(n_sims_pos)
-                    disp = g.gamma(11.0, inv_11_0, size=n_sims_pos)
-                    cameo = _np.where(trailing_arr, p_t1[idx_p], p_n1[idx_p])
-                    full = _np.minimum(0.70, _np.where(trailing_arr, p_t2[idx_p], p_n2[idx_p]) * disp)
-                    eff_mat[idx_p] = _np.where(u_rot < 0.10, cameo, full)
-                else:
-                    u_rot = g.random(n_sims_pos)
-                    b1_v = _np.where(trailing_arr, p_t1[idx_p], p_n1[idx_p])
-                    b2_v = _np.where(trailing_arr, p_t2[idx_p], p_n2[idx_p])
-                    eff_mat[idx_p] = _np.where(u_rot < 0.25, 0.0, _np.where(u_rot < 0.80, b1_v, b2_v))
-
-            sum_eff = eff_mat.sum(axis=0)
-            over_92 = sum_eff > 0.92
-            if over_92.any():
-                eff_mat[:, over_92] *= (0.92 / sum_eff[over_92])
-            eff_mat = _np.clip(eff_mat, 0.0, 1.0)
-
-            p_shots_mat = _np.empty((m_cnt, n_sims_pos), dtype=_np.int64)
-            for idx_p in idx_range:
-                p_shots_mat[idx_p] = gens[idx_p].binomial(team_shots_arr, eff_mat[idx_p])
-
-            tot_p = p_shots_mat.sum(axis=0)
-            over_sh_mask = (tot_p > team_shots_arr) & (tot_p > 0)
-            if over_sh_mask.any():
-                over_sims = _np.flatnonzero(over_sh_mask).tolist()
-                sh_sub = p_shots_mat[:, over_sh_mask].T.tolist()
-                tot_sub = tot_p[over_sh_mask].tolist()
-                cap_sub = team_shots_arr[over_sh_mask].tolist()
-                for k_pos, sim_idx in enumerate(over_sims):
-                    row_sh = sh_sub[k_pos]
-                    t_cap = cap_sub[k_pos]
-                    t_tot = tot_sub[k_pos]
-                    excess = t_tot - t_cap
-                    exact_cuts = [(sh * excess) / t_tot for sh in row_sh]
-                    floor_cuts = [sh if sh < int(ex) else int(ex) for sh, ex in zip(row_sh, exact_cuts)]
-                    rem_excess = excess
-                    for idx_e, fc in enumerate(floor_cuts):
-                        row_sh[idx_e] -= fc
-                        rem_excess -= fc
-                    if rem_excess == 1:
-                        best_i = -1
-                        best_key = (1.0, m_cnt)
-                        for i in idx_range:
-                            if row_sh[i] > 0:
-                                k_t = (-(exact_cuts[i] - floor_cuts[i]), (i - sim_idx) % m_cnt)
-                                if k_t < best_key:
-                                    best_key = k_t
-                                    best_i = i
-                        if best_i >= 0:
-                            row_sh[best_i] -= 1
-                    elif rem_excess > 1:
-                        cands = [
-                            (-(exact_cuts[i] - floor_cuts[i]), (i - sim_idx) % m_cnt, i)
-                            for i in idx_range
-                            if row_sh[i] > 0
-                        ]
-                        cands.sort()
-                        for _, _, i in cands[:rem_excess]:
-                            row_sh[i] -= 1
-                p_shots_mat[:, over_sh_mask] = _np.asarray(sh_sub, dtype=_np.int64).T
-                tot_p[over_sh_mask] = team_shots_arr[over_sh_mask]
-
-            sot_rates_arr = _np.asarray(sot_rates_buf, dtype=_np.float64)
-            p_shot_sot_exp = (sot_rates_arr[:, None] * p_shots_mat).sum(axis=0)
-            rem_sh = _np.maximum(0, team_shots_arr - tot_p)
-            expected_p_sot_cond = p_shot_sot_exp + rem_sh * default_sot_p
-            active_sot = (team_sot_arr > 0) & (tot_p > 0) & (expected_p_sot_cond > 1e-6)
-            if active_sot.any():
-                cond_scale = _np.zeros(n_sims_pos, dtype=_np.float64)
-                cond_scale[active_sot] = _np.minimum(
-                    2.25,
-                    _np.maximum(0.0, team_sot_arr[active_sot] / expected_p_sot_cond[active_sot]),
-                )
-                p_sots_mat = _np.empty((m_cnt, n_sims_pos), dtype=_np.int64)
-                for idx_p in idx_range:
-                    p_s_arr = _np.clip(sot_rates_buf[idx_p] * cond_scale, 0.0, 0.98)
-                    p_sots_mat[idx_p] = gens[idx_p].binomial(p_shots_mat[idx_p], p_s_arr)
-                tot_sot = p_sots_mat.sum(axis=0)
-                over_sot_mask = (tot_sot > team_sot_arr) & (tot_sot > 0)
-                if over_sot_mask.any():
-                    over_sot_sims = _np.flatnonzero(over_sot_mask).tolist()
-                    st_sub = p_sots_mat[:, over_sot_mask].T.tolist()
-                    tot_st_sub = tot_sot[over_sot_mask].tolist()
-                    cap_st_sub = team_sot_arr[over_sot_mask].tolist()
-                    for k_pos, sim_idx in enumerate(over_sot_sims):
-                        row_st = st_sub[k_pos]
-                        s_cap = cap_st_sub[k_pos]
-                        s_tot = tot_st_sub[k_pos]
-                        excess_s = s_tot - s_cap
-                        exact_cuts_s = [(st * excess_s) / s_tot for st in row_st]
-                        floor_cuts_s = [st if st < int(ex) else int(ex) for st, ex in zip(row_st, exact_cuts_s)]
-                        rem_excess_s = excess_s
-                        for idx_e, fc in enumerate(floor_cuts_s):
-                            row_st[idx_e] -= fc
-                            rem_excess_s -= fc
-                        if rem_excess_s == 1:
-                            best_i = -1
-                            best_key = (1.0, m_cnt)
-                            for i in idx_range:
-                                if row_st[i] > 0:
-                                    k_t = (-(exact_cuts_s[i] - floor_cuts_s[i]), (i - sim_idx) % m_cnt)
-                                    if k_t < best_key:
-                                        best_key = k_t
-                                        best_i = i
-                            if best_i >= 0:
-                                row_st[best_i] -= 1
-                        elif rem_excess_s > 1:
-                            cands_s = [
-                                (-(exact_cuts_s[i] - floor_cuts_s[i]), (i - sim_idx) % m_cnt, i)
-                                for i in idx_range
-                                if row_st[i] > 0
-                            ]
-                            cands_s.sort()
-                            for _, _, i in cands_s[:rem_excess_s]:
-                                row_st[i] -= 1
-                    p_sots_mat[:, over_sot_mask] = _np.asarray(st_sub, dtype=_np.int64).T
-                p_sots_mat = _np.minimum(p_sots_mat, p_shots_mat)
-            else:
-                p_sots_mat = _np.zeros((m_cnt, n_sims_pos), dtype=_np.int64)
-
-            for idx_p in idx_range:
-                p_nm = p_names[idx_p]
-                sh_row = p_shots_mat[idx_p]
-                st_row = p_sots_mat[idx_p]
-                nz_idx = _np.flatnonzero(sh_row > 0)
-                if len(nz_idx) > 0:
-                    for s_i, sv, tv in zip(nz_idx.tolist(), sh_row[nz_idx].tolist(), st_row[nz_idx].tolist()):
-                        rec_players[s_i][p_nm] = pair_cache[sv][tv] if sv < 32 else (sv, tv)
-
     if n_sims_pos <= 0:
         invariants_ok = False
         invariant_errors = ["Empty simulation records"]
@@ -3365,7 +3973,8 @@ def _resolve_offer_side(
     """
     Resolves whether an offer targets 'home', 'away', or 'total' across explicit tags
     ('home'/'away'/'local'/'visitante'/'1'/'2'), player profiles (e.g., Cat 25 GK saves
-    with target='player' and player_name='Caoimhín Kelleher'), or ES/EN team alias tokens.
+    with target='player' and player_name='Caoimhín Kelleher'), ES/EN team alias tokens,
+    or unambiguous 3-letter club/FIFA codes.
     """
     target = str(offer.get("target", "") or "").strip().lower()
     if target in ("home", "local", "1"):
@@ -3374,6 +3983,9 @@ def _resolve_offer_side(
         return "away"
     raw_player = str(offer.get("player_name") or offer.get("goalkeeper_name") or "").strip()
     if target in ("total", "both", "ambos") and not raw_player:
+        return "total"
+    cat_raw = str(offer.get("category_id") or "").zfill(2)
+    if target == "match" and not raw_player and cat_raw not in ("03", "05", "06", "08", "10", "17", "24", "25"):
         return "total"
 
     cand_player = raw_player or (
@@ -3400,37 +4012,65 @@ def _resolve_offer_side(
         if in_away and not in_home:
             return "away"
 
-    haystack = " ".join(
-        [
-            str(offer.get("target") or ""),
-            str(offer.get("selection_key") or ""),
-            str(offer.get("market_title") or offer.get("market_key") or ""),
-        ]
-    )
-    hay_norm = f" {_normalize_player_slug(haystack).upper()} "
+    skey_str = f"{offer.get('target') or ''} {offer.get('selection_key') or ''}"
+    title_str = str(offer.get("market_title") or offer.get("market_key") or "")
+    skey_norm = f" {_normalize_player_slug(skey_str).upper()} "
+    title_norm = f" {_normalize_player_slug(title_str).upper()} " if title_str else ""
+
     h_tokens_raw = expand_team_alias_tokens(home.name) if home.name else []
     a_tokens_raw = expand_team_alias_tokens(away.name) if away.name else []
     shared_tokens = set(h_tokens_raw) & set(a_tokens_raw)
     h_tokens = sorted([t for t in h_tokens_raw if t not in shared_tokens], key=len, reverse=True)
     a_tokens = sorted([t for t in a_tokens_raw if t not in shared_tokens], key=len, reverse=True)
-    h_hit = any(t in hay_norm and _word_boundary_pattern(t).search(hay_norm) for t in h_tokens)
-    a_hit = any(t in hay_norm and _word_boundary_pattern(t).search(hay_norm) for t in a_tokens)
-    if h_hit and not a_hit:
+
+    # 1. Check specific target + selection_key first (immune to "Home vs Away - ..." match prefixes in market_title)
+    h_sk_hit = any(t in skey_norm and _word_boundary_pattern(t).search(skey_norm) for t in h_tokens)
+    a_sk_hit = any(t in skey_norm and _word_boundary_pattern(t).search(skey_norm) for t in a_tokens)
+    if h_sk_hit and not a_sk_hit:
         return "home"
-    if a_hit and not h_hit:
+    if a_sk_hit and not h_sk_hit:
         return "away"
-    if h_hit and a_hit:
+    if h_sk_hit and a_sk_hit:
         return "ambiguous"
-    if shared_tokens and any(t in hay_norm and _word_boundary_pattern(t).search(hay_norm) for t in shared_tokens):
+    if shared_tokens and any(t in skey_norm and _word_boundary_pattern(t).search(skey_norm) for t in shared_tokens):
         return "ambiguous"
 
-    skey_title = " ".join(
-        [
-            str(offer.get("selection_key") or ""),
-            str(offer.get("market_title") or offer.get("market_key") or ""),
-        ]
-    )
-    comb_u = f" {_normalize_player_slug(skey_title).upper()} "
+    h_sk_word = any(t in skey_norm and _word_boundary_pattern(t).search(skey_norm) for t in ("HOME", "LOCAL"))
+    a_sk_word = any(t in skey_norm and _word_boundary_pattern(t).search(skey_norm) for t in ("AWAY", "VISITANTE"))
+    if h_sk_word and not a_sk_word:
+        return "home"
+    if a_sk_word and not h_sk_word:
+        return "away"
+
+    # 1b. Unambiguous 3-letter club/FIFA code check on target + selection_key
+    _reserved_3 = {"MKT", "CAT", "WIN", "YES", "DNB", "SOT", "ALL", "ALT", "TOT", "OVR", "UND"}
+    h_3codes = [c for c in expand_team_3letter_codes(home.name) if c not in _reserved_3] if home.name else []
+    a_3codes = [c for c in expand_team_3letter_codes(away.name) if c not in _reserved_3] if away.name else []
+    shared_3 = set(h_3codes) & set(a_3codes)
+    h_3 = [c for c in h_3codes if c not in shared_3]
+    a_3 = [c for c in a_3codes if c not in shared_3]
+    if h_3 or a_3:
+        h_3_hit = any(c in skey_norm and _word_boundary_pattern(c).search(skey_norm) for c in h_3)
+        a_3_hit = any(c in skey_norm and _word_boundary_pattern(c).search(skey_norm) for c in a_3)
+        if h_3_hit and not a_3_hit:
+            return "home"
+        if a_3_hit and not h_3_hit:
+            return "away"
+
+    # 2. Fallback to market_title / market_key
+    if title_norm:
+        h_ti_hit = any(t in title_norm and _word_boundary_pattern(t).search(title_norm) for t in h_tokens)
+        a_ti_hit = any(t in title_norm and _word_boundary_pattern(t).search(title_norm) for t in a_tokens)
+        if h_ti_hit and not a_ti_hit:
+            return "home"
+        if a_ti_hit and not h_ti_hit:
+            return "away"
+        if h_ti_hit and a_ti_hit:
+            return "ambiguous"
+        if shared_tokens and any(t in title_norm and _word_boundary_pattern(t).search(title_norm) for t in shared_tokens):
+            return "ambiguous"
+
+    comb_u = f"{skey_norm}{title_norm}"
     h_word = any(t in comb_u and _word_boundary_pattern(t).search(comb_u) for t in ("HOME", "LOCAL"))
     a_word = any(t in comb_u and _word_boundary_pattern(t).search(comb_u) for t in ("AWAY", "VISITANTE"))
     if h_word and not a_word:
@@ -3471,12 +4111,21 @@ _SIM_EVAL_CACHE: Dict[int, Dict[str, Any]] = {}
 _EMPTY_DICT: Dict[str, Any] = {}
 _ZERO_PAIR: Tuple[int, int] = (0, 0)
 _BIT64 = 1 << 64
+_NP_UNLOADED = object()
+_np: Any = _NP_UNLOADED
 
 
-try:
-    import numpy as _np
-except ImportError:  # pragma: no cover
-    _np = None
+def _get_np() -> Any:
+    """Lazy NumPy loader: avoids ~1.75s cold import in hook_gate/MCP validation while honoring patch.object(_np, None)."""
+    global _np
+    if _np is _NP_UNLOADED:
+        try:
+            import numpy as _loaded_np
+
+            _np = _loaded_np
+        except ImportError:  # pragma: no cover
+            _np = None
+    return _np
 
 
 def _get_sim_eval_cache(records: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -3523,6 +4172,7 @@ def _compute_adverse_mask_np(
     cache_entry: Dict[str, Any],
     records: List[Dict[str, Any]],
     stress_sig: Tuple[Any, ...],
+    np_mod: Any,
 ) -> Any:
     np_adv_cache = cache_entry["np_adv_cache"]
     cached = np_adv_cache.get(stress_sig)
@@ -3532,51 +4182,51 @@ def _compute_adverse_mask_np(
     n = cache_entry["len"]
     t = np_cols.get("tempo")
     if t is None:
-        t = _np.fromiter((r["tempo"] for r in records), dtype=_np.float64, count=n)
+        t = np_mod.fromiter((r["tempo"] for r in records), dtype=np_mod.float64, count=n)
         np_cols["tempo"] = t
     d1 = np_cols.get("_d1")
     if d1 is None:
-        d1 = _np.fromiter((r["goals_h_1"] - r["goals_a_1"] for r in records), dtype=_np.int64, count=n)
+        d1 = np_mod.fromiter((r["goals_h_1"] - r["goals_a_1"] for r in records), dtype=np_mod.int64, count=n)
         np_cols["_d1"] = d1
     gs = np_cols.get("_g1_sum")
     if gs is None:
-        gs = _np.fromiter((r["goals_h_1"] + r["goals_a_1"] for r in records), dtype=_np.int64, count=n)
+        gs = np_mod.fromiter((r["goals_h_1"] + r["goals_a_1"] for r in records), dtype=np_mod.int64, count=n)
         np_cols["_g1_sum"] = gs
 
     group, sub, is_h, is_a, ah_gt0 = stress_sig
     if group == 0:
         f = np_cols.get("fouls_total")
         if f is None:
-            f = _np.fromiter((r["fouls_total"] for r in records), dtype=_np.float64, count=n)
+            f = np_mod.fromiter((r["fouls_total"] for r in records), dtype=np_mod.float64, count=n)
             np_cols["fouls_total"] = f
         if sub == 0:
-            cond_d = (d1 >= 1) if is_h else ((-d1 >= 1) if is_a else (_np.abs(d1) >= 2))
+            cond_d = (d1 >= 1) if is_h else ((-d1 >= 1) if is_a else (np_mod.abs(d1) >= 2))
             mask = (t < 0.93) | (f >= 26) | cond_d
         else:
             cond_d = (d1 < 0) if is_h else ((-d1 < 0) if is_a else (d1 == 0))
             mask = ((t > 1.06) & (f <= 20)) | cond_d
     elif group == 1:
         if sub == 0:
-            cond_d = (d1 >= 2) if is_h else ((-d1 >= 2) if is_a else (_np.abs(d1) >= 2))
+            cond_d = (d1 >= 2) if is_h else ((-d1 >= 2) if is_a else (np_mod.abs(d1) >= 2))
             mask = (t < 0.92) | cond_d
         else:
-            cond_d = (d1 < 0) if is_h else ((-d1 < 0) if is_a else (_np.abs(d1) == 1))
+            cond_d = (d1 < 0) if is_h else ((-d1 < 0) if is_a else (np_mod.abs(d1) == 1))
             mask = (t > 1.08) | cond_d
     elif group == 2:
         if sub == 0:
-            mask = (t < 0.92) | (_np.abs(d1) >= 2)
+            mask = (t < 0.92) | (np_mod.abs(d1) >= 2)
         else:
-            mask = (t > 1.08) | ((_np.abs(d1) <= 1) & (gs >= 1))
+            mask = (t > 1.08) | ((np_mod.abs(d1) <= 1) & (gs >= 1))
     elif group == 3:
         if sub == 0:
-            cond_d = (-d1 >= 1) if is_h else ((d1 >= 1) if is_a else (_np.abs(d1) >= 2))
+            cond_d = (-d1 >= 1) if is_h else ((d1 >= 1) if is_a else (np_mod.abs(d1) >= 2))
             mask = (t < 0.92) | cond_d
         else:
-            cond_d = (-d1 < 0) if is_h else ((d1 < 0) if is_a else (_np.abs(d1) == 1))
+            cond_d = (-d1 < 0) if is_h else ((d1 < 0) if is_a else (np_mod.abs(d1) == 1))
             mask = (t > 1.08) | cond_d
     elif group == 4:
         if sub == 0:
-            mask = _np.abs(d1) >= 2
+            mask = np_mod.abs(d1) >= 2
         elif sub == 1:
             mask = (d1 == 0) & (t < 0.92)
         elif sub == 2:
@@ -3587,10 +4237,10 @@ def _compute_adverse_mask_np(
         mask = (t > 1.10) | (gs >= 2)
     elif group == 7:
         if sub == 0:
-            cond_d = (d1 >= 2) if is_h else ((-d1 >= 2) if is_a else (_np.abs(d1) >= 2))
+            cond_d = (d1 >= 2) if is_h else ((-d1 >= 2) if is_a else (np_mod.abs(d1) >= 2))
             mask = (t < 0.92) | cond_d
         else:
-            cond_d = (-d1 < 0) if is_h else ((d1 < 0) if is_a else (_np.abs(d1) == 1))
+            cond_d = (-d1 < 0) if is_h else ((d1 < 0) if is_a else (np_mod.abs(d1) == 1))
             mask = (t > 1.08) | cond_d
     else:
         mask = (t < 0.92) | (gs == 0)
@@ -3854,6 +4504,21 @@ def evaluate_offer_on_simulations(
             direct_key = "cards_h" if resolved_side == "home" else "cards_a"
         else:
             direct_key = "saves_h" if resolved_side == "home" else ("saves_a" if resolved_side == "away" else "saves_total")
+    elif cat_id == "05":
+        if resolved_side == "home":
+            direct_key = "goals_h"
+        elif resolved_side == "away":
+            direct_key = "goals_a"
+        else:
+            if resolved_side == "ambiguous" and str(offer.get("target") or "").strip().lower() not in (
+                "",
+                "match",
+                "total",
+                "both",
+                "ambos",
+            ):
+                side_ambiguous = True
+            direct_key = "goals_total"
     elif cat_id in _METRIC_MAP:
         direct_key = _METRIC_MAP[cat_id]
     elif cat_id == "06" and resolved_side not in ("home", "away"):
@@ -3863,13 +4528,24 @@ def evaluate_offer_on_simulations(
     player_idx = 0 if cat_id == "17" else 1
     is_home_target = cat_id in ("11", "14", "18", "21", "27", "29", "32", "35", "38") or resolved_side == "home"
     is_away_target = cat_id in ("12", "15", "19", "22", "28", "30", "33", "36", "39") or resolved_side == "away"
+    c01_is_home = direction in ("1", "home", "local") or (
+        direction in ("win", "gana", "victory", "winner", "") and resolved_side == "home"
+    )
+    c01_is_away = direction in ("2", "away", "visitante") or (
+        direction in ("win", "gana", "victory", "winner", "") and resolved_side == "away"
+    )
+    c01_is_draw = direction in ("x", "draw", "empate", "tie") or (
+        direction in ("win", "") and str(offer.get("target") or "").strip().lower() in ("x", "draw", "empate", "tie")
+    )
+    if cat_id == "01" and not c01_is_home and not c01_is_away and not c01_is_draw:
+        side_ambiguous = True
     dnb_is_home = (
         direction in ("1", "home", "local", "dnb_1", "home_dnb", "local_dnb")
-        or (direction in ("dnb", "draw_no_bet", "empate_apuesta_no_valida") and resolved_side == "home")
+        or (direction in ("dnb", "draw_no_bet", "empate_apuesta_no_valida", "win") and resolved_side == "home")
     )
     dnb_is_away = (
         direction in ("2", "away", "visitante", "dnb_2", "away_dnb", "visitante_dnb")
-        or (direction in ("dnb", "draw_no_bet", "empate_apuesta_no_valida") and resolved_side == "away")
+        or (direction in ("dnb", "draw_no_bet", "empate_apuesta_no_valida", "win") and resolved_side == "away")
     )
     if cat_id == "03" and not dnb_is_home and not dnb_is_away:
         side_ambiguous = True
@@ -3886,12 +4562,13 @@ def evaluate_offer_on_simulations(
     elif cat_id in ("29", "30", "31"):
         stress_sig = (3, 0 if direction == "over" else 1, is_home_target, is_away_target, False)
     elif cat_id in ("01", "02", "03", "06"):
-        if direction in ("x", "draw", "empate"):
+        if (cat_id == "01" and c01_is_draw) or direction in ("x", "draw", "empate"):
             stress_sig = (4, 0, False, False, False)
         elif direction in ("12", "home_or_away", "1_2"):
             stress_sig = (4, 1, False, False, False)
         elif (
-            (cat_id in ("01", "02") and direction in ("1", "home", "local", "1x", "home_or_draw", "1_x"))
+            (cat_id == "01" and c01_is_home)
+            or (cat_id == "02" and direction in ("1", "home", "local", "1x", "home_or_draw", "1_x"))
             or (cat_id == "03" and dnb_is_home)
             or (cat_id == "06" and resolved_side == "home")
         ):
@@ -3917,9 +4594,10 @@ def evaluate_offer_on_simulations(
     hw_chunk = 0
     has_half_win = False
 
-    if _np is not None and cache_entry is not None and (direct_key is None or direct_key in r0):
+    np_mod = _get_np()
+    if np_mod is not None and cache_entry is not None and (direct_key is None or direct_key in r0):
         np_cols = cache_entry["np_cols"]
-        np_adv = _compute_adverse_mask_np(cache_entry, records, stress_sig)
+        np_adv = _compute_adverse_mask_np(cache_entry, records, stress_sig, np_mod)
         stress_trials = int(np_adv.sum())
         hw_bool = None
 
@@ -3927,54 +4605,54 @@ def evaluate_offer_on_simulations(
             if direct_key is not None:
                 stat_arr = np_cols.get(direct_key)
                 if stat_arr is None:
-                    stat_arr = _np.fromiter((r[direct_key] for r in records), dtype=_np.float64, count=n)
+                    stat_arr = np_mod.fromiter((r[direct_key] for r in records), dtype=np_mod.float64, count=n)
                     np_cols[direct_key] = stat_arr
             else:
                 p_cache_key = (resolved_player_key, player_idx)
                 stat_arr = cache_entry["np_player_cols"].get(p_cache_key)
                 if stat_arr is None:
-                    stat_arr = _np.fromiter(
+                    stat_arr = np_mod.fromiter(
                         (r["players"].get(resolved_player_key, _ZERO_PAIR)[player_idx] for r in records),
-                        dtype=_np.float64,
+                        dtype=np_mod.float64,
                         count=n,
                     )
                     cache_entry["np_player_cols"][p_cache_key] = stat_arr
 
-            push_bool = _np.abs(stat_arr - lv) < 1e-9
+            push_bool = np_mod.abs(stat_arr - lv) < 1e-9
             pushes = float(push_bool.sum())
             if direction == "over":
                 hit_bool = (~push_bool) & (stat_arr > lv)
             elif direction == "under":
                 hit_bool = (~push_bool) & (stat_arr < lv)
             else:
-                hit_bool = _np.zeros(n, dtype=_np.bool_)
+                hit_bool = np_mod.zeros(n, dtype=np_mod.bool_)
             wins = float(hit_bool.sum())
             stress_hits = float((hit_bool & np_adv).sum()) if stress_trials else 0.0
             stress_pushes = float((push_bool & np_adv).sum()) if (stress_trials and pushes > 0.0) else 0.0
         else:
             gh_arr = np_cols.get("goals_h")
             if gh_arr is None:
-                gh_arr = _np.fromiter((r["goals_h"] for r in records), dtype=_np.int64, count=n)
+                gh_arr = np_mod.fromiter((r["goals_h"] for r in records), dtype=np_mod.int64, count=n)
                 np_cols["goals_h"] = gh_arr
             ga_arr = np_cols.get("goals_a")
             if ga_arr is None:
-                ga_arr = _np.fromiter((r["goals_a"] for r in records), dtype=_np.int64, count=n)
+                ga_arr = np_mod.fromiter((r["goals_a"] for r in records), dtype=np_mod.int64, count=n)
                 np_cols["goals_a"] = ga_arr
             gd_arr = np_cols.get("goal_diff")
             if gd_arr is None:
-                gd_arr = _np.fromiter((r["goal_diff"] for r in records), dtype=_np.float64, count=n)
+                gd_arr = np_mod.fromiter((r["goal_diff"] for r in records), dtype=np_mod.float64, count=n)
                 np_cols["goal_diff"] = gd_arr
 
             if cat_id == "01":
                 stat_arr = gd_arr
-                if direction in ("1", "home", "local"):
+                if c01_is_home:
                     hit_bool = gh_arr > ga_arr
-                elif direction in ("x", "draw", "empate"):
+                elif c01_is_draw:
                     hit_bool = gh_arr == ga_arr
-                elif direction in ("2", "away", "visitante"):
+                elif c01_is_away:
                     hit_bool = ga_arr > gh_arr
                 else:
-                    hit_bool = _np.zeros(n, dtype=_np.bool_)
+                    hit_bool = np_mod.zeros(n, dtype=np_mod.bool_)
                 wins = float(hit_bool.sum())
                 stress_hits = float((hit_bool & np_adv).sum()) if stress_trials else 0.0
             elif cat_id == "02":
@@ -3986,7 +4664,7 @@ def evaluate_offer_on_simulations(
                 elif direction in ("12", "home_or_away", "1_2"):
                     hit_bool = gh_arr != ga_arr
                 else:
-                    hit_bool = _np.zeros(n, dtype=_np.bool_)
+                    hit_bool = np_mod.zeros(n, dtype=np_mod.bool_)
                 wins = float(hit_bool.sum())
                 stress_hits = float((hit_bool & np_adv).sum()) if stress_trials else 0.0
             elif cat_id == "03":
@@ -3998,14 +4676,14 @@ def evaluate_offer_on_simulations(
                 elif dnb_is_away:
                     hit_bool = ga_arr > gh_arr
                 else:
-                    hit_bool = _np.zeros(n, dtype=_np.bool_)
+                    hit_bool = np_mod.zeros(n, dtype=np_mod.bool_)
                 wins = float(hit_bool.sum())
                 stress_hits = float((hit_bool & np_adv).sum()) if stress_trials else 0.0
                 stress_pushes = float((push_bool & np_adv).sum()) if (stress_trials and pushes > 0.0) else 0.0
             elif cat_id == "04":
                 btts_arr = np_cols.get("_btts")
                 if btts_arr is None:
-                    btts_arr = ((gh_arr >= 1) & (ga_arr >= 1)).astype(_np.float64)
+                    btts_arr = ((gh_arr >= 1) & (ga_arr >= 1)).astype(np_mod.float64)
                     np_cols["_btts"] = btts_arr
                 stat_arr = btts_arr
                 if direction in ("yes", "si", "sí"):
@@ -4013,7 +4691,7 @@ def evaluate_offer_on_simulations(
                 elif direction == "no":
                     hit_bool = btts_arr == 0.0
                 else:
-                    hit_bool = _np.zeros(n, dtype=_np.bool_)
+                    hit_bool = np_mod.zeros(n, dtype=np_mod.bool_)
                 wins = float(hit_bool.sum())
                 stress_hits = float((hit_bool & np_adv).sum()) if stress_trials else 0.0
             elif cat_id == "06":
@@ -4026,9 +4704,9 @@ def evaluate_offer_on_simulations(
                         np_cols["_neg_goal_diff"] = neg_gd_arr
                     stat_arr = neg_gd_arr
                 adj = stat_arr + lv
-                push_exact = _np.abs(adj) < 1e-9
-                hw_bool = _np.abs(adj - 0.25) < 1e-9
-                hl_bool = _np.abs(adj + 0.25) < 1e-9
+                push_exact = np_mod.abs(adj) < 1e-9
+                hw_bool = np_mod.abs(adj - 0.25) < 1e-9
+                hl_bool = np_mod.abs(adj + 0.25) < 1e-9
                 hit_bool = adj > 0.25
                 pushes = float(push_exact.sum()) + 0.5 * float(hw_bool.sum() + hl_bool.sum())
                 wins = float(hit_bool.sum()) + 0.5 * float(hw_bool.sum())
@@ -4043,14 +4721,14 @@ def evaluate_offer_on_simulations(
                     else 0.0
                 )
             else:
-                stat_arr = _np.zeros(n, dtype=_np.float64)
-                hit_bool = _np.zeros(n, dtype=_np.bool_)
+                stat_arr = np_mod.zeros(n, dtype=np_mod.float64)
+                hit_bool = np_mod.zeros(n, dtype=np_mod.bool_)
 
-        hit_u8 = hit_bool.astype(_np.uint8)
+        hit_u8 = hit_bool.astype(np_mod.uint8)
         hit_vector = hit_u8.tolist()
-        hit_mask = int.from_bytes(_np.packbits(hit_u8, bitorder="little").tobytes(), "little")
+        hit_mask = int.from_bytes(np_mod.packbits(hit_u8, bitorder="little").tobytes(), "little")
         half_win_mask = (
-            int.from_bytes(_np.packbits(hw_bool.astype(_np.uint8), bitorder="little").tobytes(), "little")
+            int.from_bytes(np_mod.packbits(hw_bool.astype(np_mod.uint8), bitorder="little").tobytes(), "little")
             if (hw_bool is not None and hw_bool.any())
             else 0
         )
@@ -4166,7 +4844,7 @@ def evaluate_offer_on_simulations(
 
             if cat_id == "01":
                 stat_values = gd_col
-                mode_01 = 1 if direction in ("1", "home", "local") else (0 if direction in ("x", "draw", "empate") else (2 if direction in ("2", "away", "visitante") else -1))
+                mode_01 = 1 if c01_is_home else (0 if c01_is_draw else (2 if c01_is_away else -1))
                 for gh, ga, is_adv in zip(gh_col, ga_col, adv_col):
                     ok = (gh > ga) if mode_01 == 1 else ((gh == ga) if mode_01 == 0 else ((ga > gh) if mode_01 == 2 else False))
                     if ok:
@@ -4358,13 +5036,13 @@ def evaluate_offer_on_simulations(
             elif cat_id == "01":
                 stat_append(float(r["goal_diff"]))
                 gh, ga = r["goals_h"], r["goals_a"]
-                if direction in ("1", "home", "local") and gh > ga:
+                if c01_is_home and gh > ga:
                     win_inc = 1.0
                     hit = 1
-                elif direction in ("x", "draw", "empate") and gh == ga:
+                elif c01_is_draw and gh == ga:
                     win_inc = 1.0
                     hit = 1
-                elif direction in ("2", "away", "visitante") and ga > gh:
+                elif c01_is_away and ga > gh:
                     win_inc = 1.0
                     hit = 1
             elif cat_id == "02":
@@ -4573,7 +5251,7 @@ def evaluate_offer_on_simulations(
         for prof_team in gk_teams:
             gk_profiles = [
                 p for p in (prof_team.player_profiles or [])
-                if isinstance(p, dict) and str(p.get("role") or "").strip().upper() == "GK"
+                if isinstance(p, dict) and str(p.get("role") or "").strip().upper() in _GK_ROLES
             ]
             matched_gk = None
             if gk_target_norm:

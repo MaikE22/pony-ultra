@@ -116,6 +116,14 @@ _TEAM_3LETTER_CODES: Dict[str, Tuple[str, ...]] = {
     "eintracht frankfurt": ("SGE",),
     "rb leipzig": ("RBL",),
     "bayer leverkusen": ("B04",),
+    "napoli": ("NAP",),
+    "ssc napoli": ("NAP",),
+    "as roma": ("ROM",),
+    "roma": ("ROM",),
+    "juventus": ("JUV",),
+    "arsenal": ("ARS",),
+    "chelsea": ("CHE",),
+    "liverpool": ("LIV",),
 }
 _AMBIGUOUS_PROSE_CODES = frozenset({"POR", "AND", "CON", "SIN", "DEL", "LAS", "LOS", "FOR", "THE", "ALL", "WIN", "OUT", "OFF"})
 _SKEY_RESERVED_CODES = frozenset({"MKT", "CAT", "WIN", "YES", "DNB", "SOT", "ALL", "ALT", "TOT", " match"})
@@ -193,6 +201,7 @@ def _match_unambiguous_player_record(
     norm_players: Dict[str, Any],
     comb_clean: str,
     comb_tokens: List[str],
+    noise_tokens: Optional[Set[str]] = None,
 ) -> Optional[Any]:
     """Resolves a player record strictly without first-surname hijacking."""
     full_matches = [
@@ -204,10 +213,28 @@ def _match_unambiguous_player_record(
         full_matches.sort(key=lambda item: len(item[0]), reverse=True)
         return full_matches[0][1]
 
+    # Initial + surname match (e.g., "a isak" -> "alexander isak", "k de bruyne" / "k bruyne" -> "kevin de bruyne")
+    init_matches = []
+    for norm_name, p_data in norm_players.items():
+        parts = norm_name.split()
+        if len(parts) >= 2 and len(parts[-1]) >= 3:
+            init_sur = f"{parts[0][0]} {parts[-1]}"
+            init_tail = f"{parts[0][0]} {' '.join(parts[1:])}"
+            if re.search(rf"\b{re.escape(init_sur)}\b", comb_clean) or (
+                init_tail != init_sur and re.search(rf"\b{re.escape(init_tail)}\b", comb_clean)
+            ):
+                init_matches.append(p_data)
+    if len(init_matches) == 1:
+        return init_matches[0]
+
+    excl = noise_tokens or set()
     surname_matches = [
         p_data
         for norm_name, p_data in norm_players.items()
-        if norm_name.split() and len(norm_name.split()[-1]) >= 4 and norm_name.split()[-1] in comb_tokens
+        if norm_name.split()
+        and len(norm_name.split()[-1]) >= 3
+        and norm_name.split()[-1] not in excl
+        and norm_name.split()[-1] in comb_tokens
     ]
     if len(surname_matches) == 1:
         return surname_matches[0]
@@ -238,10 +265,12 @@ def _is_player_dnp(p_data: Any) -> bool:
         return False
     if p_data.get("dnp") is True or p_data.get("did_not_play") is True:
         return True
+    if p_data.get("played") is False or p_data.get("participated") is False:
+        return True
     st = str(p_data.get("status") or p_data.get("participation") or "").strip().upper()
     if st in ("DNP", "DID_NOT_PLAY", "VOID", "DNP_VOID", "UNUSED_SUB", "ABSENT", "OUT"):
         return True
-    for mk in ("minutes", "mins", "minutes_played"):
+    for mk in ("minutes", "mins", "minutes_played", "mins_played"):
         if mk in p_data and p_data[mk] is not None and not isinstance(p_data[mk], bool):
             try:
                 if float(p_data[mk]) <= 0.0:
@@ -249,6 +278,24 @@ def _is_player_dnp(p_data: Any) -> bool:
             except (TypeError, ValueError):
                 pass
     return False
+
+
+def _extract_player_stats_dict(actual_metrics: Dict[str, Any]) -> Dict[str, Any]:
+    """Merges `player_stats` and `players` across dict or list-of-dicts layouts cleanly."""
+    merged: Dict[str, Any] = {}
+    for key in ("players", "player_stats"):
+        raw = actual_metrics.get(key)
+        if isinstance(raw, dict):
+            for p_nm, p_val in raw.items():
+                if str(p_nm).strip():
+                    merged[str(p_nm).strip()] = p_val
+        elif isinstance(raw, list):
+            for item in raw:
+                if isinstance(item, dict):
+                    p_nm = str(item.get("player") or item.get("player_name") or item.get("name") or "").strip()
+                    if p_nm:
+                        merged[p_nm] = item
+    return merged
 
 
 def _expand_team_codes(team_name: str) -> Tuple[str, ...]:
@@ -310,15 +357,24 @@ def _resolve_player_stat_with_dnp(
         if t not in _PLAYER_NOISE_TOKENS and not t.replace(".", "").isdigit()
     ]
 
-    player_stats = actual_metrics.get("player_stats")
-    if isinstance(player_stats, dict) and player_stats:
+    player_stats = _extract_player_stats_dict(actual_metrics)
+    if player_stats:
         norm_players: Dict[str, Any] = {_normalize_token(p_name): p_data for p_name, p_data in player_stats.items()}
-        matched_data = _match_unambiguous_player_record(norm_players, comb_clean, comb_tokens)
+        matched_data = _match_unambiguous_player_record(
+            norm_players,
+            comb_clean,
+            comb_tokens,
+            noise_tokens=set(_PLAYER_NOISE_TOKENS),
+        )
         if matched_data is not None:
             if _is_player_dnp(matched_data):
                 return None, True
             if isinstance(matched_data, (int, float)):
                 return _safe_float(matched_data), False
+            if isinstance(matched_data, (list, tuple)):
+                p_idx = 0 if cat_id == "17" else 1
+                if len(matched_data) > p_idx:
+                    return _safe_float(matched_data[p_idx]), False
             if isinstance(matched_data, dict):
                 if stat_field in matched_data:
                     return _safe_float(matched_data[stat_field]), False
@@ -343,7 +399,12 @@ def _resolve_player_stat_with_dnp(
                     flat_players[rem] = v
                 break
     if flat_players:
-        matched_flat = _match_unambiguous_player_record(flat_players, comb_clean, comb_tokens)
+        matched_flat = _match_unambiguous_player_record(
+            flat_players,
+            comb_clean,
+            comb_tokens,
+            noise_tokens=set(_PLAYER_NOISE_TOKENS),
+        )
         if matched_flat is not None:
             if _is_player_dnp(matched_flat):
                 return None, True
@@ -388,9 +449,19 @@ def _infer_team_side(
     comb_u = f" {_normalize_token(comb).upper()} "
     skey_u = f" {_normalize_token(skey).upper()} "
 
-    if d in ("1", "home", "local") or s_l.endswith("_home") or "_1x2_home" in s_l or "_dnb_home" in s_l:
+    if (
+        d in ("1", "home", "local", "dnb_1", "home_dnb", "local_dnb")
+        or s_l.endswith(("_home", "_dnb_1", "_1x2_1", "_match_1"))
+        or "_1x2_home" in s_l
+        or "_dnb_home" in s_l
+    ):
         return "home"
-    if d in ("2", "away", "visitante") or s_l.endswith("_away") or "_1x2_away" in s_l or "_dnb_away" in s_l:
+    if (
+        d in ("2", "away", "visitante", "dnb_2", "away_dnb", "visitante_dnb")
+        or s_l.endswith(("_away", "_dnb_2", "_1x2_2", "_match_2"))
+        or "_1x2_away" in s_l
+        or "_dnb_away" in s_l
+    ):
         return "away"
 
     h_word = bool(re.search(r"\b(?:home|local)\b", comb_space))
@@ -461,13 +532,14 @@ def _load_run_settlement_hints(
             return
         player_full_sides[norm] = side
         parts = norm.split()
-        if parts and len(parts[-1]) >= 4:
+        if parts and len(parts[-1]) >= 3 and parts[-1] not in _PLAYER_NOISE_TOKENS:
             surname_sides.setdefault(parts[-1], set()).add(side)
 
     bundle_path = BASE_DIR / "runs" / run_id / "input_bundle.json"
     if bundle_path.is_file():
         try:
             bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
+            b_aliases = bundle.get("player_aliases") if isinstance(bundle.get("player_aliases"), dict) else {}
             for side_tag, p_key in (("home", "home_params"), ("away", "away_params")):
                 profs = (bundle.get(p_key) or {}).get("player_profiles")
                 if isinstance(profs, list):
@@ -484,17 +556,22 @@ def _load_run_settlement_hints(
             for off in bundle.get("offers") or []:
                 if isinstance(off, dict) and off.get("selection_key"):
                     sk = str(off["selection_key"])
-                    offer_hints[sk] = off
-                    off_p = str(off.get("player_name") or off.get("goalkeeper_name") or "").strip()
+                    off_cp = dict(off)
+                    raw_op = str(off_cp.get("player_name") or off_cp.get("goalkeeper_name") or "").strip()
+                    if raw_op and raw_op in b_aliases:
+                        raw_op = str(b_aliases[raw_op]).strip()
+                        off_cp["player_name"] = raw_op
+                    offer_hints[sk] = off_cp
+                    off_p = raw_op
                     off_side = _infer_team_side(
                         sk,
-                        str(off.get("market_title") or off.get("market_key") or ""),
+                        str(off_cp.get("market_title") or off_cp.get("market_key") or ""),
                         "",
                         home_tokens,
                         away_tokens,
                         home_codes,
                         away_codes,
-                        hint_target=str(off.get("target") or ""),
+                        hint_target=str(off_cp.get("target") or ""),
                     )
                     if off_p and off_side in ("home", "away"):
                         _register_player(off_p, off_side)
@@ -585,11 +662,16 @@ def _resolve_saves_stat_with_dnp(
     }
     comb_tokens = [t for t in comb_clean.split() if t not in noise_tokens and not t.replace(".", "").isdigit()]
 
-    player_stats = actual_metrics.get("player_stats")
+    player_stats = _extract_player_stats_dict(actual_metrics)
     matched_data: Any = None
-    if isinstance(player_stats, dict) and player_stats:
+    if player_stats:
         norm_players = {_normalize_token(p_name): p_data for p_name, p_data in player_stats.items()}
-        matched_data = _match_unambiguous_player_record(norm_players, comb_clean, comb_tokens)
+        matched_data = _match_unambiguous_player_record(
+            norm_players,
+            comb_clean,
+            comb_tokens,
+            noise_tokens=noise_tokens,
+        )
         if matched_data is not None:
             if _is_player_dnp(matched_data):
                 return None, True
@@ -598,11 +680,39 @@ def _resolve_saves_stat_with_dnp(
                 if v_num is not None:
                     return v_num, False
             elif isinstance(matched_data, dict):
-                for sk_f in ("saves", "atajadas"):
+                for sk_f in ("saves", "atajadas", "gk_saves"):
                     if sk_f in matched_data and matched_data[sk_f] is not None:
                         v_s = _safe_float(matched_data[sk_f])
                         if v_s is not None:
                             return v_s, False
+
+    flat_saves: Dict[str, Any] = {}
+    for k, v in actual_metrics.items():
+        k_low = str(k).strip().lower()
+        for pref in ("saves_", "atajadas_"):
+            if k_low.startswith(pref):
+                rem = _normalize_token(k_low[len(pref):])
+                if rem and rem not in _FLAT_TEAM_STAT_SUFFIXES:
+                    flat_saves[rem] = v
+                break
+    if flat_saves:
+        matched_flat_gk = _match_unambiguous_player_record(
+            flat_saves,
+            comb_clean,
+            comb_tokens,
+            noise_tokens=noise_tokens,
+        )
+        if matched_flat_gk is not None:
+            if _is_player_dnp(matched_flat_gk):
+                return None, True
+            if isinstance(matched_flat_gk, dict):
+                v_fgk = _safe_float(matched_flat_gk.get("saves") if "saves" in matched_flat_gk else matched_flat_gk.get("atajadas"))
+                if v_fgk is not None:
+                    return v_fgk, False
+            else:
+                v_fgk = _safe_float(matched_flat_gk)
+                if v_fgk is not None:
+                    return v_fgk, False
 
     side = _infer_team_side(
         skey,
@@ -636,7 +746,7 @@ def _resolve_saves_stat_with_dnp(
                 side = next(iter(tok_sides))
 
     if side == "home":
-        v_h = _resolve_first(actual_metrics, "saves_h", "saves_home", "saves_local")
+        v_h = _resolve_first(actual_metrics, "saves_h", "saves_home", "saves_local", "home_saves", "gk_saves_h")
         if v_h is not None:
             return v_h, False
         if isinstance(player_stats, dict):
@@ -653,7 +763,7 @@ def _resolve_saves_stat_with_dnp(
                         return v_gk, False
 
     if side == "away":
-        v_a = _resolve_first(actual_metrics, "saves_a", "saves_away", "saves_visitante")
+        v_a = _resolve_first(actual_metrics, "saves_a", "saves_away", "saves_visitante", "away_saves", "gk_saves_a")
         if v_a is not None:
             return v_a, False
         if isinstance(player_stats, dict):
@@ -674,9 +784,9 @@ def _resolve_saves_stat_with_dnp(
     if is_explicit_total or no_named_player_hint:
         v_tot = _resolve_pair_total(
             actual_metrics,
-            ("saves_total",),
-            ("saves_h", "saves_home", "saves_local"),
-            ("saves_a", "saves_away", "saves_visitante"),
+            ("saves_total", "total_saves"),
+            ("saves_h", "saves_home", "saves_local", "home_saves", "gk_saves_h"),
+            ("saves_a", "saves_away", "saves_visitante", "away_saves", "gk_saves_a"),
         )
         if v_tot is not None:
             return v_tot, False
@@ -721,30 +831,39 @@ def _resolve_saves_stat(
     return val
 
 
+_GOALS_H_KEYS: Tuple[str, ...] = ("goals_h", "goals_home", "goals_local", "home_goals")
+_GOALS_A_KEYS: Tuple[str, ...] = ("goals_a", "goals_away", "goals_visitante", "away_goals")
+_CORNERS_H_KEYS: Tuple[str, ...] = ("corners_h", "corners_home", "corners_local", "home_corners")
+_CORNERS_A_KEYS: Tuple[str, ...] = ("corners_a", "corners_away", "corners_visitante", "away_corners")
+_CARDS_H_KEYS: Tuple[str, ...] = ("cards_h", "cards_home", "cards_local", "home_cards", "booking_points_cards_h")
+_CARDS_A_KEYS: Tuple[str, ...] = ("cards_a", "cards_away", "cards_visitante", "away_cards", "booking_points_cards_a")
+_SHOTS_H_KEYS: Tuple[str, ...] = ("shots_h", "shots_home", "shots_local", "home_shots", "shots_h_alt_feed")
+_SHOTS_A_KEYS: Tuple[str, ...] = ("shots_a", "shots_away", "shots_visitante", "away_shots", "shots_a_alt_feed")
+_SOT_H_KEYS: Tuple[str, ...] = ("sot_h", "sot_home", "sot_local", "home_sot", "shots_on_target_h", "shots_on_target_home")
+_SOT_A_KEYS: Tuple[str, ...] = ("sot_a", "sot_away", "sot_visitante", "away_sot", "shots_on_target_a", "shots_on_target_away")
+_SAVES_H_KEYS: Tuple[str, ...] = ("saves_h", "saves_home", "saves_local", "home_saves", "gk_saves_h", "atajadas_h")
+_SAVES_A_KEYS: Tuple[str, ...] = ("saves_a", "saves_away", "saves_visitante", "away_saves", "gk_saves_a", "atajadas_a")
+_FOULS_H_KEYS: Tuple[str, ...] = ("fouls_h", "fouls_home", "fouls_local", "home_fouls")
+_FOULS_A_KEYS: Tuple[str, ...] = ("fouls_a", "fouls_away", "fouls_visitante", "away_fouls")
+_GKICKS_H_KEYS: Tuple[str, ...] = ("goal_kicks_h", "gkicks_h", "goal_kicks_home", "gkicks_home", "goal_kicks_local", "saques_meta_h")
+_GKICKS_A_KEYS: Tuple[str, ...] = ("goal_kicks_a", "gkicks_a", "goal_kicks_away", "gkicks_away", "goal_kicks_visitante", "saques_meta_a")
+_THROWINS_H_KEYS: Tuple[str, ...] = ("throw_ins_h", "throwins_h", "throw_ins_home", "throwins_home", "throw_ins_local", "saques_banda_h")
+_THROWINS_A_KEYS: Tuple[str, ...] = ("throw_ins_a", "throwins_a", "throw_ins_away", "throwins_away", "throw_ins_visitante", "saques_banda_a")
+_TACKLES_H_KEYS: Tuple[str, ...] = ("tackles_h", "tackles_home", "tackles_local", "home_tackles", "entradas_h")
+_TACKLES_A_KEYS: Tuple[str, ...] = ("tackles_a", "tackles_away", "tackles_visitante", "away_tackles", "entradas_a")
+_PASSES_H_KEYS: Tuple[str, ...] = ("passes_h", "passes_home", "passes_local", "home_passes", "passes_completed_h", "passes_attempted_h", "pases_h")
+_PASSES_A_KEYS: Tuple[str, ...] = ("passes_a", "passes_away", "passes_visitante", "away_passes", "passes_completed_a", "passes_attempted_a", "pases_a")
+
+
 def _resolve_pair_total(m: Dict[str, Any], total_keys: Tuple[str, ...], h_keys: Tuple[str, ...], a_keys: Tuple[str, ...]) -> Optional[float]:
     """Resolves a total metric only if explicit total or both team metrics are present (NULL != 0)."""
     for tk in total_keys:
-        if tk in m and m[tk] is not None:
-            try:
-                return float(m[tk])
-            except (TypeError, ValueError):
-                pass
-    hv = None
-    for hk in h_keys:
-        if hk in m and m[hk] is not None:
-            try:
-                hv = float(m[hk])
-                break
-            except (TypeError, ValueError):
-                pass
-    av = None
-    for ak in a_keys:
-        if ak in m and m[ak] is not None:
-            try:
-                av = float(m[ak])
-                break
-            except (TypeError, ValueError):
-                pass
+        if tk in m:
+            tv = _safe_float(m[tk])
+            if tv is not None:
+                return tv
+    hv = _resolve_first(m, *h_keys)
+    av = _resolve_first(m, *a_keys)
     if hv is not None and av is not None:
         return hv + av
     return None
@@ -752,11 +871,10 @@ def _resolve_pair_total(m: Dict[str, Any], total_keys: Tuple[str, ...], h_keys: 
 
 def _resolve_first(m: Dict[str, Any], *keys: str) -> Optional[float]:
     for k in keys:
-        if k in m and m[k] is not None:
-            try:
-                return float(m[k])
-            except (TypeError, ValueError):
-                pass
+        if k in m:
+            val = _safe_float(m[k])
+            if val is not None:
+                return val
     return None
 
 
@@ -766,107 +884,107 @@ CAT_METRIC_MAP: Dict[str, Tuple[str, Optional[Callable[..., Any]]]] = {
         "goals_result",
         lambda m: (
             "1"
-            if _resolve_first(m, "goals_h", "goals_home", "goals_local") > _resolve_first(m, "goals_a", "goals_away", "goals_visitante")  # type: ignore[operator]
+            if _resolve_first(m, *_GOALS_H_KEYS) > _resolve_first(m, *_GOALS_A_KEYS)  # type: ignore[operator]
             else (
                 "2"
-                if _resolve_first(m, "goals_a", "goals_away", "goals_visitante") > _resolve_first(m, "goals_h", "goals_home", "goals_local")  # type: ignore[operator]
+                if _resolve_first(m, *_GOALS_A_KEYS) > _resolve_first(m, *_GOALS_H_KEYS)  # type: ignore[operator]
                 else "x"
             )
         )
-        if (_resolve_first(m, "goals_h", "goals_home", "goals_local") is not None and _resolve_first(m, "goals_a", "goals_away", "goals_visitante") is not None)
+        if (_resolve_first(m, *_GOALS_H_KEYS) is not None and _resolve_first(m, *_GOALS_A_KEYS) is not None)
         else None,
     ),
     # 02 Doble Oportunidad
     "02": (
         "double_chance",
-        lambda m: (_resolve_first(m, "goals_h", "goals_home", "goals_local"), _resolve_first(m, "goals_a", "goals_away", "goals_visitante"))
-        if (_resolve_first(m, "goals_h", "goals_home", "goals_local") is not None and _resolve_first(m, "goals_a", "goals_away", "goals_visitante") is not None)
+        lambda m: (_resolve_first(m, *_GOALS_H_KEYS), _resolve_first(m, *_GOALS_A_KEYS))
+        if (_resolve_first(m, *_GOALS_H_KEYS) is not None and _resolve_first(m, *_GOALS_A_KEYS) is not None)
         else None,
     ),
     # 03 DNB (Draw No Bet)
     "03": (
         "dnb",
-        lambda m: (_resolve_first(m, "goals_h", "goals_home", "goals_local"), _resolve_first(m, "goals_a", "goals_away", "goals_visitante"))
-        if (_resolve_first(m, "goals_h", "goals_home", "goals_local") is not None and _resolve_first(m, "goals_a", "goals_away", "goals_visitante") is not None)
+        lambda m: (_resolve_first(m, *_GOALS_H_KEYS), _resolve_first(m, *_GOALS_A_KEYS))
+        if (_resolve_first(m, *_GOALS_H_KEYS) is not None and _resolve_first(m, *_GOALS_A_KEYS) is not None)
         else None,
     ),
     # 04 Ambos Marcan (BTTS)
     "04": (
         "btts",
         lambda m: (
-            (_resolve_first(m, "goals_h", "goals_home", "goals_local") or 0.0) >= 1.0
-            and (_resolve_first(m, "goals_a", "goals_away", "goals_visitante") or 0.0) >= 1.0
+            (_resolve_first(m, *_GOALS_H_KEYS) or 0.0) >= 1.0
+            and (_resolve_first(m, *_GOALS_A_KEYS) or 0.0) >= 1.0
         )
-        if (_resolve_first(m, "goals_h", "goals_home", "goals_local") is not None and _resolve_first(m, "goals_a", "goals_away", "goals_visitante") is not None)
+        if (_resolve_first(m, *_GOALS_H_KEYS) is not None and _resolve_first(m, *_GOALS_A_KEYS) is not None)
         else None,
     ),
     # 05 Goles Más/Menos
-    "05": ("goals_total", lambda m: _resolve_pair_total(m, ("goals_total",), ("goals_h", "goals_home", "goals_local"), ("goals_a", "goals_away", "goals_visitante"))),
+    "05": ("goals_total", lambda m: _resolve_pair_total(m, ("goals_total", "total_goals"), _GOALS_H_KEYS, _GOALS_A_KEYS)),
     # 06 Hándicap Asiático
     "06": (
         "handicap",
-        lambda m: (float(_resolve_first(m, "goals_h", "goals_home", "goals_local")) - float(_resolve_first(m, "goals_a", "goals_away", "goals_visitante")))  # type: ignore[arg-type]
-        if (_resolve_first(m, "goals_h", "goals_home", "goals_local") is not None and _resolve_first(m, "goals_a", "goals_away", "goals_visitante") is not None)
+        lambda m: (float(_resolve_first(m, *_GOALS_H_KEYS)) - float(_resolve_first(m, *_GOALS_A_KEYS)))  # type: ignore[arg-type]
+        if (_resolve_first(m, *_GOALS_H_KEYS) is not None and _resolve_first(m, *_GOALS_A_KEYS) is not None)
         else None,
     ),
     # 07 Córners Totales
-    "07": ("corners_total", lambda m: _resolve_pair_total(m, ("corners_total",), ("corners_h", "corners_home", "corners_local"), ("corners_a", "corners_away", "corners_visitante"))),
+    "07": ("corners_total", lambda m: _resolve_pair_total(m, ("corners_total", "total_corners"), _CORNERS_H_KEYS, _CORNERS_A_KEYS)),
     # 08 Córners Equipo
     "08": (
         "corners_team",
-        lambda m: (_resolve_first(m, "corners_h", "corners_home", "corners_local"), _resolve_first(m, "corners_a", "corners_away", "corners_visitante"))
-        if (_resolve_first(m, "corners_h", "corners_home", "corners_local") is not None and _resolve_first(m, "corners_a", "corners_away", "corners_visitante") is not None)
+        lambda m: (_resolve_first(m, *_CORNERS_H_KEYS), _resolve_first(m, *_CORNERS_A_KEYS))
+        if (_resolve_first(m, *_CORNERS_H_KEYS) is not None and _resolve_first(m, *_CORNERS_A_KEYS) is not None)
         else None,
     ),
     # 09 Tarjetas Totales
-    "09": ("cards_total", lambda m: _resolve_pair_total(m, ("cards_total",), ("cards_h", "cards_home", "cards_local"), ("cards_a", "cards_away", "cards_visitante"))),
+    "09": ("cards_total", lambda m: _resolve_pair_total(m, ("cards_total", "total_cards"), _CARDS_H_KEYS, _CARDS_A_KEYS)),
     # 10 Tarjetas Equipo
     "10": (
         "cards_team",
-        lambda m: (_resolve_first(m, "cards_h", "cards_home", "cards_local"), _resolve_first(m, "cards_a", "cards_away", "cards_visitante"))
-        if (_resolve_first(m, "cards_h", "cards_home", "cards_local") is not None and _resolve_first(m, "cards_a", "cards_away", "cards_visitante") is not None)
+        lambda m: (_resolve_first(m, *_CARDS_H_KEYS), _resolve_first(m, *_CARDS_A_KEYS))
+        if (_resolve_first(m, *_CARDS_H_KEYS) is not None and _resolve_first(m, *_CARDS_A_KEYS) is not None)
         else None,
     ),
     # 11-16 Remates
-    "11": ("shots_h", lambda m: _resolve_first(m, "shots_h", "shots_home", "shots_local", "shots_h_alt_feed")),
-    "12": ("shots_a", lambda m: _resolve_first(m, "shots_a", "shots_away", "shots_visitante", "shots_a_alt_feed")),
-    "13": ("shots_total", lambda m: _resolve_pair_total(m, ("shots_total", "shots_total_alt_feed"), ("shots_h", "shots_home", "shots_local", "shots_h_alt_feed"), ("shots_a", "shots_away", "shots_visitante", "shots_a_alt_feed"))),
-    "14": ("shots_h", lambda m: _resolve_first(m, "shots_h", "shots_home", "shots_local", "shots_h_alt_feed")),
-    "15": ("shots_a", lambda m: _resolve_first(m, "shots_a", "shots_away", "shots_visitante", "shots_a_alt_feed")),
-    "16": ("shots_total", lambda m: _resolve_pair_total(m, ("shots_total", "shots_total_alt_feed"), ("shots_h", "shots_home", "shots_local", "shots_h_alt_feed"), ("shots_a", "shots_away", "shots_visitante", "shots_a_alt_feed"))),
+    "11": ("shots_h", lambda m: _resolve_first(m, *_SHOTS_H_KEYS)),
+    "12": ("shots_a", lambda m: _resolve_first(m, *_SHOTS_A_KEYS)),
+    "13": ("shots_total", lambda m: _resolve_pair_total(m, ("shots_total", "total_shots", "shots_total_alt_feed"), _SHOTS_H_KEYS, _SHOTS_A_KEYS)),
+    "14": ("shots_h", lambda m: _resolve_first(m, *_SHOTS_H_KEYS)),
+    "15": ("shots_a", lambda m: _resolve_first(m, *_SHOTS_A_KEYS)),
+    "16": ("shots_total", lambda m: _resolve_pair_total(m, ("shots_total", "total_shots", "shots_total_alt_feed"), _SHOTS_H_KEYS, _SHOTS_A_KEYS)),
     # 17 Remates Jugador
     "17": ("shots_player", None),
     # 18-23 SOT
-    "18": ("sot_h", lambda m: _resolve_first(m, "sot_h", "sot_home", "sot_local")),
-    "19": ("sot_a", lambda m: _resolve_first(m, "sot_a", "sot_away", "sot_visitante")),
-    "20": ("sot_total", lambda m: _resolve_pair_total(m, ("sot_total",), ("sot_h", "sot_home", "sot_local"), ("sot_a", "sot_away", "sot_visitante"))),
-    "21": ("sot_h", lambda m: _resolve_first(m, "sot_h", "sot_home", "sot_local")),
-    "22": ("sot_a", lambda m: _resolve_first(m, "sot_a", "sot_away", "sot_visitante")),
-    "23": ("sot_total", lambda m: _resolve_pair_total(m, ("sot_total",), ("sot_h", "sot_home", "sot_local"), ("sot_a", "sot_away", "sot_visitante"))),
+    "18": ("sot_h", lambda m: _resolve_first(m, *_SOT_H_KEYS)),
+    "19": ("sot_a", lambda m: _resolve_first(m, *_SOT_A_KEYS)),
+    "20": ("sot_total", lambda m: _resolve_pair_total(m, ("sot_total", "total_sot", "shots_on_target_total"), _SOT_H_KEYS, _SOT_A_KEYS)),
+    "21": ("sot_h", lambda m: _resolve_first(m, *_SOT_H_KEYS)),
+    "22": ("sot_a", lambda m: _resolve_first(m, *_SOT_A_KEYS)),
+    "23": ("sot_total", lambda m: _resolve_pair_total(m, ("sot_total", "total_sot", "shots_on_target_total"), _SOT_H_KEYS, _SOT_A_KEYS)),
     # 24 SOT Jugador
     "24": ("sot_player", None),
     # 25 Atajadas Arquero
-    "25": ("saves", lambda m: _resolve_pair_total(m, ("saves_total",), ("saves_h", "saves_home", "saves_local"), ("saves_a", "saves_away", "saves_visitante"))),
+    "25": ("saves", lambda m: _resolve_pair_total(m, ("saves_total", "total_saves"), _SAVES_H_KEYS, _SAVES_A_KEYS)),
     # 26-28 Faltas
-    "26": ("fouls_total", lambda m: _resolve_pair_total(m, ("fouls_total",), ("fouls_h", "fouls_home", "fouls_local"), ("fouls_a", "fouls_away", "fouls_visitante"))),
-    "27": ("fouls_h", lambda m: _resolve_first(m, "fouls_h", "fouls_home", "fouls_local")),
-    "28": ("fouls_a", lambda m: _resolve_first(m, "fouls_a", "fouls_away", "fouls_visitante")),
+    "26": ("fouls_total", lambda m: _resolve_pair_total(m, ("fouls_total", "total_fouls"), _FOULS_H_KEYS, _FOULS_A_KEYS)),
+    "27": ("fouls_h", lambda m: _resolve_first(m, *_FOULS_H_KEYS)),
+    "28": ("fouls_a", lambda m: _resolve_first(m, *_FOULS_A_KEYS)),
     # 29-31 Saques de Meta
-    "29": ("goal_kicks_h", lambda m: _resolve_first(m, "goal_kicks_h", "gkicks_h", "goal_kicks_home", "gkicks_home", "goal_kicks_local")),
-    "30": ("goal_kicks_a", lambda m: _resolve_first(m, "goal_kicks_a", "gkicks_a", "goal_kicks_away", "gkicks_away", "goal_kicks_visitante")),
-    "31": ("goal_kicks_total", lambda m: _resolve_pair_total(m, ("goal_kicks_total", "gkicks_total"), ("goal_kicks_h", "gkicks_h", "goal_kicks_home", "gkicks_home", "goal_kicks_local"), ("goal_kicks_a", "gkicks_a", "goal_kicks_away", "gkicks_away", "goal_kicks_visitante"))),
+    "29": ("goal_kicks_h", lambda m: _resolve_first(m, *_GKICKS_H_KEYS)),
+    "30": ("goal_kicks_a", lambda m: _resolve_first(m, *_GKICKS_A_KEYS)),
+    "31": ("goal_kicks_total", lambda m: _resolve_pair_total(m, ("goal_kicks_total", "gkicks_total", "total_goal_kicks", "saques_meta_total"), _GKICKS_H_KEYS, _GKICKS_A_KEYS)),
     # 32-34 Saques de Banda
-    "32": ("throw_ins_h", lambda m: _resolve_first(m, "throw_ins_h", "throwins_h", "throw_ins_home", "throwins_home", "throw_ins_local")),
-    "33": ("throw_ins_a", lambda m: _resolve_first(m, "throw_ins_a", "throwins_a", "throw_ins_away", "throwins_away", "throw_ins_visitante")),
-    "34": ("throw_ins_total", lambda m: _resolve_pair_total(m, ("throw_ins_total", "throwins_total"), ("throw_ins_h", "throwins_h", "throw_ins_home", "throwins_home", "throw_ins_local"), ("throw_ins_a", "throwins_a", "throw_ins_away", "throwins_away", "throw_ins_visitante"))),
+    "32": ("throw_ins_h", lambda m: _resolve_first(m, *_THROWINS_H_KEYS)),
+    "33": ("throw_ins_a", lambda m: _resolve_first(m, *_THROWINS_A_KEYS)),
+    "34": ("throw_ins_total", lambda m: _resolve_pair_total(m, ("throw_ins_total", "throwins_total", "total_throw_ins", "saques_banda_total"), _THROWINS_H_KEYS, _THROWINS_A_KEYS)),
     # 35-37 Entradas
-    "35": ("tackles_h", lambda m: _resolve_first(m, "tackles_h", "tackles_home", "tackles_local")),
-    "36": ("tackles_a", lambda m: _resolve_first(m, "tackles_a", "tackles_away", "tackles_visitante")),
-    "37": ("tackles_total", lambda m: _resolve_pair_total(m, ("tackles_total",), ("tackles_h", "tackles_home", "tackles_local"), ("tackles_a", "tackles_away", "tackles_visitante"))),
+    "35": ("tackles_h", lambda m: _resolve_first(m, *_TACKLES_H_KEYS)),
+    "36": ("tackles_a", lambda m: _resolve_first(m, *_TACKLES_A_KEYS)),
+    "37": ("tackles_total", lambda m: _resolve_pair_total(m, ("tackles_total", "total_tackles", "entradas_total"), _TACKLES_H_KEYS, _TACKLES_A_KEYS)),
     # 38-40 Pases
-    "38": ("passes_h", lambda m: _resolve_first(m, "passes_h", "passes_home", "passes_local", "passes_completed_h", "passes_attempted_h")),
-    "39": ("passes_a", lambda m: _resolve_first(m, "passes_a", "passes_away", "passes_visitante", "passes_completed_a", "passes_attempted_a")),
-    "40": ("passes_total", lambda m: _resolve_pair_total(m, ("passes_total",), ("passes_h", "passes_home", "passes_local", "passes_completed_h", "passes_attempted_h"), ("passes_a", "passes_away", "passes_visitante", "passes_completed_a", "passes_attempted_a"))),
+    "38": ("passes_h", lambda m: _resolve_first(m, *_PASSES_H_KEYS)),
+    "39": ("passes_a", lambda m: _resolve_first(m, *_PASSES_A_KEYS)),
+    "40": ("passes_total", lambda m: _resolve_pair_total(m, ("passes_total", "total_passes", "pases_total"), _PASSES_H_KEYS, _PASSES_A_KEYS)),
 }
 
 
@@ -930,8 +1048,8 @@ def _auto_settle_from_actual_metrics(
     # Prioritize Top 3 if present (unless settle_all=True), otherwise settle all evaluable predictions
     target_rows = list(rows) if settle_all else ([r for r in rows if r["selection_key"] in top3_keys] or list(rows))
 
-    gh_resolved = _resolve_first(actual_metrics, "goals_h", "goals_home", "goals_local")
-    ga_resolved = _resolve_first(actual_metrics, "goals_a", "goals_away", "goals_visitante")
+    gh_resolved = _resolve_first(actual_metrics, *_GOALS_H_KEYS)
+    ga_resolved = _resolve_first(actual_metrics, *_GOALS_A_KEYS)
     has_goals = gh_resolved is not None and ga_resolved is not None
     gh = float(gh_resolved) if gh_resolved is not None else 0.0
     ga = float(ga_resolved) if ga_resolved is not None else 0.0
@@ -1011,25 +1129,25 @@ def _auto_settle_from_actual_metrics(
                     status = "WIN" if outcome == 1.0 else "LOSS"
 
             elif cat_id == "03":  # DNB
-                if diff == 0:
-                    outcome = 0.5
-                    status = "PUSH"
-                else:
-                    side = _infer_team_side(
-                        skey,
-                        market_key,
-                        direction,
-                        home_tokens,
-                        away_tokens,
-                        home_codes=home_codes,
-                        away_codes=away_codes,
-                        hint_target=hint_target,
-                    )
-                    if side == "home":
+                side = _infer_team_side(
+                    skey,
+                    market_key,
+                    direction,
+                    home_tokens,
+                    away_tokens,
+                    home_codes=home_codes,
+                    away_codes=away_codes,
+                    hint_target=hint_target,
+                )
+                if side in ("home", "away"):
+                    if diff == 0:
+                        outcome = 0.5
+                        status = "PUSH"
+                    elif side == "home":
                         outcome = 1.0 if diff > 0 else 0.0
-                    elif side == "away":
+                        status = "WIN" if outcome == 1.0 else "LOSS"
+                    else:
                         outcome = 1.0 if diff < 0 else 0.0
-                    if outcome is not None:
                         status = "WIN" if outcome == 1.0 else "LOSS"
 
             elif cat_id == "04":  # BTTS
@@ -1128,44 +1246,54 @@ def _auto_settle_from_actual_metrics(
                 if side in ("home", "away"):
                     if cat_id == "08":
                         stat_val = (
-                            _resolve_first(actual_metrics, "corners_h", "corners_home", "corners_local")
+                            _resolve_first(actual_metrics, *_CORNERS_H_KEYS)
                             if side == "home"
-                            else _resolve_first(actual_metrics, "corners_a", "corners_away", "corners_visitante")
+                            else _resolve_first(actual_metrics, *_CORNERS_A_KEYS)
                         )
                     else:
                         stat_val = (
-                            _resolve_first(actual_metrics, "cards_h", "cards_home", "cards_local")
+                            _resolve_first(actual_metrics, *_CARDS_H_KEYS)
                             if side == "home"
-                            else _resolve_first(actual_metrics, "cards_a", "cards_away", "cards_visitante")
+                            else _resolve_first(actual_metrics, *_CARDS_A_KEYS)
                         )
                     if stat_val is not None and line is not None:
                         sv = _safe_float(stat_val)
-                        if sv is not None:
-                            outcome, status = _settle_over_under(sv, float(line), direction)
+                        lv = _safe_float(line)
+                        if sv is not None and lv is not None:
+                            outcome, status = _settle_over_under(sv, lv, direction)
 
             else:
-                # 05, 07, 09, 11-16, 18-23, 26-28, 29-40
+                # 05 (total or team goals), 07, 09, 11-16, 18-23, 26-28, 29-40
                 stat_val = None
-                if cat_id in cat_metric_map:
+                side_05 = (
+                    _infer_team_side(
+                        skey,
+                        market_key,
+                        "",
+                        home_tokens,
+                        away_tokens,
+                        home_codes=home_codes,
+                        away_codes=away_codes,
+                        hint_target=hint_target,
+                    )
+                    if cat_id == "05" and hint_target.strip().lower() not in ("total", "match", "ambos", "both")
+                    else None
+                )
+                if cat_id == "05" and side_05 in ("home", "away"):
+                    stat_val = (
+                        _resolve_first(actual_metrics, *_GOALS_H_KEYS)
+                        if side_05 == "home"
+                        else _resolve_first(actual_metrics, *_GOALS_A_KEYS)
+                    )
+                elif cat_id in cat_metric_map:
                     m_key, fn = cat_metric_map[cat_id]
-                    if m_key in actual_metrics and actual_metrics[m_key] is not None:
-                        stat_val = actual_metrics[m_key]
-                    elif fn is not None:
+                    if m_key in actual_metrics:
+                        stat_val = _safe_float(actual_metrics[m_key])
+                    if stat_val is None and fn is not None:
                         try:
-                            stat_val = fn(actual_metrics)
+                            stat_val = _safe_float(fn(actual_metrics))
                         except Exception:
                             stat_val = None
-
-                if stat_val is None and cat_id in ("11", "14"):
-                    stat_val = actual_metrics.get("shots_h_alt_feed")
-                elif stat_val is None and cat_id in ("12", "15"):
-                    stat_val = actual_metrics.get("shots_a_alt_feed")
-                elif stat_val is None and cat_id in ("13", "16"):
-                    stat_val = actual_metrics.get("shots_total_alt_feed")
-                elif stat_val is None and cat_id == "38":
-                    stat_val = actual_metrics.get("passes_completed_h", actual_metrics.get("passes_attempted_h"))
-                elif stat_val is None and cat_id == "39":
-                    stat_val = actual_metrics.get("passes_completed_a", actual_metrics.get("passes_attempted_a"))
 
                 if stat_val is not None and line is not None:
                     sv = _safe_float(stat_val)
@@ -1186,6 +1314,7 @@ def _auto_settle_from_actual_metrics(
                 "settlement_status": status,
             }
         )
+    settled.sort(key=lambda s: (s["pick_rank"] is None, s["pick_rank"] or 999, s["selection_key"]))
     return settled
 
 
@@ -1237,7 +1366,30 @@ def record_post_mortem_and_dream(
         effective_actual_metrics = actual_metrics
         outcomes_to_score: List[Dict[str, Any]] = []
         if evaluated_outcomes:
-            outcomes_to_score = list(evaluated_outcomes)
+            dec_r = conn.execute(
+                "SELECT selected_ids_json FROM pick_decisions WHERE run_id = ?",
+                (run_id,),
+            ).fetchone()
+            t3_ids: List[str] = json.loads(dec_r["selected_ids_json"]) if dec_r and dec_r["selected_ids_json"] else []
+            pred_meta: Dict[str, Tuple[str, float]] = {}
+            for pr in conn.execute(
+                "SELECT selection_key, category_id, probability_mass FROM predictions WHERE run_id = ?",
+                (run_id,),
+            ).fetchall():
+                pred_meta[str(pr["selection_key"])] = (str(pr["category_id"]).zfill(2), float(pr["probability_mass"]))
+            for raw_o in evaluated_outcomes:
+                if not isinstance(raw_o, dict):
+                    continue
+                item_o = dict(raw_o)
+                sk_o = str(item_o.get("selection_key") or "")
+                if item_o.get("pick_rank") is None and sk_o in t3_ids:
+                    item_o["pick_rank"] = t3_ids.index(sk_o) + 1
+                if sk_o in pred_meta:
+                    if not item_o.get("category_id"):
+                        item_o["category_id"] = pred_meta[sk_o][0]
+                    if item_o.get("probability") is None:
+                        item_o["probability"] = pred_meta[sk_o][1]
+                outcomes_to_score.append(item_o)
         elif actual_metrics:
             outcomes_to_score = _auto_settle_from_actual_metrics(conn, run_id, actual_metrics)
 

@@ -21,6 +21,8 @@ _TRANSLIT_MAP = str.maketrans(
         "ß": "ss",
         "Đ": "D",
         "đ": "d",
+        "Ð": "D",
+        "ð": "d",
         "Þ": "TH",
         "þ": "th",
         "İ": "I",
@@ -29,6 +31,12 @@ _TRANSLIT_MAP = str.maketrans(
         "ş": "s",
         "Ğ": "G",
         "ğ": "g",
+        "Ħ": "H",
+        "ħ": "h",
+        "Ŧ": "T",
+        "ŧ": "t",
+        "Ŋ": "NG",
+        "ŋ": "ng",
     }
 )
 
@@ -174,12 +182,38 @@ CANONICAL_TEAM_ALIASES: Dict[str, Set[str]] = {
     "estac troyes": {"es troyes ac", "troyes", "troyes ac"},
     "le havre": {"le havre ac", "havre ac"},
     "olympique marseille": {"marseille", "om", "olympique de marseille", "marsella"},
-    "olympique lyonnais": {"lyon", "olympique lyon"},
+    "olympique lyonnais": {"lyon", "olympique lyon", "ol lyonnes"},
     "as monaco": {"monaco"},
     "losc lille": {"lille", "lille osc"},
     "ogc nice": {"nice", "niza"},
     "stade rennais": {"rennes", "stade rennais fc"},
     "rc lens": {"lens", "racing club de lens"},
+    # Serie A / Italy
+    "as roma": {"roma", "as roma spa"},
+    "napoli": {"ssc napoli", "societa sportiva calcio napoli"},
+    "juventus": {"juventus fc", "juve"},
+    "atalanta": {"atalanta bc"},
+    "lazio": {"ss lazio"},
+    "fiorentina": {"acf fiorentina"},
+    "bologna": {"bologna fc", "bologna fc 1909"},
+    "torino": {"torino fc"},
+    "parma": {"parma calcio", "parma calcio 1913"},
+    # LaLiga / Spain
+    "real betis": {"betis", "real betis balompie"},
+    "sevilla": {"sevilla fc"},
+    "espanyol": {"rcd espanyol"},
+    "deportivo alaves": {"alaves", "cd alaves"},
+    "ud las palmas": {"las palmas"},
+    # Primeira Liga / Eredivisie / Belgium / Scotland
+    "benfica": {"sl benfica", "sport lisboa e benfica"},
+    "fc porto": {"porto", "futebol clube do porto"},
+    "ajax": {"afc ajax", "ajax amsterdam"},
+    "psv eindhoven": {"psv"},
+    "feyenoord": {"feyenoord rotterdam"},
+    "krc genk": {"genk", "racing genk"},
+    "club brugge": {"club brugge kv", "brujas"},
+    "celtic": {"celtic fc"},
+    "rangers": {"rangers fc", "glasgow rangers"},
     # Brasileirao
     "flamengo": {"flamengo rj", "cr flamengo", "clube de regatas do flamengo"},
     "palmeiras": {"se palmeiras", "sociedade esportiva palmeiras"},
@@ -195,7 +229,13 @@ CANONICAL_TEAM_ALIASES: Dict[str, Set[str]] = {
     "fluminense": {"fluminense fc", "fluminense rj"},
     "vasco da gama": {"vasco", "cr vasco da gama"},
     "atletico mineiro": {"clube atletico mineiro", "galo"},
+    "red bull bragantino": {"rb bragantino", "bragantino"},
+    "ec vitoria": {"vitoria", "vitoria ba", "esporte clube vitoria"},
     # England / Premier League & Championship
+    "arsenal": {"arsenal fc"},
+    "chelsea": {"chelsea fc"},
+    "liverpool": {"liverpool fc"},
+    "fulham": {"fulham fc"},
     "southampton": {"southampton fc", "saints"},
     "derby county": {"derby", "derby county fc"},
     "newcastle united": {"newcastle", "newcastle utd"},
@@ -204,6 +244,22 @@ CANONICAL_TEAM_ALIASES: Dict[str, Set[str]] = {
     "brighton": {"brighton and hove albion", "brighton hove albion"},
     "wolverhampton": {"wolves", "wolverhampton wanderers"},
     "nottingham forest": {"nottm forest"},
+    # Saudi Pro League
+    "al nassr": {"al nassr fc"},
+    "al ahli": {"al ahli sfc", "al ahli saudi"},
+}
+
+_WOMEN_SUFFIX_TOKENS: Set[str] = {
+    "women",
+    "womens",
+    "femenino",
+    "femenina",
+    "femenil",
+    "femminile",
+    "feminine",
+    "frauen",
+    "damer",
+    "ladies",
 }
 
 ALIAS_TO_CANONICAL: Dict[str, str] = {}
@@ -223,7 +279,11 @@ def canonical_team_name(name: str) -> str:
         return ""
     if folded in ALIAS_TO_CANONICAL:
         return ALIAS_TO_CANONICAL[folded]
-    # Also try stripping leading common words or trailing noise only on exact token match
+    parts = folded.split()
+    if len(parts) >= 2 and parts[-1] in _WOMEN_SUFFIX_TOKENS:
+        base_folded = " ".join(parts[:-1])
+        base_canon = ALIAS_TO_CANONICAL.get(base_folded, base_folded)
+        return f"{base_canon} women"
     return folded
 
 
@@ -239,10 +299,15 @@ def expand_team_alias_tokens(name: str) -> List[str]:
     (tokens of length >= 4), preserving uniqueness and determinism.
     """
     folded = _fold_ascii(name)
-    canon = ALIAS_TO_CANONICAL.get(folded, folded)
+    canon = canonical_team_name(name)
     forms: Set[str] = {folded, canon}
     if canon in CANONICAL_TEAM_ALIASES:
         forms.update(_fold_ascii(a) for a in CANONICAL_TEAM_ALIASES[canon])
+    elif canon.endswith(" women"):
+        base_c = canon[:-6].strip()
+        forms.add(base_c)
+        if base_c in CANONICAL_TEAM_ALIASES:
+            forms.update(_fold_ascii(a) for a in CANONICAL_TEAM_ALIASES[base_c])
 
     tokens: Set[str] = set()
     for form in forms:
@@ -387,4 +452,61 @@ def resolve_fifa_code(code: str, allow_ambiguous: bool = False) -> Optional[str]
         # Still allow explicit resolve_fifa_code("POR") -> "portugal" when called directly on a code token
         return "portugal"
     return FIFA_3LETTER_CODES.get(c)
+
+
+_CANONICAL_TO_3LETTER_CODES: Dict[str, Set[str]] = {}
+for _code_k, _canon_v in FIFA_3LETTER_CODES.items():
+    if _code_k not in ("and", "por"):
+        _CANONICAL_TO_3LETTER_CODES.setdefault(_canon_v, set()).add(_code_k.upper())
+
+for _club_canon, _club_codes in (
+    ("manchester city", ("MCI",)),
+    ("manchester united", ("MUN",)),
+    ("arsenal", ("ARS",)),
+    ("chelsea", ("CHE",)),
+    ("liverpool", ("LIV",)),
+    ("tottenham hotspur", ("TOT",)),
+    ("newcastle united", ("NEW",)),
+    ("aston villa", ("AVL",)),
+    ("west ham united", ("WHU",)),
+    ("brighton", ("BHA",)),
+    ("paris saint germain", ("PSG",)),
+    ("as monaco", ("ASM",)),
+    ("real madrid", ("RMA",)),
+    ("barcelona", ("BAR", "FCB")),
+    ("atletico madrid", ("ATM",)),
+    ("athletic bilbao", ("ATH",)),
+    ("sevilla", ("SEV",)),
+    ("real betis", ("BET",)),
+    ("bayern munich", ("FCB",)),
+    ("borussia dortmund", ("BVB",)),
+    ("bayer leverkusen", ("B04",)),
+    ("rb leipzig", ("RBL",)),
+    ("eintracht frankfurt", ("SGE",)),
+    ("inter milan", ("INT",)),
+    ("ac milan", ("MIL",)),
+    ("juventus", ("JUV",)),
+    ("napoli", ("NAP",)),
+    ("as roma", ("ROM",)),
+    ("atalanta", ("ATA",)),
+    ("lazio", ("LAZ",)),
+    ("fiorentina", ("FIO",)),
+    ("benfica", ("BEN", "SLB")),
+    ("fc porto", ("FCP",)),
+    ("sporting cp", ("SCP",)),
+    ("ajax", ("AJA",)),
+    ("psv eindhoven", ("PSV",)),
+):
+    _CANONICAL_TO_3LETTER_CODES.setdefault(_club_canon, set()).update(_club_codes)
+
+
+def expand_team_3letter_codes(name: str) -> List[str]:
+    """Returns unambiguous uppercase 3-letter FIFA/UEFA/club codes for a team name."""
+    canon = canonical_team_name(name)
+    if not canon:
+        return []
+    base = canon[:-6].strip() if canon.endswith(" women") else canon
+    codes = set(_CANONICAL_TO_3LETTER_CODES.get(canon, ())) | set(_CANONICAL_TO_3LETTER_CODES.get(base, ()))
+    return sorted(codes)
+
 

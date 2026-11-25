@@ -33,12 +33,31 @@ try:
 except Exception:
     __version__ = "3.6.0"
 
-from pony_engine.catalog_40 import (
-    CATALOG_BY_ID,
-    FORBIDDEN_MARKET_KEYWORDS,
-    is_period_allowed,
-)
-from pony_engine.hypergraph_db import PonyHypergraphDB, compute_temporal_context
+_LAZY_CATALOG_ATTRS = frozenset({"CATALOG_BY_ID", "FORBIDDEN_MARKET_KEYWORDS", "is_period_allowed"})
+_LAZY_HYPERGRAPH_ATTRS = frozenset({"PonyHypergraphDB", "compute_temporal_context"})
+
+
+def __getattr__(name: str) -> Any:
+    if name in _LAZY_CATALOG_ATTRS:
+        from pony_engine import catalog_40 as _cat_mod
+
+        for attr_k in _LAZY_CATALOG_ATTRS:
+            globals().setdefault(attr_k, getattr(_cat_mod, attr_k))
+        return globals()[name]
+    if name in _LAZY_HYPERGRAPH_ATTRS:
+        from pony_engine import hypergraph_db as _hg_mod
+
+        for attr_k in _LAZY_HYPERGRAPH_ATTRS:
+            globals().setdefault(attr_k, getattr(_hg_mod, attr_k))
+        return globals()[name]
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def _get_symbol(name: str) -> Any:
+    g = globals()
+    if name in g:
+        return g[name]
+    return __getattr__(name)
 
 
 def record_post_mortem_and_dream(*args: Any, **kwargs: Any) -> Any:
@@ -82,6 +101,7 @@ def sync_skills_to_langfuse(*args: Any, **kwargs: Any) -> Any:
 
     return _fn(*args, **kwargs)
 
+
 _ENGINE_RELOAD_ORDER = (
     "pony_engine",
     "pony_engine.catalog_40",
@@ -118,7 +138,7 @@ def _engine_max_mtime_ns() -> int:
     return max_mtime
 
 
-_LAST_ENGINE_MTIME_NS: int = _engine_max_mtime_ns()
+_LAST_ENGINE_MTIME_NS: Optional[int] = None
 
 
 def _ensure_fresh_engine_modules(force: bool = False) -> bool:
@@ -131,8 +151,12 @@ def _ensure_fresh_engine_modules(force: bool = False) -> bool:
     global sync_prompts_to_langfuse, sync_run_to_langfuse, sync_skills_to_langfuse
 
     current_mtime = _engine_max_mtime_ns()
-    if not force and current_mtime <= _LAST_ENGINE_MTIME_NS:
-        return False
+    if not force:
+        if _LAST_ENGINE_MTIME_NS is None:
+            _LAST_ENGINE_MTIME_NS = current_mtime
+            return False
+        if current_mtime <= _LAST_ENGINE_MTIME_NS:
+            return False
 
     for mod_name in _ENGINE_RELOAD_ORDER:
         mod = sys.modules.get(mod_name)
@@ -324,16 +348,28 @@ TOOLS_SCHEMA: List[Dict[str, Any]] = [
 def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
     from pony_engine.hypergraph_db import VALID_EPISTEMIC_STATUS, resolve_market_graph_support
     from scripts.hook_gate import (
+        _PROJECTED_STARTER_STATUSES,
+        _UNAVAILABLE_PLAYER_STATUSES,
         _build_bundle_graph_support_map,
         _collect_bundle_hygiene_warnings,
+        _evaluate_monotonic_groups,
+        _extract_bundle_nodes_edges,
+        _extract_coach_name,
         _find_forbidden_period_keyword,
         _is_referee_confirmed_state,
-        _normalize_player_slug,
+        _is_valid_player_role,
+        _normalize_monotonic_subject,
         _resolve_player_target,
         _validate_not_offered_categories,
         _validate_offer_structure,
         _validate_player_profiles_list,
+        compute_reasoning_completeness_audit,
     )
+
+    catalog_by_id = _get_symbol("CATALOG_BY_ID")
+    forbidden_mkt_kws = _get_symbol("FORBIDDEN_MARKET_KEYWORDS")
+    period_allowed_fn = _get_symbol("is_period_allowed")
+    temporal_ctx_fn = _get_symbol("compute_temporal_context")
 
     errors: List[str] = []
     warnings: List[str] = []
@@ -342,10 +378,7 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
         if req_key not in bundle:
             errors.append(f"Missing required top-level key: '{req_key}'")
 
-    nodes = bundle.get("nodes") if bundle.get("nodes") is not None else (bundle.get("graph_nodes") or [])
-    edges = bundle.get("causal_edges") if bundle.get("causal_edges") is not None else (bundle.get("graph_edges") or [])
-    nodes = nodes or []
-    edges = edges or []
+    nodes, edges = _extract_bundle_nodes_edges(bundle)
     node_ids = {n.get("node_id") for n in nodes if isinstance(n, dict)}
 
     for idx, n in enumerate(nodes):
@@ -386,7 +419,7 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
     for prof_container in (h_raw, a_raw):
         items = prof_container if isinstance(prof_container, list) else (list(prof_container.values()) if isinstance(prof_container, dict) else [])
         for p_item in items:
-            if isinstance(p_item, dict) and not str(p_item.get("role") or "").strip():
+            if isinstance(p_item, dict) and not _is_valid_player_role(p_item.get("role")):
                 explicit_roles_present = False
                 break
         if not explicit_roles_present:
@@ -426,31 +459,37 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
             or t_clock.get("as_of_utc")
             or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         )
-        t_ctx = compute_temporal_context(str(as_of_arg), ko_clean)
+        t_ctx = temporal_ctx_fn(str(as_of_arg), ko_clean)
         temporal_regime = str(t_ctx.get("temporal_regime") or "STANDARD_PRE_MATCH")
         raw_h_ko = t_ctx.get("hours_to_kickoff")
         if isinstance(raw_h_ko, (int, float)):
             hours_to_ko = float(raw_h_ko)
     outside_xi_window = bool(hours_to_ko is not None and hours_to_ko > 1.25)
-    _projected_starter_statuses = {"PROJECTED_STARTER", "STARTER", "PROBABLE_STARTER", "LIKELY_STARTER"}
 
     h_profiles = (
         {str(p.get("player") or p.get("player_name") or p.get("name") or "").strip() for p in h_raw if isinstance(p, dict)}
         if isinstance(h_raw, list)
-        else {str(k).strip() for k in (h_raw or {}).keys()}
+        else {str(v.get("player") or k).strip() if isinstance(v, dict) else str(k).strip() for k, v in (h_raw or {}).items()}
     )
     a_profiles = (
         {str(p.get("player") or p.get("player_name") or p.get("name") or "").strip() for p in a_raw if isinstance(p, dict)}
         if isinstance(a_raw, list)
-        else {str(k).strip() for k in (a_raw or {}).keys()}
+        else {str(v.get("player") or k).strip() if isinstance(v, dict) else str(k).strip() for k, v in (a_raw or {}).items()}
     )
     all_profiles = {p for p in (h_profiles | a_profiles) if p}
     unconfirmed_starters = set()
+    unavailable_players: Dict[str, str] = {}
     targeted_unconfirmed_starters = set()
     premature_confirmed_starters: List[str] = []
     has_team_without_confirmed_starters = False
 
     def _classify_profile_starter(p_disp: str, p_dict: Dict[str, Any]) -> bool:
+        status_u = str(p_dict.get("status") or "").strip().upper()
+        if status_u in _UNAVAILABLE_PLAYER_STATUSES:
+            if p_disp:
+                unavailable_players[p_disp] = status_u
+                unconfirmed_starters.add(p_disp)
+            return False
         sc_val = p_dict.get("starter_confirmed")
         sp_val = p_dict.get("starter_projected")
         if sc_val is True:
@@ -458,12 +497,11 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
                 premature_confirmed_starters.append(p_disp or "?")
             return True
         if sc_val is False or sp_val is False:
-            status_u = str(p_dict.get("status") or "").strip().upper()
             try:
                 exp_min = float(p_dict.get("expected_minutes") or 0.0)
             except (TypeError, ValueError):
                 exp_min = 0.0
-            if outside_xi_window and sp_val is not False and status_u in _projected_starter_statuses and exp_min >= 55.0:
+            if outside_xi_window and sp_val is not False and status_u in _PROJECTED_STARTER_STATUSES and exp_min >= 55.0:
                 return True
             if p_disp:
                 unconfirmed_starters.add(p_disp)
@@ -511,15 +549,15 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
         seen_sel_keys.add(sel_key)
 
         offer_status = str(offer.get("offer_status", "AVAILABLE")).strip().upper()
-        if offer_status == "NOT_OFFERED_VERIFIED":
+        if offer_status in ("NOT_OFFERED_VERIFIED", "NOT_OFFERED", "UNAVAILABLE"):
             continue
 
         cat_id = str(offer.get("category_id", "")).zfill(2)
-        spec = CATALOG_BY_ID.get(cat_id)
+        spec = catalog_by_id.get(cat_id)
         raw_settle = offer.get("settlement_period")
         raw_period = offer.get("period")
         if raw_settle and raw_period:
-            period = str(raw_period) if not is_period_allowed(str(raw_period)) else str(raw_settle)
+            period = str(raw_period) if not period_allowed_fn(str(raw_period)) else str(raw_settle)
         else:
             period = str(raw_settle or raw_period or "FT_90")
         target = str(offer.get("target", ""))
@@ -530,16 +568,16 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
         if cat_id in ("17", "24"):
             has_player_offers = True
 
-        if cat_id not in CATALOG_BY_ID:
+        if cat_id not in catalog_by_id:
             errors.append(f"Offer '{sel_key}' has invalid category_id '{cat_id}' (must be 01..40)")
         if (
-            not is_period_allowed(period)
-            or (raw_period and not is_period_allowed(str(raw_period)))
-            or _find_forbidden_period_keyword(sel_key, extra_keywords=FORBIDDEN_MARKET_KEYWORDS) is not None
+            not period_allowed_fn(period)
+            or (raw_period and not period_allowed_fn(str(raw_period)))
+            or _find_forbidden_period_keyword(sel_key, extra_keywords=forbidden_mkt_kws) is not None
         ):
             errors.append(f"Offer '{sel_key}' violates FT_90 invariant (period='{raw_period or period}')")
 
-        if cat_id in CATALOG_BY_ID:
+        if cat_id in catalog_by_id:
             struct_err = _validate_offer_structure(
                 offer,
                 sel_key,
@@ -567,16 +605,27 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
                 ok_p, msg_p, canon_p = _resolve_player_target(candidate_player, all_profiles, aliases=bundle.get("player_aliases"))
                 if not ok_p:
                     errors.append(f"Player offer '{sel_key}' references player '{candidate_player}': {msg_p}")
-                elif canon_p and canon_p in unconfirmed_starters:
-                    targeted_unconfirmed_starters.add(canon_p)
-                    warnings.append(f"Player offer '{sel_key}' targets unconfirmed starter '{canon_p}' (starter_confirmed=False)")
+                elif canon_p:
+                    if canon_p in unavailable_players:
+                        targeted_unconfirmed_starters.add(canon_p)
+                        warnings.append(
+                            f"Player offer '{sel_key}' targets unavailable player '{canon_p}' (status={unavailable_players[canon_p]})"
+                        )
+                    elif canon_p in unconfirmed_starters:
+                        targeted_unconfirmed_starters.add(canon_p)
+                        warnings.append(f"Player offer '{sel_key}' targets unconfirmed starter '{canon_p}' (starter_confirmed=False)")
         elif cat_id == "25" and all_profiles:
             cand_gk = candidate_player or offer.get("goalkeeper_name") or ""
             if cand_gk:
                 ok_gk, _, c_gk = _resolve_player_target(cand_gk, all_profiles, aliases=bundle.get("player_aliases"))
                 if ok_gk and c_gk:
                     canon_p = c_gk
-                    if canon_p in unconfirmed_starters:
+                    if canon_p in unavailable_players:
+                        targeted_unconfirmed_starters.add(canon_p)
+                        warnings.append(
+                            f"GK offer '{sel_key}' (Cat 25) targets unavailable goalkeeper '{canon_p}' (status={unavailable_players[canon_p]})"
+                        )
+                    elif canon_p in unconfirmed_starters:
                         warnings.append(f"GK offer '{sel_key}' (Cat 25) targets unconfirmed starter '{canon_p}' (starter_confirmed=False)")
         if cat_id in ("17", "24", "25"):
             if offer.get("dnp_rule_verified") is False:
@@ -603,51 +652,41 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
                         errors.append(f"Offer '{sel_key}' has invalid odds_decimal={odds_val!r} (must be finite float > 1.0)")
                 except (TypeError, ValueError):
                     errors.append(f"Offer '{sel_key}' has non-numeric odds_decimal={odds_val!r} (must be finite float > 1.0)")
-        if spec and line_val is not None and odds_val is not None and direction in ("over", "under"):
+        if (
+            spec
+            and line_val is not None
+            and odds_val is not None
+            and direction in ("over", "under")
+            and not offer.get("is_synthetic_benchmark")
+        ):
             try:
                 f_line = float(line_val)
                 f_odds = float(odds_val)
                 parent_cat = spec.parent_category_id if spec.parent_category_id else cat_id
-                subj_key = (
-                    _normalize_player_slug(str(canon_p or offer.get("player_name") or offer.get("goalkeeper_name") or target))
-                    if cat_id in ("17", "24", "25")
-                    else target.strip().lower()
-                )
+                subj_key = _normalize_monotonic_subject(cat_id, parent_cat, target, canon_p=canon_p, offer=offer)
+                prov_key = str(offer.get("provider") or offer.get("bookmaker") or "").strip().lower()
                 grp_key = (parent_cat, subj_key, direction)
-                monotonic_groups.setdefault(grp_key, []).append((f_line, f_odds, sel_key))
+                monotonic_groups.setdefault(grp_key, []).append((f_line, f_odds, sel_key, prov_key))
             except (TypeError, ValueError):
                 pass
 
-        resolved_pname = str(canon_p or offer.get("player_name") or offer.get("goalkeeper_name") or "")
-        if not edge_support_map or resolve_market_graph_support(
-            sel_key=sel_key,
-            cat_id=cat_id,
-            target=target,
-            direction=direction,
-            family=spec.family if spec else "",
-            graph_map=edge_support_map,
-            line=line_val,
-            player_name=resolved_pname or None,
-        ) is None:
-            orphan_offers.append(sel_key)
+        if not offer.get("is_synthetic_benchmark"):
+            resolved_pname = str(canon_p or offer.get("player_name") or offer.get("goalkeeper_name") or "")
+            if not edge_support_map or resolve_market_graph_support(
+                sel_key=sel_key,
+                cat_id=cat_id,
+                target=target,
+                direction=direction,
+                family=spec.family if spec else "",
+                graph_map=edge_support_map,
+                line=line_val,
+                player_name=resolved_pname or None,
+            ) is None:
+                orphan_offers.append(sel_key)
 
-    for (p_cat, tgt, d_dir), items in monotonic_groups.items():
-        if len(items) < 2:
-            continue
-        items_sorted = sorted(items, key=lambda x: x[0])
-        for i in range(len(items_sorted) - 1):
-            l1, o1, k1 = items_sorted[i]
-            l2, o2, k2 = items_sorted[i + 1]
-            if abs(l2 - l1) < 1e-6:
-                continue
-            if d_dir == "over" and o2 < o1 - 1e-6:
-                errors.append(
-                    f"Non-monotonic OVER odds in Cat {p_cat} ({tgt}): '{k1}' (line={l1}, odds={o1}) vs '{k2}' (line={l2}, odds={o2})"
-                )
-            elif d_dir == "under" and o2 > o1 + 1e-6:
-                errors.append(
-                    f"Non-monotonic UNDER odds in Cat {p_cat} ({tgt}): '{k1}' (line={l1}, odds={o1}) vs '{k2}' (line={l2}, odds={o2})"
-                )
+    mono_errs, mono_warns = _evaluate_monotonic_groups(monotonic_groups, spanish_errors=False)
+    errors.extend(mono_errs)
+    warnings.extend(mono_warns)
 
     if orphan_offers:
         warnings.append(
@@ -690,13 +729,13 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
     )
     h_sample_raw = h_params.get("sample_n")
     a_sample_raw = a_params.get("sample_n")
-    h_coach = h_params.get("coach") if "coach" in h_params else None
-    a_coach = a_params.get("coach") if "coach" in a_params else None
+    h_coach = _extract_coach_name(h_params, bundle, "home")
+    a_coach = _extract_coach_name(a_params, bundle, "away")
     h_tenure = h_params.get("coach_tenure_matches")
     a_tenure = a_params.get("coach_tenure_matches")
     coach_names_ok = (
-        (h_coach is None or (bool(str(h_coach).strip()) and str(h_coach).strip().upper() != "DT_UNCONFIRMED"))
-        and (a_coach is None or (bool(str(a_coach).strip()) and str(a_coach).strip().upper() != "DT_UNCONFIRMED"))
+        (h_coach is None or (bool(h_coach) and h_coach.upper() != "DT_UNCONFIRMED"))
+        and (a_coach is None or (bool(a_coach) and a_coach.upper() != "DT_UNCONFIRMED"))
     )
     coach_tenure_ok = (
         (h_tenure is None or int(h_tenure) >= 4)
@@ -733,9 +772,11 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
     for prof_container in (h_raw, a_raw):
         items = prof_container if isinstance(prof_container, list) else (list(prof_container.values()) if isinstance(prof_container, dict) else [])
         for p_item in items:
-            if isinstance(p_item, dict) and not p_item.get("role"):
+            if isinstance(p_item, dict) and not _is_valid_player_role(p_item.get("role")):
                 player_role_audit_ok = False
                 break
+        if not player_role_audit_ok:
+            break
     deep_dive_5_pillars = {
         "coach_sample_ok": coach_sample_ok,
         "starters_ok": (
@@ -750,8 +791,6 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
         "xg_divergence_warn": xg_divergence_warn,
         "player_role_audit_ok": player_role_audit_ok,
     }
-
-    from scripts.hook_gate import compute_reasoning_completeness_audit
 
     reasoning_audit = compute_reasoning_completeness_audit(
         bundle,
@@ -783,203 +822,228 @@ def validate_bundle_dict(bundle: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _close_db_quietly(inst: Any) -> None:
+    if inst is None:
+        return
+    close_fn = getattr(inst, "close", None)
+    if callable(close_fn):
+        try:
+            close_fn()
+        except Exception:
+            pass
+
+
 def handle_tool_call(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
     _ensure_fresh_engine_modules()
-    _db_instance: Optional[PonyHypergraphDB] = None
+    _db_instance: Optional[Any] = None
+    _opened_dbs: List[Any] = []
 
-    def get_db() -> PonyHypergraphDB:
+    def get_db() -> Any:
         nonlocal _db_instance
         if _db_instance is None:
-            _db_instance = PonyHypergraphDB()
+            db_cls = _get_symbol("PonyHypergraphDB")
+            _db_instance = db_cls()
+            _opened_dbs.append(_db_instance)
         return _db_instance
 
-    def _open_db_ro() -> PonyHypergraphDB:
+    def _open_db_ro() -> Any:
         import inspect
         import sqlite3
 
+        db_cls = _get_symbol("PonyHypergraphDB")
+        inst: Any = None
         try:
-            sig = inspect.signature(PonyHypergraphDB.__init__)
+            sig = inspect.signature(db_cls.__init__)
             if "read_only" in sig.parameters:
-                return PonyHypergraphDB(read_only=True)
+                inst = db_cls(read_only=True)
+                _opened_dbs.append(inst)
+                return inst
         except (TypeError, ValueError, FileNotFoundError, sqlite3.OperationalError):
             pass
         try:
-            return PonyHypergraphDB(read_only=True)
+            inst = db_cls(read_only=True)
         except (TypeError, FileNotFoundError, sqlite3.OperationalError):
-            return PonyHypergraphDB()
+            inst = db_cls()
+        _opened_dbs.append(inst)
+        return inst
 
-    if name == "pony_init_run":
-        init_kwargs: Dict[str, Any] = {
-            "home_team": args["home"],
-            "away_team": args["away"],
-            "competition": args.get("competition", "PENDING_VERIFICATION"),
-            "season": args.get("season", "2026/27"),
-            "kickoff_utc": args.get("kickoff_utc"),
-            "seed": int(args.get("seed", 42)),
-        }
-        if args.get("as_of_utc"):
-            init_kwargs["as_of_utc"] = args["as_of_utc"]
-        info = get_db().init_fixture_and_run(**init_kwargs)
-        run_dir = BASE_DIR / "runs" / info["run_id"]
-        run_dir.mkdir(parents=True, exist_ok=True)
-        (run_dir / "0_fixture.json").write_text(json.dumps(info, indent=2, ensure_ascii=False), encoding="utf-8")
-        return info
-
-    if name == "pony_temporal_check":
-        as_of = args.get("as_of_utc") or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        return compute_temporal_context(as_of, args.get("kickoff_utc"))
-
-    if name == "pony_validate_bundle":
-        p = Path(args["bundle_path"])
-        if not p.exists():
-            return {"valid": False, "errors": [f"File not found: {p}"]}
-        bundle = json.loads(p.read_text(encoding="utf-8"))
-        return validate_bundle_dict(bundle)
-
-    if name == "pony_query_hypergraph":
-        fid = args.get("fixture_id")
-        rid = args.get("run_id")
-        nid = args.get("node_id")
-        top_k = int(args.get("top_k", 5))
-        db = _open_db_ro()
-        out: Dict[str, Any] = {
-            "active_instincts": db.get_active_instincts(),
-            "recent_runs": db.list_runs(limit=5),
-        }
-        if fid:
-            out["god_nodes"] = db.compute_god_nodes(fid, top_k=top_k, run_id=rid)
-        if fid and rid:
-            out["sheaf_contradictions"] = db.detect_sheaf_contradictions(fid, rid)
-            out["market_graph_support"] = db.compute_market_graph_support(fid, rid)
-        if fid and nid:
-            out["node_explanation"] = db.explain_node(fid, nid, run_id=rid)
-        return out
-
-    if name == "pony_run_pipeline":
-        run_id = args["run_id"]
-        run_dir = BASE_DIR / "runs" / run_id
-        bundle_path = Path(args["input_bundle_path"]) if args.get("input_bundle_path") else (run_dir / "input_bundle.json")
-        import argparse as _ap
-        import io
-        from contextlib import redirect_stdout
-        from pony_engine.cli import cmd_run_pipeline
-
-        env_db = os.environ.get("PONY_DB_PATH", "").strip()
-        rid_low = str(run_id).strip().lower()
-        is_test_or_bench = (
-            rid_low.startswith(("test_", "bench_"))
-            or "_test" in rid_low
-            or "_bench" in rid_low
-        )
-        try:
-            in_workspace = bundle_path.resolve().is_relative_to(BASE_DIR.resolve())
-        except Exception:
-            in_workspace = False
-        if "update_workspace_graph" in args and args["update_workspace_graph"] is not None:
-            upd_ws_graph = bool(args["update_workspace_graph"])
-        else:
-            upd_ws_graph = (not env_db) and (not is_test_or_bench) and in_workspace
-
-        buf = io.StringIO()
-        ns = _ap.Namespace(
-            run_id=run_id,
-            input_bundle=str(bundle_path),
-            full_json=False,
-            no_langfuse=bool(args.get("no_langfuse", False)),
-            update_workspace_graph=upd_ws_graph,
-        )
-        with redirect_stdout(buf):
-            cmd_run_pipeline(ns)
-        return {"run_id": run_id, "rtk_compact_digest": buf.getvalue()}
-
-    if name == "pony_post_mortem":
-        payload = json.loads(Path(args["post_mortem_file"]).read_text(encoding="utf-8"))
-        res = record_post_mortem_and_dream(
-            db=get_db(),
-            fixture_id=payload["fixture_id"],
-            run_id=payload["run_id"],
-            actual_metrics=payload.get("actual_metrics", {}),
-            evaluated_outcomes=payload.get("evaluated_outcomes", []),
-            new_lessons=payload.get("new_lessons", []),
-        )
-        res["langfuse_post_mortem"] = ingest_post_mortem_scores(
-            run_id=payload["run_id"],
-            fixture_id=payload["fixture_id"],
-            calibration_res=res,
-            evaluated_outcomes=payload.get("evaluated_outcomes", []),
-        )
-        return res
-
-    if name == "pony_langfuse_sync_run":
-        if args.get("sync_prompts"):
-            return {
-                "prompts": sync_prompts_to_langfuse(force=True),
-                "skills": sync_skills_to_langfuse(force=True),
+    try:
+        if name == "pony_init_run":
+            init_kwargs: Dict[str, Any] = {
+                "home_team": args["home"],
+                "away_team": args["away"],
+                "competition": args.get("competition", "PENDING_VERIFICATION"),
+                "season": args.get("season", "2026/27"),
+                "kickoff_utc": args.get("kickoff_utc"),
+                "seed": int(args.get("seed", 42)),
             }
-        rid = args.get("run_id")
-        if rid:
-            r_dir = BASE_DIR / "runs" / rid
-            master = json.loads((r_dir / "7_master_receipt.json").read_text(encoding="utf-8"))
-            bundle = json.loads((r_dir / "input_bundle.json").read_text(encoding="utf-8")) if (r_dir / "input_bundle.json").exists() else None
-            return sync_run_to_langfuse(master, bundle=bundle)
-        synced_list = []
-        for r_dir in sorted((BASE_DIR / "runs").iterdir()):
-            if r_dir.is_dir() and not r_dir.name.startswith("test_") and (r_dir / "7_master_receipt.json").exists():
+            if args.get("as_of_utc"):
+                init_kwargs["as_of_utc"] = args["as_of_utc"]
+            info = get_db().init_fixture_and_run(**init_kwargs)
+            run_dir = BASE_DIR / "runs" / info["run_id"]
+            run_dir.mkdir(parents=True, exist_ok=True)
+            (run_dir / "0_fixture.json").write_text(json.dumps(info, indent=2, ensure_ascii=False), encoding="utf-8")
+            return info
+
+        if name == "pony_temporal_check":
+            temporal_ctx_fn = _get_symbol("compute_temporal_context")
+            as_of = args.get("as_of_utc") or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            return temporal_ctx_fn(as_of, args.get("kickoff_utc"))
+
+        if name == "pony_validate_bundle":
+            p = Path(args["bundle_path"])
+            if not p.exists():
+                return {"valid": False, "errors": [f"File not found: {p}"]}
+            bundle = json.loads(p.read_text(encoding="utf-8"))
+            return validate_bundle_dict(bundle)
+
+        if name == "pony_query_hypergraph":
+            fid = args.get("fixture_id")
+            rid = args.get("run_id")
+            nid = args.get("node_id")
+            top_k = int(args.get("top_k", 5))
+            db = _open_db_ro()
+            out: Dict[str, Any] = {
+                "active_instincts": db.get_active_instincts(),
+                "recent_runs": db.list_runs(limit=5),
+            }
+            if fid:
+                out["god_nodes"] = db.compute_god_nodes(fid, top_k=top_k, run_id=rid)
+            if fid and rid:
+                out["sheaf_contradictions"] = db.detect_sheaf_contradictions(fid, rid)
+                out["market_graph_support"] = db.compute_market_graph_support(fid, rid)
+            if fid and nid:
+                out["node_explanation"] = db.explain_node(fid, nid, run_id=rid)
+            return out
+
+        if name == "pony_run_pipeline":
+            run_id = args["run_id"]
+            run_dir = BASE_DIR / "runs" / run_id
+            bundle_path = Path(args["input_bundle_path"]) if args.get("input_bundle_path") else (run_dir / "input_bundle.json")
+            import argparse as _ap
+            import io
+            from contextlib import redirect_stdout
+            from pony_engine.cli import cmd_run_pipeline
+
+            env_db = os.environ.get("PONY_DB_PATH", "").strip()
+            rid_low = str(run_id).strip().lower()
+            is_test_or_bench = (
+                rid_low.startswith(("test_", "bench_"))
+                or "_test" in rid_low
+                or "_bench" in rid_low
+            )
+            try:
+                in_workspace = bundle_path.resolve().is_relative_to(BASE_DIR.resolve())
+            except Exception:
+                in_workspace = False
+            if "update_workspace_graph" in args and args["update_workspace_graph"] is not None:
+                upd_ws_graph = bool(args["update_workspace_graph"])
+            else:
+                upd_ws_graph = (not env_db) and (not is_test_or_bench) and in_workspace
+
+            buf = io.StringIO()
+            ns = _ap.Namespace(
+                run_id=run_id,
+                input_bundle=str(bundle_path),
+                full_json=False,
+                no_langfuse=bool(args.get("no_langfuse", False)),
+                update_workspace_graph=upd_ws_graph,
+            )
+            with redirect_stdout(buf):
+                cmd_run_pipeline(ns)
+            return {"run_id": run_id, "rtk_compact_digest": buf.getvalue()}
+
+        if name == "pony_post_mortem":
+            payload = json.loads(Path(args["post_mortem_file"]).read_text(encoding="utf-8"))
+            res = record_post_mortem_and_dream(
+                db=get_db(),
+                fixture_id=payload["fixture_id"],
+                run_id=payload["run_id"],
+                actual_metrics=payload.get("actual_metrics", {}),
+                evaluated_outcomes=payload.get("evaluated_outcomes", []),
+                new_lessons=payload.get("new_lessons", []),
+            )
+            res["langfuse_post_mortem"] = ingest_post_mortem_scores(
+                run_id=payload["run_id"],
+                fixture_id=payload["fixture_id"],
+                calibration_res=res,
+                evaluated_outcomes=payload.get("evaluated_outcomes", []),
+            )
+            return res
+
+        if name == "pony_langfuse_sync_run":
+            if args.get("sync_prompts"):
+                return {
+                    "prompts": sync_prompts_to_langfuse(force=True),
+                    "skills": sync_skills_to_langfuse(force=True),
+                }
+            rid = args.get("run_id")
+            if rid:
+                r_dir = BASE_DIR / "runs" / rid
                 master = json.loads((r_dir / "7_master_receipt.json").read_text(encoding="utf-8"))
                 bundle = json.loads((r_dir / "input_bundle.json").read_text(encoding="utf-8")) if (r_dir / "input_bundle.json").exists() else None
-                s_res = sync_run_to_langfuse(master, bundle=bundle)
-                synced_list.append({"run_id": master["run_id"], "synced": s_res.get("synced"), "trace_id": s_res.get("trace_id")})
-        return {"synced_count": len(synced_list), "runs": synced_list}
+                return sync_run_to_langfuse(master, bundle=bundle)
+            synced_list = []
+            for r_dir in sorted((BASE_DIR / "runs").iterdir()):
+                if r_dir.is_dir() and not r_dir.name.startswith("test_") and (r_dir / "7_master_receipt.json").exists():
+                    master = json.loads((r_dir / "7_master_receipt.json").read_text(encoding="utf-8"))
+                    bundle = json.loads((r_dir / "input_bundle.json").read_text(encoding="utf-8")) if (r_dir / "input_bundle.json").exists() else None
+                    s_res = sync_run_to_langfuse(master, bundle=bundle)
+                    synced_list.append({"run_id": master["run_id"], "synced": s_res.get("synced"), "trace_id": s_res.get("trace_id")})
+            return {"synced_count": len(synced_list), "runs": synced_list}
 
-    if name == "pony_langfuse_run_experiment":
-        return run_langfuse_dataset_experiment(
-            dataset_name=args.get("dataset_name", "pony-ultra-golden-fixtures"),
-            experiment_name=args.get("experiment_name", f"v{__version__}-otel-v4-verified"),
-        )
+        if name == "pony_langfuse_run_experiment":
+            return run_langfuse_dataset_experiment(
+                dataset_name=args.get("dataset_name", "pony-ultra-golden-fixtures"),
+                experiment_name=args.get("experiment_name", f"v{__version__}-otel-v4-verified"),
+            )
 
-    if name == "pony_langfuse_query_metrics":
-        return query_langfuse_metrics(limit=int(args.get("limit", 15)))
+        if name == "pony_langfuse_query_metrics":
+            return query_langfuse_metrics(limit=int(args.get("limit", 15)))
 
-    if name == "pony_langfuse_ensure_score_configs":
-        import pony_engine.langfuse_bridge as lf
-        fn = getattr(lf, "ensure_score_configs", None)
-        if callable(fn):
-            return fn(force=bool(args.get("force", False)))
-        return {"status": "NOT_IMPLEMENTED_YET", "message": "ensure_score_configs pending in langfuse_bridge"}
+        if name == "pony_langfuse_ensure_score_configs":
+            import pony_engine.langfuse_bridge as lf
+            fn = getattr(lf, "ensure_score_configs", None)
+            if callable(fn):
+                return fn(force=bool(args.get("force", False)))
+            return {"status": "NOT_IMPLEMENTED_YET", "message": "ensure_score_configs pending in langfuse_bridge"}
 
-    if name == "pony_langfuse_flush_outbox":
-        import pony_engine.langfuse_bridge as lf
-        fn = getattr(lf, "flush_outbox", None)
-        if callable(fn):
-            return fn(max_items=int(args.get("max_items", 50)))
-        return {"status": "NOT_IMPLEMENTED_YET", "message": "flush_outbox pending in langfuse_bridge"}
+        if name == "pony_langfuse_flush_outbox":
+            import pony_engine.langfuse_bridge as lf
+            fn = getattr(lf, "flush_outbox", None)
+            if callable(fn):
+                return fn(max_items=int(args.get("max_items", 50)))
+            return {"status": "NOT_IMPLEMENTED_YET", "message": "flush_outbox pending in langfuse_bridge"}
 
-    if name == "pony_langfuse_query_metrics_v2":
-        import pony_engine.langfuse_bridge as lf
-        fn = getattr(lf, "query_langfuse_metrics_v2", None)
-        if callable(fn):
-            return fn(from_days=int(args.get("from_days", 7)))
-        return {"status": "NOT_IMPLEMENTED_YET", "message": "query_langfuse_metrics_v2 pending in langfuse_bridge"}
+        if name == "pony_langfuse_query_metrics_v2":
+            import pony_engine.langfuse_bridge as lf
+            fn = getattr(lf, "query_langfuse_metrics_v2", None)
+            if callable(fn):
+                return fn(from_days=int(args.get("from_days", 7)))
+            return {"status": "NOT_IMPLEMENTED_YET", "message": "query_langfuse_metrics_v2 pending in langfuse_bridge"}
 
-    raise ValueError(f"Unknown tool: {name}")
+        raise ValueError(f"Unknown tool: {name}")
+    finally:
+        for db_obj in _opened_dbs:
+            _close_db_quietly(db_obj)
 
 
 def main() -> None:
-    if hasattr(sys.stdout, "reconfigure"):
+    if hasattr(sys.stdout, "reconfigure") and not hasattr(sys.stdout, "getvalue"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    if hasattr(sys.stdin, "reconfigure"):
+    if hasattr(sys.stdin, "reconfigure") and not hasattr(sys.stdin, "getvalue"):
         sys.stdin.reconfigure(encoding="utf-8", errors="replace")
 
-    from pony_engine.sentry_telemetry import (
-        capture_sentry_exception,
-        flush_sentry,
-        init_sentry,
-        start_sentry_agent_span,
-        start_sentry_tool_span,
-        start_sentry_transaction,
-    )
+    sentry_inited = False
 
-    init_sentry(component="mcp_server")
+    def _ensure_mcp_sentry() -> Any:
+        nonlocal sentry_inited
+        from pony_engine import sentry_telemetry as _st
+
+        if not sentry_inited:
+            _st.init_sentry(component="mcp_server")
+            sentry_inited = True
+        return _st
 
     for raw_line in sys.stdin:
         line = raw_line.strip()
@@ -1017,6 +1081,7 @@ def main() -> None:
                 params = req.get("params", {})
                 t_name = params.get("name", "")
                 t_args = params.get("arguments", {}) or {}
+                st = _ensure_mcp_sentry()
                 try:
                     conv_id = str(
                         t_args.get("run_id")
@@ -1024,21 +1089,25 @@ def main() -> None:
                         or t_args.get("dataset_name")
                         or "mcp-session"
                     )
-                    with start_sentry_transaction(op="mcp.tool", name=f"mcp.{t_name}"):
-                        with start_sentry_agent_span(
+                    with st.start_sentry_transaction(op="mcp.tool", name=f"mcp.{t_name}"):
+                        with st.start_sentry_agent_span(
                             agent_name="pony-ultra-mcp",
                             conversation_id=conv_id,
                             description=f"MCP invocation {t_name}",
                         ):
-                            with start_sentry_tool_span(
+                            with st.start_sentry_tool_span(
                                 tool_name=t_name,
                                 agent_name="pony-ultra-mcp",
                                 conversation_id=conv_id,
                                 description=f"MCP tool {t_name}",
                             ):
                                 res_obj = handle_tool_call(t_name, t_args)
-                    flush_sentry(timeout=0.35)
-                    text_out = res_obj["rtk_compact_digest"] if isinstance(res_obj, dict) and "rtk_compact_digest" in res_obj else json.dumps(res_obj, indent=2, ensure_ascii=False)
+                    st.flush_sentry(timeout=0.35)
+                    text_out = (
+                        res_obj["rtk_compact_digest"]
+                        if isinstance(res_obj, dict) and "rtk_compact_digest" in res_obj
+                        else json.dumps(res_obj, indent=2, ensure_ascii=False)
+                    )
                     resp = {
                         "jsonrpc": "2.0",
                         "id": req_id,
@@ -1048,8 +1117,8 @@ def main() -> None:
                         },
                     }
                 except Exception as exc:
-                    capture_sentry_exception(exc, component="mcp_server", tags={"mcp.tool": str(t_name)})
-                    flush_sentry(timeout=0.35)
+                    st.capture_sentry_exception(exc, component="mcp_server", tags={"mcp.tool": str(t_name)})
+                    st.flush_sentry(timeout=0.35)
                     resp = {
                         "jsonrpc": "2.0",
                         "id": req_id,
@@ -1067,8 +1136,9 @@ def main() -> None:
                     "error": {"code": -32601, "message": f"Method not found: {method}"},
                 }
         except Exception as exc:
-            capture_sentry_exception(exc, component="mcp_server", tags={"mcp.method": str(method)})
-            flush_sentry(timeout=0.35)
+            st = _ensure_mcp_sentry()
+            st.capture_sentry_exception(exc, component="mcp_server", tags={"mcp.method": str(method)})
+            st.flush_sentry(timeout=0.35)
             resp = {
                 "jsonrpc": "2.0",
                 "id": req_id,
@@ -1078,7 +1148,10 @@ def main() -> None:
         sys.stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
         sys.stdout.flush()
 
-    flush_sentry(timeout=0.5)
+    if sentry_inited:
+        from pony_engine import sentry_telemetry as _st_eof
+
+        _st_eof.flush_sentry(timeout=0.5)
 
 
 if __name__ == "__main__":

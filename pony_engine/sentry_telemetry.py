@@ -103,10 +103,31 @@ def _load_dotenv_if_needed() -> None:
         pass
 
 
+def _ensure_site_packages_for_sentry() -> None:
+    if not getattr(sys.flags, "no_site", 0):
+        return
+    candidates = [
+        Path(sys.prefix) / "Lib" / "site-packages",
+        Path(sys.base_prefix) / "Lib" / "site-packages",
+    ]
+    appdata = os.environ.get("APPDATA")
+    if appdata:
+        py_ver = f"Python{sys.version_info.major}{sys.version_info.minor}"
+        candidates.append(Path(appdata) / "Python" / py_ver / "site-packages")
+    existing = set(sys.path)
+    for cand in candidates:
+        cand_str = str(cand)
+        if cand_str not in existing and cand.is_dir():
+            sys.path.append(cand_str)
+            existing.add(cand_str)
+
+
 def _is_sentry_disabled(force: bool = False) -> bool:
     if force:
         return False
     if str(os.environ.get("SENTRY_DISABLE", "")).strip().lower() in ("1", "true", "yes"):
+        return True
+    if str(os.environ.get("PONY_DISABLE_SENTRY", "")).strip().lower() in ("1", "true", "yes"):
         return True
     if "PYTEST_CURRENT_TEST" in os.environ or "pytest" in sys.modules or "unittest" in sys.modules:
         return True
@@ -157,6 +178,7 @@ def init_sentry(component: str = "engine", force: bool = False) -> bool:
     if not dsn:
         return False
 
+    _ensure_site_packages_for_sentry()
     try:
         import sentry_sdk
     except Exception:
@@ -177,12 +199,21 @@ def init_sentry(component: str = "engine", force: bool = False) -> bool:
             "enable_metrics": True,
             "shutdown_timeout": 0.5,
         }
+        disabled_list = []
         try:
             from sentry_sdk.integrations.atexit import AtexitIntegration
 
-            init_kwargs["disabled_integrations"] = [AtexitIntegration()]
+            disabled_list.append(AtexitIntegration())
         except Exception:
             pass
+        try:
+            from sentry_sdk.integrations.modules import ModulesIntegration
+
+            disabled_list.append(ModulesIntegration())
+        except Exception:
+            pass
+        if disabled_list:
+            init_kwargs["disabled_integrations"] = disabled_list
         sentry_sdk.init(**init_kwargs)
         sentry_sdk.set_tag("pony.component", component)
         _INITIALIZED = True
@@ -450,6 +481,45 @@ def capture_sentry_exception(
             return sentry_sdk.capture_exception(exc)
     except Exception:
         return None
+
+
+def prewarm_sentry_transport_async() -> None:
+    """Pre-connects the Sentry HttpTransport TLS socket in background while CPU simulation runs."""
+    if not _is_initialized() or _is_sentry_disabled():
+        return
+    try:
+        import threading
+        import urllib.parse
+
+        sdk = sys.modules.get("sentry_sdk")
+        if sdk is None or not getattr(sdk, "__file__", ""):
+            return
+        get_client = getattr(sdk, "get_client", None)
+        client = get_client() if callable(get_client) else None
+        transport = getattr(client, "transport", None) if client is not None else None
+        if transport is None or not getattr(type(transport), "__module__", "").startswith("sentry_sdk"):
+            return
+        pool = getattr(transport, "_pool", None)
+        dsn = str(getattr(client, "dsn", "") or os.environ.get("SENTRY_DSN", "")).strip()
+        if pool is None or not dsn:
+            return
+        parsed = urllib.parse.urlsplit(dsn)
+        if not parsed.scheme or not parsed.hostname:
+            return
+        origin = f"{parsed.scheme}://{parsed.hostname}" + (f":{parsed.port}" if parsed.port else "")
+
+        def _warm() -> None:
+            try:
+                conn_pool = pool.connection_from_url(origin)
+                conn = conn_pool._get_conn()
+                conn.connect()
+                conn_pool._put_conn(conn)
+            except Exception:
+                pass
+
+        threading.Thread(target=_warm, name="pony-sentry-tls-warm", daemon=True).start()
+    except Exception:
+        pass
 
 
 def flush_sentry(timeout: float = 0.5, force: bool = False) -> None:

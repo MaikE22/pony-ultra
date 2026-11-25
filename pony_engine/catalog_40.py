@@ -503,9 +503,13 @@ _BENCHMARK_CATEGORY_METRIC_MAP: Dict[str, Tuple[str, str]] = {
 
 
 def _safe_finite_float(val: Any) -> Optional[float]:
-    """Safely cast value to float, returning None if None, non-numeric, NaN, or infinite."""
-    if val is None:
+    """Safely cast value to float, returning None if None, boolean, non-numeric, NaN, or infinite."""
+    if val is None or isinstance(val, bool):
         return None
+    if type(val) is int:
+        return float(val)
+    if type(val) is float:
+        return val if math.isfinite(val) else None
     try:
         f = float(val)
         return f if math.isfinite(f) else None
@@ -597,6 +601,41 @@ def generate_canonical_benchmark_offers(
             missing_cids.append(cid)
 
     benchmark_offers: List[Dict[str, Any]] = []
+    _isfinite = math.isfinite
+    med_cache: Dict[str, Optional[float]] = {}
+
+    def _extract_metric_vals(m_key: str) -> List[float]:
+        vals: List[float] = []
+        _append = vals.append
+        for r in rec_list:
+            if type(r) is dict:
+                v = r.get(m_key)
+                if type(v) is int:
+                    _append(v)
+                elif type(v) is float:
+                    if _isfinite(v):
+                        _append(v)
+                elif v is not None and not isinstance(v, bool):
+                    fv = _safe_finite_float(v)
+                    if fv is not None:
+                        _append(fv)
+            elif isinstance(r, dict):
+                fv = _safe_finite_float(r.get(m_key))
+                if fv is not None:
+                    _append(fv)
+        return vals
+
+    def _get_metric_median(m_key: str) -> Optional[float]:
+        if m_key in med_cache:
+            return med_cache[m_key]
+        vals = _extract_metric_vals(m_key)
+        if not vals:
+            med_cache[m_key] = None
+            return None
+        med = float(statistics.median(vals))
+        res = med if _isfinite(med) else None
+        med_cache[m_key] = res
+        return res
 
     for cat_id in missing_cids:
         spec = CATALOG_BY_ID[cat_id]
@@ -691,14 +730,8 @@ def generate_canonical_benchmark_offers(
             continue
 
         if cat_id == "06":
-            diffs = []
-            for r in rec_list:
-                fv = _safe_finite_float(r.get("goal_diff"))
-                if fv is not None:
-                    diffs.append(fv)
-            med_diff = statistics.median(diffs) if diffs else 0.0
-            if not math.isfinite(med_diff):
-                med_diff = 0.0
+            med_diff_opt = _get_metric_median("goal_diff")
+            med_diff = med_diff_opt if med_diff_opt is not None else 0.0
             ah_line = -0.5 if med_diff >= 0 else 0.5
             for tgt, line_v in (("home", ah_line), ("away", -ah_line)):
                 benchmark_offers.append({
@@ -726,23 +759,39 @@ def generate_canonical_benchmark_offers(
             idx = 0 if cat_id == "17" else 1
             player_totals: Dict[str, float] = {}
             for r in rec_list[:200]:
-                for p_name, p_stat in r.get("players", {}).items():
+                p_map = r.get("players") if isinstance(r, dict) else None
+                if not isinstance(p_map, dict):
+                    continue
+                for p_name, p_stat in p_map.items():
+                    if isinstance(p_stat, (tuple, list)) and len(p_stat) > idx:
+                        v_p = p_stat[idx]
+                        if type(v_p) is int:
+                            player_totals[p_name] = player_totals.get(p_name, 0.0) + v_p
+                        else:
+                            fv = _safe_finite_float(v_p)
+                            if fv is not None:
+                                player_totals[p_name] = player_totals.get(p_name, 0.0) + fv
+            top_player = max(player_totals.keys(), key=lambda k: player_totals[k]) if player_totals else "player"
+
+            vals: List[float] = []
+            _val_append = vals.append
+            _zero_p = (0, 0)
+            for r in rec_list:
+                p_map = r.get("players") if type(r) is dict or isinstance(r, dict) else None
+                if type(p_map) is dict or isinstance(p_map, dict):
+                    p_stat = p_map.get(top_player, _zero_p)
+                    if type(p_stat) is tuple and len(p_stat) > idx:
+                        v_p = p_stat[idx]
+                        if type(v_p) is int:
+                            _val_append(v_p)
+                            continue
                     if isinstance(p_stat, (tuple, list)) and len(p_stat) > idx:
                         fv = _safe_finite_float(p_stat[idx])
                         if fv is not None:
-                            player_totals[p_name] = player_totals.get(p_name, 0.0) + fv
-            top_player = max(player_totals.keys(), key=lambda k: player_totals[k]) if player_totals else "player"
-
-            vals = []
-            for r in rec_list:
-                p_stat = r.get("players", {}).get(top_player, (0, 0))
-                if isinstance(p_stat, (tuple, list)) and len(p_stat) > idx:
-                    fv = _safe_finite_float(p_stat[idx])
-                    if fv is not None:
-                        vals.append(fv)
+                            _val_append(fv)
 
             med = statistics.median(vals) if vals else (1.5 if cat_id == "17" else 0.5)
-            if not math.isfinite(med):
+            if not _isfinite(med):
                 med = 1.5 if cat_id == "17" else 0.5
             base_line = max(0.5, math.floor(med) + 0.5)
             line = _pick_unique_line(cat_id, top_player, ("over", "under"), base_line)
@@ -787,19 +836,11 @@ def generate_canonical_benchmark_offers(
                 sub_configs = [("saves_h", "home"), ("saves_a", "away")]
 
             for m_key, tgt in sub_configs:
-                vals = []
-                for r in rec_list:
-                    fv = _safe_finite_float(r.get(m_key))
-                    if fv is not None:
-                        vals.append(fv)
-                if not vals:
+                med_opt = _get_metric_median(m_key)
+                if med_opt is None:
                     _LOGGER.warning(f"No records found for benchmark {cat_id} ({m_key}); skipping target {tgt}")
                     continue
-                med = statistics.median(vals)
-                if not math.isfinite(med):
-                    _LOGGER.warning(f"Non-finite median for benchmark {cat_id} ({m_key}); skipping target {tgt}")
-                    continue
-                base_line = max(0.5, math.floor(med) + 0.5)
+                base_line = max(0.5, math.floor(med_opt) + 0.5)
                 line = _pick_unique_line(cat_id, tgt, ("over", "under"), base_line)
                 for d in ("over", "under"):
                     benchmark_offers.append({
@@ -826,19 +867,11 @@ def generate_canonical_benchmark_offers(
         # 4. Standard O/U metric categories (05, 07, 09, 11-16, 18-23, 26-40)
         if cat_id in _BENCHMARK_CATEGORY_METRIC_MAP:
             m_key, tgt = _BENCHMARK_CATEGORY_METRIC_MAP[cat_id]
-            vals = []
-            for r in rec_list:
-                fv = _safe_finite_float(r.get(m_key))
-                if fv is not None:
-                    vals.append(fv)
-            if not vals:
+            med_opt = _get_metric_median(m_key)
+            if med_opt is None:
                 _LOGGER.warning(f"No simulation records found for category {cat_id} ({spec.key}:{m_key}); skipping.")
                 continue
-            med = statistics.median(vals)
-            if not math.isfinite(med):
-                _LOGGER.warning(f"Non-finite median for category {cat_id} ({spec.key}:{m_key}); skipping.")
-                continue
-            base_line = max(0.5, math.floor(med) + 0.5)
+            base_line = max(0.5, math.floor(med_opt) + 0.5)
             line = _pick_unique_line(cat_id, tgt, ("over", "under"), base_line)
             for d in ("over", "under"):
                 benchmark_offers.append({

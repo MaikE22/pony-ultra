@@ -88,6 +88,150 @@ REL_FACTOR: Dict[str, float] = {
     "supersedes": 0.85,
     "correlates_with": 0.78,
 }
+_EDGE_RELATION_ALIASES: Dict[str, str] = {
+    "caused": "caused",
+    "causes": "caused",
+    "cause": "caused",
+    "drives": "caused",
+    "drove": "caused",
+    "enabled": "enabled",
+    "enables": "enabled",
+    "enable": "enabled",
+    "amplified": "enabled",
+    "amplifies": "enabled",
+    "amplify": "enabled",
+    "boosted": "enabled",
+    "boosts": "enabled",
+    "boost": "enabled",
+    "prevented": "prevented",
+    "prevents": "prevented",
+    "prevent": "prevented",
+    "inhibited": "prevented",
+    "inhibits": "prevented",
+    "inhibit": "prevented",
+    "attenuated": "prevented",
+    "attenuates": "prevented",
+    "attenuate": "prevented",
+    "blocked": "prevented",
+    "blocks": "prevented",
+    "block": "prevented",
+    "suppressed": "prevented",
+    "suppresses": "prevented",
+    "suppress": "prevented",
+    "constrained": "prevented",
+    "constrains": "prevented",
+    "constrain": "prevented",
+    "reduced": "prevented",
+    "reduces": "prevented",
+    "reduce": "prevented",
+    "limited": "prevented",
+    "limits": "prevented",
+    "contradicts": "contradicts",
+    "contradict": "contradicts",
+    "contradicted": "contradicts",
+    "opposes": "contradicts",
+    "opposed": "contradicts",
+    "conflicts_with": "contradicts",
+    "supports": "supports",
+    "support": "supports",
+    "supported": "supports",
+    "supersedes": "supersedes",
+    "supersede": "supersedes",
+    "duel_matchup": "duel_matchup",
+    "replaces": "replaces",
+    "replace": "replaces",
+    "replaced": "replaces",
+    "correlates_with": "correlates_with",
+    "correlates": "correlates_with",
+    "correlated_with": "correlates_with",
+}
+
+
+def _normalize_edge_relation_and_polarity(
+    raw_relation: Any,
+    raw_polarity: Any = None,
+) -> Tuple[str, int]:
+    """
+    Normalizes agent/bundle edge relation synonyms (including 'attenuated', 'inhibited',
+    'prevents', 'blocks', 'enables', 'causes') onto VALID_EDGE_RELATIONS and preserves
+    explicit negative polarity (< 0) without ever flipping inhibitory edges to excitatory.
+    """
+    rel_clean = str(raw_relation or "").strip().lower().replace("-", "_").replace(" ", "_")
+    canon_rel = _EDGE_RELATION_ALIASES.get(rel_clean)
+    if canon_rel is None:
+        canon_rel = rel_clean if rel_clean in VALID_EDGE_RELATIONS else "supports"
+
+    explicit_pol: Optional[int] = None
+    if raw_polarity is not None and not isinstance(raw_polarity, bool):
+        try:
+            p_int = int(float(raw_polarity))
+            if p_int < 0:
+                explicit_pol = -1
+            elif p_int > 0:
+                explicit_pol = 1
+        except (ValueError, TypeError):
+            explicit_pol = None
+
+    if explicit_pol == -1 and canon_rel not in ("prevented", "contradicts"):
+        canon_rel = "prevented"
+    polarity = -1 if (canon_rel in ("prevented", "contradicts") or explicit_pol == -1) else 1
+    return canon_rel, polarity
+
+
+def _parse_signed_line_tail(text: str, cat_id: str = "") -> Tuple[Optional[float], str]:
+    """
+    Extracts a trailing signed or unsigned numeric threshold line from market/category keys
+    such as 'cat_06_home_m1_75' (-1.75), 'mkt_06_away_p1_5' (+1.5), 'cat_06_away_minus_1_5' (-1.5),
+    'mkt_05_over_2_5' (2.5), or inline 'cat_07_o8_5' (8.5, preserving 'o').
+    Returns (parsed_line_or_none, remaining_prefix_without_line).
+    """
+    s_l = str(text or "").strip().lower()
+    if not s_l:
+        return None, ""
+
+    # Inline compact Over/Under prefix (e.g. 'o8_5', 'u2_5', 'total_o9_5')
+    m_inline_ou = re.search(r"(?:^|_)([ou])(\d+(?:[._]\d+)?)$", s_l)
+    if m_inline_ou:
+        try:
+            lv = float(m_inline_ou.group(2).replace("_", "."))
+            prefix = s_l[: m_inline_ou.start(2)].strip("_")
+            return lv, prefix
+        except ValueError:
+            pass
+
+    m_ln = re.search(
+        r"(?:^|[_\s])(?:(minus|neg|plus)[_\s-]*|([mp])(?=\d))?([+-]?\d+(?:[._]\d+)?)$",
+        s_l,
+    )
+    if not m_ln:
+        return None, s_l
+
+    word_sign = m_ln.group(1)
+    short_sign = m_ln.group(2)
+    num_tok = m_ln.group(3)
+
+    # Guard: in 1X2 / DC / DNB (01, 02, 03), trailing '_1' or '_2' denotes outcome side, not a line
+    if cat_id in ("01", "02", "03") and num_tok in ("1", "2") and not word_sign and not short_sign:
+        return None, s_l
+
+    # Guard: short 'm'/'p' sign prefix applies to Handicap (06) or fractional thresholds ('m1_5', 'p0_5')
+    if short_sign and cat_id != "06" and "_" not in num_tok and "." not in num_tok:
+        return None, s_l
+
+    try:
+        val = float(num_tok.replace("_", "."))
+    except ValueError:
+        return None, s_l
+
+    if (word_sign in ("minus", "neg") or short_sign == "m") and val > 0:
+        val = -val
+    elif (word_sign == "plus" or short_sign == "p") and val < 0:
+        val = abs(val)
+
+    rest_core = s_l[: m_ln.start()].strip(" _-")
+    return val, rest_core
+
+
 COMMUNITY_NAMES: Dict[int, str] = {
     0: "Context, Referee & Environment",
     1: "Home Tactical & Attacking Chain",
@@ -144,9 +288,21 @@ def _detect_tactical_traps(
     in_net: Dict[str, float] = {}
     for e in (edges or []):
         try:
-            tgt = str(e["target_node_id"] if isinstance(e, sqlite3.Row) or (isinstance(e, dict) and "target_node_id" in e) else e.get("target", ""))
-            pol = 1 if int(e["polarity"] if "polarity" in e else 1) > 0 else -1
-            w = float(e["weight"] if "weight" in e else 1.0)
+            if isinstance(e, sqlite3.Row):
+                tgt = str(e["target_node_id"] or "")
+                raw_rel = e["relation"] if "relation" in e.keys() else "supports"
+                raw_pol = e["polarity"] if "polarity" in e.keys() else None
+                raw_w = e["weight"] if "weight" in e.keys() else 1.0
+            elif isinstance(e, dict):
+                tgt = str(e.get("target_node_id") or e.get("target") or "")
+                raw_rel = e.get("relation") or e.get("mechanism") or "supports"
+                raw_pol = e.get("polarity")
+                raw_w = e.get("weight", e.get("impact_weight", e.get("confidence", 1.0)))
+            else:
+                continue
+            _, pol = _normalize_edge_relation_and_polarity(raw_rel, raw_pol)
+            w_parsed = _safe_finite_float_or_none(raw_w)
+            w = w_parsed if w_parsed is not None else 1.0
             if tgt:
                 in_net[tgt] = in_net.get(tgt, 0.0) + pol * w
         except Exception:
@@ -1074,14 +1230,16 @@ class PonyHypergraphDB:
         counter_hypothesis: str = "",
         sample_n: int = 0,
         source_id: Optional[str] = None,
+        polarity: Optional[int] = None,
     ) -> str:
-        rel = relation if relation in VALID_EDGE_RELATIONS else "supports"
-        polarity = -1 if rel in ("prevented", "contradicts") else 1
+        rel, eff_polarity = _normalize_edge_relation_and_polarity(relation, polarity)
         tag = epistemic_tag if epistemic_tag in VALID_EPISTEMIC_STATUS else "INFERRED"
         edge_id = hashlib.sha256(
             f"{run_id}:{source_node_id}:{rel}:{target_node_id}".encode("utf-8")
         ).hexdigest()[:14]
         now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        w_val = _safe_finite_float_or_none(weight)
+        eff_weight = w_val if w_val is not None else 1.0
 
         with self._connect() as conn:
             conn.execute(
@@ -1097,8 +1255,8 @@ class PonyHypergraphDB:
                     source_node_id,
                     target_node_id,
                     rel,
-                    float(weight),
-                    polarity,
+                    eff_weight,
+                    eff_polarity,
                     tag,
                     mechanism_why,
                     counter_hypothesis,
@@ -1208,13 +1366,27 @@ class PonyHypergraphDB:
                 out_neg[u] = out_neg.get(u, 0.0) + w
                 in_neg[v] = in_neg.get(v, 0.0) + w
 
-        def _is_market_node(row: sqlite3.Row) -> bool:
+        def _is_market_node(row: Any) -> bool:
             nid_l = str(row["node_id"]).lower()
             ntype_l = str(row["node_type"]).lower()
             return nid_l.startswith(("mkt_", "cat_")) or "market" in ntype_l
 
-        non_market_nodes = [n for n in nodes if not _is_market_node(n)]
-        candidate_nodes = non_market_nodes if non_market_nodes else list(nodes)
+        all_node_objs: List[Any] = list(nodes)
+        known_node_ids = {str(n["node_id"]) for n in all_node_objs}
+        for ep_id in degree_map:
+            if ep_id not in known_node_ids:
+                known_node_ids.add(ep_id)
+                all_node_objs.append(
+                    {
+                        "node_id": ep_id,
+                        "node_type": "market" if ep_id.lower().startswith(("mkt_", "cat_")) else "implicit",
+                        "label": ep_id,
+                        "epistemic_tag": "INFERRED",
+                    }
+                )
+
+        non_market_nodes = [n for n in all_node_objs if not _is_market_node(n)]
+        candidate_nodes = non_market_nodes if non_market_nodes else all_node_objs
 
         results: List[Dict[str, Any]] = []
         for n in candidate_nodes:
@@ -1264,6 +1436,7 @@ class PonyHypergraphDB:
         """
         cm = nullcontext(conn) if conn is not None else self._connect()
         with cm as conn:
+            nodes = self._fetch_nodes_for_run(conn, fixture_id, run_id, "node_id, node_type, label")
             edges = conn.execute(
                 """
                 SELECT edge_id, source_node_id, target_node_id, relation, weight, polarity, epistemic_tag, mechanism_why, counter_hypothesis, sample_n
@@ -1273,7 +1446,22 @@ class PonyHypergraphDB:
                 (fixture_id, run_id),
             ).fetchall()
 
+        player_primary_slug: Dict[str, str] = {}
+        for n in nodes:
+            raw_nid = str(n["node_id"])
+            ntype_u = str(n["node_type"]).upper()
+            raw_lbl = str(n["label"])
+            if raw_nid.upper().startswith("N_PLAYER_") or ntype_u in ("PLAYER", "PLAYER_ROLE"):
+                lbl_head = re.split(r"\s*(?:\(|:|,|\[|\s-\s)", raw_lbl, maxsplit=1)[0].strip()
+                lbl_slug = _slugify_ascii(lbl_head)
+                nid_body = re.sub(r"^N_PLAYER_", "", raw_nid, flags=re.IGNORECASE)
+                nid_slug = _slugify_ascii(nid_body)
+                p_sl = lbl_slug or nid_slug
+                if p_sl:
+                    player_primary_slug[raw_nid] = p_sl
+
         by_target: Dict[str, List[Dict[str, Any]]] = {}
+        player_cat_buckets: Dict[Tuple[str, str], List[Dict[str, Any]]] = {}
         for e in edges:
             d = dict(e)
             d["eff_weight"] = _effective_edge_weight(
@@ -1283,7 +1471,21 @@ class PonyHypergraphDB:
                 sample_n=int(d.get("sample_n") or 0),
                 counter_hypothesis=str(d.get("counter_hypothesis") or ""),
             )
-            by_target.setdefault(d["target_node_id"], []).append(d)
+            src_id = str(d["source_node_id"])
+            tgt_id = str(d["target_node_id"])
+            tgt_l = tgt_id.lower()
+            m_generic_pcat = re.match(r"^(?:cat|mkt)_(\d{2})$", tgt_l)
+            if src_id in player_primary_slug and m_generic_pcat and m_generic_pcat.group(1) in ("17", "24", "25"):
+                pcid = m_generic_pcat.group(1)
+                player_cat_buckets.setdefault((pcid, player_primary_slug[src_id]), []).append(d)
+            else:
+                by_target.setdefault(tgt_id, []).append(d)
+
+        # Combine each graphed player's own edges with non-player match-wide edges on cat_17/24/25
+        # without ever cross-contaminating teammates' excitatory vs bench/inhibitory player edges.
+        for (pcid, p_slug), p_edges in player_cat_buckets.items():
+            shared_cat_edges = list(by_target.get(f"cat_{pcid}", [])) + list(by_target.get(f"mkt_{pcid}", []))
+            by_target[f"player_cat:{pcid}:{p_slug}"] = p_edges + shared_cat_edges
 
         contradictions: List[Dict[str, Any]] = []
         for target_id, incoming in by_target.items():
@@ -1334,16 +1536,10 @@ class PonyHypergraphDB:
 
         def _extract_line(s: str) -> Optional[float]:
             s_l = str(s or "").strip().lower()
-            m = re.search(r"(?:(minus|neg|plus)[_\s-]*)?(-?\d+(?:[._]\d+)?)$", s_l)
-            if not m:
-                return None
-            try:
-                val = float(m.group(2).replace("_", "."))
-                if m.group(1) in ("minus", "neg") and val > 0:
-                    val = -val
-                return val
-            except ValueError:
-                return None
+            m_c = re.match(r"^(?:mkt|cat)_(\d{2})(?:_|$)", s_l)
+            c_hint = m_c.group(1) if m_c else ""
+            val, _ = _parse_signed_line_tail(s_l, cat_id=c_hint)
+            return val
 
         home_outcome_nodes: List[Tuple[str, float, Optional[float]]] = []
         away_outcome_nodes: List[Tuple[str, float, Optional[float]]] = []
@@ -1558,12 +1754,18 @@ class PonyHypergraphDB:
         Preserves all node payload metadata and extracts observations without data loss.
         """
         now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        normalized_edges: List[Tuple[str, str, Dict[str, Any]]] = []
         edge_endpoints = set()
-        for e in edges:
-            if e.get("source"):
-                edge_endpoints.add(str(e["source"]))
-            if e.get("target"):
-                edge_endpoints.add(str(e["target"]))
+        for e in (edges or []):
+            if not isinstance(e, dict):
+                continue
+            src_ep = str(e.get("source") or e.get("source_node_id") or "").strip()
+            tgt_ep = str(e.get("target") or e.get("target_node_id") or "").strip()
+            if not src_ep or not tgt_ep:
+                continue
+            edge_endpoints.add(src_ep)
+            edge_endpoints.add(tgt_ep)
+            normalized_edges.append((src_ep, tgt_ep, e))
 
         loaded_nodes = 0
         loaded_sources = 0
@@ -1705,12 +1907,12 @@ class PonyHypergraphDB:
                 ntype = str(node.get("node_type", "tactical"))
                 # Prune disconnected market_target nodes if edges are present, retaining canonical market nodes
                 is_canonical_cat = (nid.startswith("cat_") and len(nid) <= 6) or ntype == "canonical_market"
-                if edges and ("market" in ntype.lower() or nid.startswith(("cat_", "mkt_"))) and nid not in edge_endpoints and not is_canonical_cat:
+                if normalized_edges and ("market" in ntype.lower() or nid.startswith(("cat_", "mkt_"))) and nid not in edge_endpoints and not is_canonical_cat:
                     continue
                 declared_ids.add(nid)
                 loaded_nodes += 1
-                tag = node.get("epistemic_tag", "EXTRACTED")
-                tag = tag if tag in VALID_EPISTEMIC_STATUS else "AMBIGUOUS"
+                raw_ntag = node.get("epistemic_tag") or node.get("epistemic_status") or "EXTRACTED"
+                tag = raw_ntag if raw_ntag in VALID_EPISTEMIC_STATUS else "AMBIGUOUS"
 
                 # Retain full payload and any top-level metadata fields without dropping anything
                 payload = dict(node.get("payload") or {})
@@ -1772,8 +1974,8 @@ class PonyHypergraphDB:
                 )
 
             # 4. Insert endpoints and edges
-            for e in edges:
-                for ep in (str(e["source"]), str(e["target"])):
+            for src_ep, tgt_ep, e in normalized_edges:
+                for ep in (src_ep, tgt_ep):
                     if ep not in declared_ids:
                         declared_ids.add(ep)
                         loaded_nodes += 1
@@ -1785,13 +1987,18 @@ class PonyHypergraphDB:
                             """,
                             (ep, fixture_id, run_id, ep_type, ep, now_utc),
                         )
-                rel = e.get("relation", "supports")
-                rel = rel if rel in VALID_EDGE_RELATIONS else "supports"
-                polarity = -1 if rel in ("prevented", "contradicts") else 1
-                tag = e.get("epistemic_tag", "EXTRACTED")
-                tag = tag if tag in VALID_EPISTEMIC_STATUS else "INFERRED"
-                edge_id = hashlib.sha256(f"{run_id}:{e['source']}:{rel}:{e['target']}".encode("utf-8")).hexdigest()[:14]
+                rel, polarity = _normalize_edge_relation_and_polarity(
+                    e.get("relation") or e.get("mechanism") or "supports",
+                    e.get("polarity"),
+                )
+                raw_etag = e.get("epistemic_tag") or e.get("epistemic_status") or "EXTRACTED"
+                tag = raw_etag if raw_etag in VALID_EPISTEMIC_STATUS else "INFERRED"
+                edge_id = hashlib.sha256(f"{run_id}:{src_ep}:{rel}:{tgt_ep}".encode("utf-8")).hexdigest()[:14]
                 raw_w = _safe_finite_float_or_none(e.get("weight"))
+                if raw_w is None:
+                    raw_w = _safe_finite_float_or_none(e.get("impact_weight"))
+                if raw_w is None:
+                    raw_w = _safe_finite_float_or_none(e.get("confidence"))
                 edge_weight = raw_w if raw_w is not None else 1.0
                 try:
                     raw_sn = e.get("sample_n")
@@ -1808,8 +2015,8 @@ class PonyHypergraphDB:
                         edge_id,
                         fixture_id,
                         run_id,
-                        e["source"],
-                        e["target"],
+                        src_ep,
+                        tgt_ep,
                         rel,
                         edge_weight,
                         polarity,
@@ -1885,8 +2092,8 @@ class PonyHypergraphDB:
                         scaffolded_edges += 1
         return {
             "nodes_loaded": loaded_nodes,
-            "edges_loaded": len(edges) + scaffolded_edges,
-            "explicit_edges_loaded": len(edges),
+            "edges_loaded": len(normalized_edges) + scaffolded_edges,
+            "explicit_edges_loaded": len(normalized_edges),
             "scaffolded_edges_loaded": scaffolded_edges,
             "sources_loaded": loaded_sources,
             "observations_loaded": loaded_observations,
@@ -2623,6 +2830,8 @@ def resolve_market_graph_support(
     graphed_player_cats: set[str] = set()
     if isinstance(meta_obj, dict):
         raw_gpc = meta_obj.get("graphed_player_cats")
+        if raw_gpc is None:
+            raw_gpc = meta_obj.get("graphed_player_categories")
         if isinstance(raw_gpc, (list, tuple, set)):
             graphed_player_cats = {str(x).zfill(2) for x in raw_gpc}
 
@@ -2651,13 +2860,33 @@ def resolve_market_graph_support(
     if sel_key:
         exact_candidates.append(str(sel_key).strip())
 
-    # Line-specific candidates
-    if cid and tgt and direc and l_raw:
-        exact_candidates.append(f"mkt_{cid}_{tgt}_{direc}_{l_str}")
-        exact_candidates.append(f"cat_{cid}_{tgt}_{direc}_{l_str}")
-        if l_dot != l_str:
-            exact_candidates.append(f"mkt_{cid}_{tgt}_{direc}_{l_dot}")
-            exact_candidates.append(f"cat_{cid}_{tgt}_{direc}_{l_dot}")
+    # Line-specific candidates (including signed handicap aliases m1_75 / minus_1_75 / p1_5 / plus_1_5)
+    line_variants: List[str] = []
+    if l_raw:
+        for lv_cand in (l_str, l_dot):
+            if lv_cand and lv_cand not in line_variants:
+                line_variants.append(lv_cand)
+        lf_parsed = _safe_finite_float_or_none(l_dot)
+        if lf_parsed is not None:
+            abs_f = abs(lf_parsed)
+            abs_tok = (f"{abs_f:g}" if abs_f != int(abs_f) else f"{abs_f:.1f}").replace(".", "_")
+            if lf_parsed < 0:
+                for sv in (f"m{abs_tok}", f"minus_{abs_tok}", f"neg_{abs_tok}"):
+                    if sv not in line_variants:
+                        line_variants.append(sv)
+            elif lf_parsed > 0 and cid == "06":
+                for sv in (f"p{abs_tok}", f"plus_{abs_tok}"):
+                    if sv not in line_variants:
+                        line_variants.append(sv)
+
+    if cid and tgt and line_variants:
+        for lv_v in line_variants:
+            if direc:
+                exact_candidates.append(f"mkt_{cid}_{tgt}_{direc}_{lv_v}")
+                exact_candidates.append(f"cat_{cid}_{tgt}_{direc}_{lv_v}")
+            if cid == "06":
+                exact_candidates.append(f"mkt_{cid}_{tgt}_{lv_v}")
+                exact_candidates.append(f"cat_{cid}_{tgt}_{lv_v}")
 
     # Market & Category with target and direction
     if cid and tgt and direc:
@@ -2831,18 +3060,7 @@ def resolve_market_graph_support(
         rest = m_k.group(2) or ""
         if not rest:
             return (g_cid, "total", "", None)
-        g_line: Optional[float] = None
-        rest_core = rest
-        m_ln = re.search(r"(?:^|_)(?:(minus|neg|plus)_)?(-?\d+(?:[._]\d+)?)$", rest)
-        if m_ln and not (g_cid in ("01", "02", "03") and m_ln.group(2) in ("1", "2") and not m_ln.group(1)):
-            try:
-                lv = float(m_ln.group(2).replace("_", "."))
-                if m_ln.group(1) in ("minus", "neg") and lv > 0:
-                    lv = -lv
-                g_line = lv
-                rest_core = rest[: m_ln.start()].strip("_")
-            except ValueError:
-                pass
+        g_line, rest_core = _parse_signed_line_tail(rest, cat_id=g_cid)
         toks = [t for t in rest_core.replace(".", "_").split("_") if t]
         g_cdir = ""
         if any(t in ("over", "mas", "o") for t in toks):
@@ -2903,6 +3121,9 @@ def resolve_market_graph_support(
                 continue
             g_cid, g_subj, g_cdir, g_line = parsed_gk
             if g_cid not in rel_cids or g_cdir != q_cdir or g_subj != q_subj:
+                continue
+            # Prevent Asian Handicap underdog cover (+line) from falsely lending sister support to multi-goal favorite margin (-line)
+            if g_cid == "06" and g_line is not None and q_line_val is not None and q_line_val < g_line - 1.25:
                 continue
             pkg = _package_support(gv)
             if pkg is None:
